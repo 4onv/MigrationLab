@@ -206,3 +206,39 @@ def test_clients_share_one_login(monkeypatch, tmp_path):
     with ThreadPoolExecutor(8) as pool:
         assert list(pool.map(lambda _: app.gql("q"), range(8))) == [{"data": {}}] * 8
     assert len(logins) == 2   # one for all, and one more after it expired
+
+
+# --- the copy is cut off once and run again (rule 8) -------------------------------------------
+
+def test_the_good_plan_survives_an_interrupted_copy(run):
+    result, failed, log = run(GOOD, strict=True)
+    assert result["ok"] and failed == set()
+    rerun = [c for c in log.checks if c["name"] == "strict.rerun"]
+    assert [c["status"] for c in rerun] == ["PASS"]
+    events = [json.loads(line) for line in (log.dir / "events.jsonl").read_text().splitlines()]
+    assert [e["waited"] for e in events if e["kind"] == "strict_race"] == [2]   # still forced
+
+
+def test_a_copy_that_cannot_run_twice_fails(run):
+    _, failed, _ = run(changed(backfill=["CREATE TABLE progress (id int)", COPY]),
+                       strict=True)
+    assert "strict.rerun" in failed
+
+
+def test_a_copy_that_damages_notes_when_run_twice_fails(run):
+    add = "UPDATE account_user SET customer_note = coalesce(customer_note, '') || note WHERE note "
+    _, failed, _ = run(changed(backfill=[add + "= 'Ring twice'", add + "<> 'Ring twice'"]),
+                       strict=True)
+    assert "strict.row.1" in failed and "strict.rerun" not in failed
+
+
+def test_a_lost_server_is_still_not_the_plans_fault(run, monkeypatch):
+    real = db.run_guarded
+
+    def gone(dbname, statements, *a):
+        if "SET customer_note = note" in statements[0]:
+            raise db.psycopg.OperationalError("connection lost")
+        return real(dbname, statements, *a)
+    monkeypatch.setattr(db, "run_guarded", gone)
+    with pytest.raises(db.psycopg.OperationalError):
+        run(GOOD, strict=True)

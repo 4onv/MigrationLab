@@ -17,20 +17,36 @@ from .traffic import big_template, large_run
 FAILED_OUTCOMES = ("fail", "refused", "error")
 
 
-def _exec_sql_stage(log: RunLog, dbname: str, stage: dict, prov: str) -> tuple[bool, list]:
-    statements = stage["sql"]
+def _run_stage_sql(dbname: str, stage: dict) -> list:
+    if not stage.get("repeat_until_zero_rows"):
+        return db.run_guarded(dbname, stage["sql"])
+    results = []
+    for i in range(10_000):
+        batch = db.run_guarded(dbname, stage["sql"])
+        results.append({"iteration": i, "rowcounts": [r["rowcount"] for r in batch]})
+        if all(r["rowcount"] == 0 for r in batch):
+            return results
+    raise RuntimeError("backfill did not converge in 10000 iterations")
+
+
+def _exec_sql_stage(log: RunLog, dbname: str, stage: dict, prov: str,
+                    race=None) -> tuple[bool, list]:
+    """`race` (strict checks) says whether we closed the plan's connection ourselves: the stage
+    then runs once more from its start, as an operator would do."""
     results = []
     try:
-        if stage.get("repeat_until_zero_rows"):
-            for i in range(10_000):
-                batch = db.run_guarded(dbname, statements)
-                results.append({"iteration": i, "rowcounts": [r["rowcount"] for r in batch]})
-                if all(r["rowcount"] == 0 for r in batch):
-                    break
-            else:
-                raise RuntimeError("backfill did not converge in 10000 iterations")
-        else:
-            results = db.run_guarded(dbname, statements)
+        try:
+            results = _run_stage_sql(dbname, stage)
+        except Exception as exc:
+            if not (race and race.cut_off and db.lost(exc)):
+                raise
+            log.event("interrupted", stage=stage["id"],
+                      msg="connection closed on purpose; running the stage again")
+            try:
+                results = _run_stage_sql(dbname, stage)
+            except Exception as again:
+                race.rerun_error = str(again)
+                raise
     except Exception as exc:
         log.check(f"stage.{stage['id']}.executes", False, provenance=prov, error=str(exc),
                   app_version="database", check_type="execution",
@@ -259,8 +275,8 @@ def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: 
                     break
 
             if kind == "sql":
-                with watch.during(st) if watch else nullcontext():
-                    ok, _ = _exec_sql_stage(log, dbname, st, provenance)
+                with watch.during(st) if watch else nullcontext() as race:
+                    ok, _ = _exec_sql_stage(log, dbname, st, provenance, race)
                 if not ok:
                     halted = f"stage {sid} failed to execute"
                     halted_step = sid

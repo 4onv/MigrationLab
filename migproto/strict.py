@@ -49,12 +49,16 @@ class _Race:
     def __init__(self):
         self.waited = 0                    # how many edits the SQL had to wait for
         self.refused: dict[int, str] = {}  # customer -> why the database refused the edit
+        self.cut_off = False               # the plan's connection was closed halfway
+        self.rerun_error: str | None = None
 
 
 @contextmanager
-def edits_during(dbname: str, edits: list[tuple[str, int]]):
+def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False):
     """Make each edit land while the SQL in the block runs, in a fixed order: the edit holds its
     row lock, and commits only once another session waits for it (or when the block ends).
+    With `cut`, the plan's connection is closed the first time it waits. The caller then runs the
+    SQL again, and the edits still land during that second run.
     An edit that the plan made impossible is recorded in `refused`: the plan's fault, not ours."""
     race, stop, failed = _Race(), threading.Event(), []
     held = {}
@@ -81,13 +85,20 @@ def edits_during(dbname: str, edits: list[tuple[str, int]]):
             held[pk] = conn
 
     def release() -> None:
+        closed = 0   # the session that was cut off can still be listed for a moment
         try:
             with db.connect(dbname) as look:
                 while held and not stop.is_set():
                     for pk, conn in list(held.items()):
-                        if look.execute("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE "
-                                        "%s = ANY(pg_blocking_pids(pid)))",
-                                        (conn.info.backend_pid,)).fetchone()[0]:
+                        waiting = dict(look.execute(
+                            "SELECT pid, application_name FROM pg_stat_activity WHERE "
+                            "%s = ANY(pg_blocking_pids(pid)) AND pid <> %s",
+                            (conn.info.backend_pid, closed)).fetchall())
+                        plan = [pid for pid, name in waiting.items() if name == db.PLAN_APP]
+                        if cut and plan and not race.cut_off:
+                            closed, race.cut_off = plan[0], True
+                            look.execute("SELECT pg_terminate_backend(%s)", (closed,))
+                        elif waiting:
                             commit(pk)
                             race.waited += 1
                     time.sleep(POLL_S)
@@ -209,20 +220,27 @@ class Observer:
 
     @contextmanager
     def during(self, stage: dict):
+        """Around one SQL stage. The copy is cut off once and must work when it is run again."""
         if stage["id"] != self.copy:
-            yield
+            yield None
             return
-        with self._races() as race:
-            yield
-        self.log.event("strict_race", stage=stage["id"], waited=race.waited,
+        with self._races(cut=True) as race:
+            yield race
+        self.log.event("strict_race", stage=stage["id"], waited=race.waited, cut_off=race.cut_off,
                        msg="edits that landed while the copy was running")
+        if race.cut_off:
+            self.log.check("strict.rerun", race.rerun_error is None, app_version="database",
+                           expected={"error": None}, observed={"error": race.rerun_error})
+        else:
+            self.log.skip("strict.rerun", "the copy never waited, so it was not cut off",
+                          app_version="database")
 
     @contextmanager
-    def _races(self):
+    def _races(self, cut: bool = False):
         edited, deleted = self.pks[10], self.pks[11]
         with edits_during(self.dbname, [
                 (f"UPDATE {TABLE} SET {OLD} = 'G' WHERE id = %s", edited),
-                (f"DELETE FROM {TABLE} WHERE id = %s", deleted)]) as race:
+                (f"DELETE FROM {TABLE} WHERE id = %s", deleted)], cut) as race:
             yield race
         for number, pk in ((10, edited), (11, deleted)):
             if pk in race.refused:
