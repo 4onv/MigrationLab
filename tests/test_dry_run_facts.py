@@ -81,10 +81,13 @@ def test_columns_may_differ_when_the_new_version_keeps_using_the_old_one(monkeyp
     assert _flags(monkeypatch, "irreversible-data-migration", deploy, RETIRE) == []
 
 
-def test_a_trigger_that_breaks_the_old_version_before_the_deploy_is_flagged(monkeypatch):
+@pytest.mark.parametrize("trig", [
+    "CREATE TRIGGER s BEFORE UPDATE ON account_user FOR EACH ROW EXECUTE FUNCTION s()",
+    "CREATE CONSTRAINT TRIGGER s AFTER UPDATE ON account_user DEFERRABLE INITIALLY DEFERRED "
+    "FOR EACH ROW EXECUTE FUNCTION s()"], ids=["direct", "deferred"])
+def test_a_trigger_that_breaks_the_old_version_before_the_deploy_is_flagged(monkeypatch, trig):
     fn = ("CREATE FUNCTION s() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
           "NEW.note := OLD.customer_note; RETURN NEW; END; $$")
-    trig = "CREATE TRIGGER s BEFORE UPDATE ON account_user FOR EACH ROW EXECUTE FUNCTION s()"
     deploy = {**DEPLOY, "migration": "apply", "variant": "apply-reversible"}
     monkeypatch.setattr(preflight, "FACTS", True)
     out = preflight.dry_run("irreversible-data-migration", {

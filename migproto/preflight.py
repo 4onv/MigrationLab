@@ -100,6 +100,8 @@ def probe(dbname: str, change: dict, point: str) -> dict:
                     before = dict(zip(cols, conn.execute(select, (row_id,)).fetchone()))
                     conn.execute(pgsql.SQL("UPDATE {} SET {} = %s WHERE {} = %s").format(
                         t, pgsql.Identifier(col), p), (value, row_id))
+                    if FACTS:   # fire deferred triggers now; the rollback would skip them
+                        conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
                     after = dict(zip(cols, conn.execute(select, (row_id,)).fetchone()))
                 entry["before"] = {k: _clip(v) for k, v in before.items()}
                 entry["after"] = {k: _clip(v) for k, v in after.items()}
@@ -167,6 +169,8 @@ def probe_inserts(dbname: str, change: dict, point: str, start: list[dict],
                         t=t, p=p, exprs=pgsql.SQL(", ").join(exprs),
                         cols=pgsql.SQL(", ").join(pgsql.Identifier(c["name"]) for c in cols)
                     )).fetchone()
+                if FACTS:
+                    conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
                 shown = [n for n in names if n in present]
                 if new_pk and shown:
                     row = conn.execute(pgsql.SQL("SELECT {} FROM {} WHERE {} = %s").format(
@@ -281,6 +285,7 @@ class _Facts:
                 conn.execute("SET LOCAL statement_timeout = '20s'")
                 conn.execute(pgsql.SQL("UPDATE {} SET {} = %s WHERE {} = (SELECT min({}) FROM {})")
                              .format(t, c, p, p, t), ("x" * self.longest,))
+                conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
         except Exception as exc:
             diag = getattr(exc, "diag", None)
             self.flags.append(f"{point}, the old version cannot write a {self.longest}-character "
