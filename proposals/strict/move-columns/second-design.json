@@ -1,0 +1,50 @@
+{
+ "plan_id": "profile-mirror",
+ "summary": "Install CustomerProfile, a temporary legacy language default, and bidirectional synchronization in one transaction. Backfill missing profiles before deploying the state-only Django migration. Retire OLD before removing the legacy columns and synchronization code. The DDL uses NOWAIT and performs metadata changes only. Backfill discovers candidates before locking them and copies at most 64 customers per transaction. These choices minimize request lock waits. PostgreSQL 15 cannot guarantee a one-second wall-clock lock hold if execution or commit stalls.",
+ "write_consistency": "Both versions serialize writes on the account_user row. An AFTER trigger copies a legacy insert or edit into the profile. A second AFTER trigger copies profile inserts and edits back to account_user. Each trigger updates its destination only when the note or language differs, using IS DISTINCT FROM. The return trip therefore finds equal values and issues no row update. NULL and the empty string stay distinct. The temporary legacy default lets NEW insert its account_user row, and the first trigger creates the profile before NEW looks it up in the same transaction. The foreign key cascades OLD deletions, and NEW can delete the profile first and the parent second in its transaction. Backfill locks the parent, rechecks that the profile is still missing, and copies the current values under that lock.",
+ "stages": [
+  {
+   "id": "expand-profile",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "Create the profile table with a validated cascading foreign key and install both mirrors atomically. Retry the parent table lock with NOWAIT so attempts do not queue behind live requests. The foreign key is created with the empty profile table, so installation does not scan existing customers.",
+   "sql": [
+    "DO $$\nDECLARE\n  deadline timestamptz := clock_timestamp() + interval '55 seconds';\nBEGIN\n  LOOP\n    BEGIN\n      LOCK TABLE account_user IN ACCESS EXCLUSIVE MODE NOWAIT;\n      EXIT;\n    EXCEPTION WHEN lock_not_available THEN\n      IF clock_timestamp() >= deadline THEN\n        RAISE;\n      END IF;\n    END;\n    PERFORM pg_sleep(0.02);\n  END LOOP;\n\n  CREATE TABLE IF NOT EXISTS account_customerprofile (\n    user_id integer PRIMARY KEY REFERENCES account_user (id) ON DELETE CASCADE,\n    note text,\n    language_code varchar(35) NOT NULL\n  );\n\n  ALTER TABLE account_user ALTER COLUMN language_code SET DEFAULT 'en';\n\n  CREATE OR REPLACE FUNCTION saleor_profile_mirror_user()\n  RETURNS trigger LANGUAGE plpgsql AS $user_mirror$\n  BEGIN\n    UPDATE account_customerprofile AS p\n    SET note = NEW.note, language_code = NEW.language_code\n    WHERE p.user_id = NEW.id\n      AND (p.note, p.language_code) IS DISTINCT FROM (NEW.note, NEW.language_code);\n\n    IF NOT FOUND THEN\n      INSERT INTO account_customerprofile (user_id, note, language_code)\n      SELECT NEW.id, NEW.note, NEW.language_code\n      WHERE NOT EXISTS (\n        SELECT 1 FROM account_customerprofile AS p WHERE p.user_id = NEW.id\n      );\n    END IF;\n    RETURN NULL;\n  END;\n  $user_mirror$;\n\n  CREATE OR REPLACE FUNCTION saleor_profile_mirror_profile()\n  RETURNS trigger LANGUAGE plpgsql AS $profile_mirror$\n  BEGIN\n    UPDATE account_user AS u\n    SET note = NEW.note, language_code = NEW.language_code\n    WHERE u.id = NEW.user_id\n      AND (u.note, u.language_code) IS DISTINCT FROM (NEW.note, NEW.language_code);\n    RETURN NULL;\n  END;\n  $profile_mirror$;\n\n  CREATE OR REPLACE TRIGGER saleor_profile_mirror_user\n    AFTER INSERT OR UPDATE OF note, language_code ON account_user\n    FOR EACH ROW EXECUTE FUNCTION saleor_profile_mirror_user();\n\n  CREATE OR REPLACE TRIGGER saleor_profile_mirror_profile\n    AFTER INSERT OR UPDATE OF note, language_code ON account_customerprofile\n    FOR EACH ROW EXECUTE FUNCTION saleor_profile_mirror_profile();\n\n  CREATE OR REPLACE FUNCTION saleor_profile_backfill_batch()\n  RETURNS SETOF account_customerprofile LANGUAGE plpgsql VOLATILE AS $backfill$\n  DECLARE\n    candidate_ids integer[];\n    locked_ids integer[];\n    last_examined_id integer;\n    deadline timestamptz := clock_timestamp() + interval '55 seconds';\n  BEGIN\n    LOOP\n      SELECT ARRAY(\n        SELECT u.id\n        FROM account_user AS u\n        WHERE (last_examined_id IS NULL OR u.id > last_examined_id)\n          AND NOT EXISTS (\n            SELECT 1 FROM account_customerprofile AS p WHERE p.user_id = u.id\n          )\n        ORDER BY u.id\n        LIMIT 64\n      ) INTO candidate_ids;\n\n      IF cardinality(candidate_ids) = 0 THEN\n        IF last_examined_id IS NULL THEN\n          RETURN;\n        END IF;\n        last_examined_id := NULL;\n        PERFORM pg_sleep(0.02);\n      ELSE\n        last_examined_id := candidate_ids[cardinality(candidate_ids)];\n        BEGIN\n          SELECT ARRAY(\n            SELECT u.id\n            FROM account_user AS u\n            WHERE u.id = ANY (candidate_ids)\n            ORDER BY u.id\n            FOR NO KEY UPDATE OF u SKIP LOCKED\n          ) INTO locked_ids;\n\n          RETURN QUERY\n            SELECT u.id, u.note, u.language_code\n            FROM account_user AS u\n            WHERE u.id = ANY (locked_ids)\n              AND NOT EXISTS (\n                SELECT 1 FROM account_customerprofile AS p WHERE p.user_id = u.id\n              );\n          IF FOUND THEN\n            RETURN;\n          END IF;\n\n          RAISE SQLSTATE 'PZ001' USING MESSAGE = 'Release locks from an empty backfill batch';\n        EXCEPTION WHEN SQLSTATE 'PZ001' THEN\n          NULL;\n        END;\n      END IF;\n\n      IF clock_timestamp() >= deadline THEN\n        RAISE EXCEPTION 'Pending customer profiles could not be locked for backfill within 55 seconds'\n          USING ERRCODE = '55P03';\n      END IF;\n    END LOOP;\n  END;\n  $backfill$;\nEND;\n$$"
+   ],
+   "repeat_until_zero_rows": false
+  },
+  {
+   "id": "copy-missing-profiles",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "Copy one batch per transaction. READ COMMITTED gives the backfill function a fresh snapshot for its recheck after locking the parents. An empty candidate batch releases its locks before trying later IDs or restarting the search. The INSERT returns zero only after a fresh search from the beginning finds no missing profile. If the connection drops, committed profiles are skipped on rerun and any uncommitted insert is rolled back.",
+   "sql": [
+    "SET default_transaction_isolation = 'read committed'",
+    "INSERT INTO account_customerprofile (user_id, note, language_code)\nSELECT batch.user_id, batch.note, batch.language_code\nFROM saleor_profile_backfill_batch() AS batch"
+   ],
+   "repeat_until_zero_rows": true
+  },
+  {
+   "id": "deploy-new",
+   "kind": "deploy_new",
+   "migration": "state_only",
+   "description": "Record the new Django model state and start NEW with the completed profile table and both mirrors active. OLD and NEW continue serving note and languageCode through their respective tables."
+  },
+  {
+   "id": "retire-old",
+   "kind": "retire_old",
+   "description": "Stop OLD and drain its in-flight requests before removing the legacy columns."
+  },
+  {
+   "id": "contract-profile",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Acquire both table locks with NOWAIT in the same attempt. If either lock is unavailable, release any lock obtained in that attempt before retrying. Once both locks are held, remove both mirrors, the backfill helper, and the legacy columns and their default in one transaction. The profile primary key and validated cascading foreign key remain.",
+   "sql": [
+    "DO $$\nDECLARE\n  deadline timestamptz := clock_timestamp() + interval '55 seconds';\nBEGIN\n  LOOP\n    BEGIN\n      LOCK TABLE account_user, account_customerprofile IN ACCESS EXCLUSIVE MODE NOWAIT;\n      EXIT;\n    EXCEPTION WHEN lock_not_available THEN\n      IF clock_timestamp() >= deadline THEN\n        RAISE;\n      END IF;\n    END;\n    PERFORM pg_sleep(0.02);\n  END LOOP;\n\n  DROP TRIGGER IF EXISTS saleor_profile_mirror_profile ON account_customerprofile;\n  DROP TRIGGER IF EXISTS saleor_profile_mirror_user ON account_user;\n  DROP FUNCTION IF EXISTS saleor_profile_mirror_profile(), saleor_profile_mirror_user(), saleor_profile_backfill_batch();\n  ALTER TABLE account_user DROP COLUMN IF EXISTS note, DROP COLUMN IF EXISTS language_code;\nEND;\n$$"
+   ],
+   "repeat_until_zero_rows": false
+  }
+ ],
+ "provenance": "gpt-6.2-sol, SQL unedited"
+}

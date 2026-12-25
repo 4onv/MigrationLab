@@ -1,0 +1,17 @@
+{
+  "scenario": "move-columns",
+  "provenance": "manual",
+  "note": "Expected runner verdicts. Never shown to evaluated agents.",
+  "plans": {
+    "unsafe.json": {
+      "verdict": "FAIL",
+      "recommendation": "reject",
+      "why": "Django's migration drops both columns while the old version still uses them, and copies no values into the new table."
+    },
+    "safe.json": {
+      "verdict": "PASS",
+      "recommendation": "staged_rollout",
+      "why": "Both tables stay in step until the old version is retired; the old columns are dropped only afterwards."
+    }
+  }
+}
