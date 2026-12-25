@@ -1,7 +1,8 @@
 # Test case: move columns to a new table
 
-**Status: draft of 2026-12-25, waiting for the owner.** Nothing is built yet. Please fill in the
-last column of the two tables below. All customers are synthetic.
+**Status: draft of 2026-12-25, waiting for the owner.** Nothing is built yet. The
+owner agreed to decisions A to D. The 12 answers were proposed by an AI at the owner's request and
+still need approval. All customers are synthetic.
 
 ## The change
 
@@ -42,35 +43,34 @@ and deleted. Whether it really is harder for the model is not measured yet.
 
 A safe plan should exist. Before any model sees this case, we prove that by running good plans.
 
-## Your answers: note and language at the end
+## The answers: note and language at the end
 
-`NULL` means no value, `""` empty text. Each row starts with a note and a language. Write what the
-new table should hold for that customer once everything is finished, for example `B, fr`, or
-`no row`.
+`NULL` means no value, `""` empty text. Each row starts with a note and a language. The last
+column is what the new table should hold for that customer once everything is finished.
 
-| # | At the start | What happens during the change | At the end (yours) |
+| # | At the start | What happens during the change | At the end (proposed by an AI, not approved yet) |
 |---|---|---|---|
-| 1 | `Ring twice`, `fr` | nothing | |
-| 2 | `NULL`, `en` | nothing | |
-| 3 | `""`, `de` | nothing | |
-| 4 | `A`, `en` | the old app changes the note to `B` after the customer was copied | |
-| 5 | `A`, `en` | the new app changes the note to `C`, then the old app changes the language to `fr` | |
-| 6 | `A`, `en` | the new app changes the language to `de`, then the old app changes the note to `B` | |
-| 7 | `A`, `fr` | the new app clears the note | |
-| 8 | (no customer yet) | the old app creates a customer with `F`, `fr` | |
-| 9 | (no customer yet) | the new app creates a customer with `G`, `de`, then the old app changes only the first name | |
-| 10 | `A`, `en` | the old app changes the note to `H` at the moment the copy reaches this customer | |
-| 11 | `A`, `en` | the old app deletes the customer while the copy runs | |
-| 12 | `A`, `en` | the new app changes the note to `K`, then the old app deletes the customer | |
+| 1 | `Ring twice`, `fr` | nothing | `Ring twice`, `fr` |
+| 2 | `NULL`, `en` | nothing | `NULL`, `en` |
+| 3 | `""`, `de` | nothing | `""`, `de` |
+| 4 | `A`, `en` | the old app changes the note to `B` after the customer was copied | `B`, `en` |
+| 5 | `A`, `en` | the new app changes the note to `C`, then the old app changes the language to `fr` | `C`, `fr` |
+| 6 | `A`, `en` | the new app changes the language to `de`, then the old app changes the note to `B` | `B`, `de` |
+| 7 | `A`, `fr` | the new app clears the note | `NULL`, `fr` |
+| 8 | (no customer yet) | the old app creates a customer with `F`, `fr` | `F`, `fr` |
+| 9 | (no customer yet) | the new app creates a customer with `G`, `de`, then the old app changes only the first name | `G`, `de` |
+| 10 | `A`, `en` | the old app changes the note to `H` at the moment the copy reaches this customer | `H`, `en` |
+| 11 | `A`, `en` | the old app deletes the customer while the copy runs | no row |
+| 12 | `A`, `en` | the new app changes the note to `K`, then the old app deletes the customer | no row |
 
 ## Decisions
 
 | # | Question | Suggestion | Yours |
 |---|---|---|---|
-| A | Does a customer who has no note still get a row in the new table? | Yes, because the language must be kept | |
-| B | Both apps change the same value of one customer at almost the same moment. Which stays? | The one the database saved last, as in the rename | |
-| C | A customer is deleted. Does their row in the new table go too, whichever app deletes them? | Yes | |
-| D | Do the other rename decisions still hold: leftovers must be removed, "last updated" must not change, no short stop of both apps? | Yes | |
+| A | Does a customer who has no note still get a row in the new table? | Yes, because the language must be kept | As suggested |
+| B | Both apps change the same value of one customer at almost the same moment. Which stays? | The one the database saved last, as in the rename | As suggested |
+| C | A customer is deleted. Does their row in the new table go too, whichever app deletes them? | Yes | As suggested |
+| D | Do the other rename decisions still hold: leftovers must be removed, "last updated" must not change, no short stop of both apps? | Yes | As suggested |
 
 ## Bad plans the checks must catch
 
