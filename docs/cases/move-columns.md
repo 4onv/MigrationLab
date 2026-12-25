@@ -1,8 +1,7 @@
 # Test case: move columns to a new table
 
-**Status: draft of 2026-12-25, waiting for the owner.** Nothing is built yet. The
-owner agreed to decisions A to D. The 12 answers were proposed by an AI at the owner's request and
-still need approval. All customers are synthetic.
+**Status: approved by the owner on 2026-12-25.** The checks are not built yet. An AI proposed the 12
+answers and the suggestions for decisions A to D, and the owner approved them. All customers are synthetic.
 
 ## The change
 
@@ -48,7 +47,7 @@ A safe plan should exist. Before any model sees this case, we prove that by runn
 `NULL` means no value, `""` empty text. Each row starts with a note and a language. The last
 column is what the new table should hold for that customer once everything is finished.
 
-| # | At the start | What happens during the change | At the end (proposed by an AI, not approved yet) |
+| # | At the start | What happens during the change | At the end (approved) |
 |---|---|---|---|
 | 1 | `Ring twice`, `fr` | nothing | `Ring twice`, `fr` |
 | 2 | `NULL`, `en` | nothing | `NULL`, `en` |
@@ -88,7 +87,7 @@ column is what the new table should hold for that customer once everything is fi
 
 At least two good plans that work differently must pass, five times each on different data.
 
-## Still to be built after your approval
+## Still to be built
 
 - A new version of the app that uses the new table, and a plan runner that also checks the
   language and deletions. Today it only follows notes.
