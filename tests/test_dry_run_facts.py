@@ -140,3 +140,9 @@ def test_the_replaced_column_may_ignore_writes_after_the_old_version_retires(mon
     flags = _flags(monkeypatch, "rename-note", _sql("expand", *ADD_COPY, both, OLD_WINS[1]),
                    DEPLOY, RETIRE, _sql("backfill", new_wins))
     assert flags == []
+
+
+def test_a_column_the_database_numbers_itself_is_not_a_failed_write(monkeypatch):
+    assert _flags(monkeypatch, "shorten-note", DEPLOY, RETIRE, _sql(
+        "contract", "ALTER TABLE account_user ADD COLUMN n bigint GENERATED ALWAYS AS IDENTITY",
+    )) == []

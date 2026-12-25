@@ -57,7 +57,7 @@ class SwarmLLM:
         with self.lock:
             self.prompts[name] = user
         if name.startswith("planner"):
-            _, rnd, n = name.split("-")
+            _, rnd, n = name.split("-")[:3]
             return validator(copy.deepcopy(plan(self.sql_for(int(rnd), int(n)))))
         if name.startswith("selector"):
             return validator({"reason": "r", "choice": self.choice})
@@ -289,3 +289,45 @@ def test_goal_is_stated_to_every_topology(v2, monkeypatch):
     llm = SwarmLLM(lambda rnd, n: add("a"))
     v2(llm, [0], dry=lambda p: flagged())
     assert loop.GOAL in llm.prompts["planner-1-1"]
+
+
+def test_plans_that_differ_inside_quotes_are_not_merged():
+    one, other = (plan(f"UPDATE account_user SET note = 'x' WHERE email LIKE '{d}'")
+                  for d in ("%@SEED.TEST", "%@seed.test"))
+    assert swarm.fingerprint(one) != swarm.fingerprint(other)
+    assert swarm.fingerprint(plan("UPDATE t  SET a = 1;")) == swarm.fingerprint(
+        plan("update t set a = 1"))
+
+
+class CappedLLM(SwarmLLM):
+    """The fourth planner needs a retry that the call budget no longer pays for."""
+
+    def __copy__(self):
+        new = object.__new__(CappedLLM)
+        new.__dict__.update(self.__dict__)
+        return new
+
+    def chat_json(self, *args, **kwargs):
+        if self.trace_name == "planner-1-4":
+            self.budget._exhaust("model-call budget exhausted (4)")
+        return super().chat_json(*args, **kwargs)
+
+
+@pytest.mark.parametrize("failures, verdict", [(0, "PASS"), (1, "INCOMPLETE")])
+def test_plans_received_before_the_budget_ran_out_are_still_used(v2, failures, verdict):
+    llm = CappedLLM(lambda rnd, n: add("a"))
+    result, executed, _, _ = v2(llm, [failures], dry=lambda p: flagged("x"))
+    assert (result["verdict"], len(executed)) == (verdict, 1)
+    assert sorted(llm.prompts) == ["planner-1-1", "planner-1-2", "planner-1-3"]  # no later calls
+
+
+def test_a_budget_that_ran_out_before_any_plan_is_incomplete(v2):
+    llm = SwarmLLM(lambda rnd, n: add("a"), max_total_tokens=5)
+    result, executed, _, _ = v2(llm, [])
+    assert (result["verdict"], executed) == ("INCOMPLETE", [])
+
+
+def test_broken_rules_survive_a_long_dry_run_report(v2):
+    llm = SwarmLLM(lambda rnd, n: add("a"))
+    v2(llm, [1, 1, 1], dry=lambda p: {**flagged("note lost"), "stages": [{"id": "s" * 40_000}]})
+    assert "note lost" in llm.prompts["planner-1-1-repair"]

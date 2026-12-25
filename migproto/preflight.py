@@ -120,6 +120,7 @@ def table_columns(dbname: str, table: str) -> list[dict]:
         FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
         JOIN pg_type t ON t.oid = a.atttypid
         WHERE c.relname = %s AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''
+          AND a.attidentity <> 'a'   -- GENERATED ALWAYS AS IDENTITY: only the database fills it
         ORDER BY a.attnum""", (table,))
     return [dict(zip(("name", "type", "category", "not_null", "unique"), r)) for r in rows]
 

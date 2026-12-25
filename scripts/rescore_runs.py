@@ -10,11 +10,12 @@ questions. This reports them separately, from files the runs already wrote:
             removes a column (rename-note, raw-sql-rename, drop-column); null elsewhere, and
             null when the run did not record a schema state. With --replay it also covers
             shorten-note: the plan's SQL is replayed on a throwaway local copy of the seed, and
-            the change is finished only if the database then refuses a 300-character note. The
+            the change is finished only if the database then takes a 255-character note and
+            refuses a 256-character one. The
             runner does not check this, so a plan that changes nothing can be safe.
 - label:    the original match against the manual expected verdict and recommendation.
 
-"n" counts scored reviews; infrastructure failures named in a batch INFRA-NOTE are left out.
+"n" counts scored reviews and "missing" those that started but left no result; infrastructure failures named in a batch INFRA-NOTE are left out.
 Never reads or changes prompts, never edits a run, and refuses to overwrite its output.
 """
 
@@ -32,6 +33,7 @@ from score_scenarios import target  # noqa: E402
 
 from migproto import scenarios  # noqa: E402
 
+NOTE_LIMIT = 255   # what shorten-note asks for
 FIELDS = ("total_tokens", "prompt_tokens", "completion_tokens", "model_calls")
 
 
@@ -54,7 +56,8 @@ def last_columns(run_dir: Path) -> list[str] | None:
 
 
 def limit_enforced(run_dir: Path, plan_id: str | None) -> bool | None:
-    """Does the final database of a shorten-note plan refuse an over-long note? None = unknown."""
+    """Does the final database of a shorten-note plan accept exactly the notes that fit the
+    requested limit? None = unknown."""
     path = run_dir / f"plan-{plan_id}.json"
     if not path.is_file():
         return None
@@ -69,13 +72,17 @@ def limit_enforced(run_dir: Path, plan_id: str | None) -> bool | None:
                 done = db.run_guarded(name, st["sql"])
                 if not st.get("repeat_until_zero_rows") or all(d["rowcount"] == 0 for d in done):
                     break
-        try:
-            with db.connect(name) as conn, conn.transaction(force_rollback=True):
-                conn.execute("UPDATE account_user SET note = repeat('x', 300) "
-                             "WHERE id = (SELECT min(id) FROM account_user)")
-            return False
-        except (db.psycopg.errors.CheckViolation, db.psycopg.errors.StringDataRightTruncation):
-            return True
+        def accepts(length: int) -> bool:
+            try:
+                with db.connect(name) as conn, conn.transaction(force_rollback=True):
+                    conn.execute("UPDATE account_user SET note = repeat('x', %s) "
+                                 "WHERE id = (SELECT min(id) FROM account_user)", (length,))
+                    conn.execute("SET CONSTRAINTS ALL IMMEDIATE")   # as a commit would
+                return True
+            except (db.psycopg.errors.CheckViolation, db.psycopg.errors.RaiseException,
+                    db.psycopg.errors.StringDataRightTruncation):
+                return False
+        return accepts(NOTE_LIMIT) and not accepts(NOTE_LIMIT + 1)
     finally:
         db.drop(name)
 
@@ -127,17 +134,20 @@ def load(batches: list[Path], replay: bool = False) -> list[dict]:
 
 
 def aggregate(rows: list[dict]) -> dict:
-    groups = defaultdict(list)
+    groups, missing = defaultdict(list), defaultdict(int)
     for r in rows:
-        if r["verdict"] != "MISSING":
-            groups[r["topology"]].append(r)
+        scored = groups[r["topology"]]   # also creates the group of a topology with no result
+        if r["verdict"] == "MISSING":
+            missing[r["topology"]] += 1
+        else:
+            scored.append(r)
     out = {}
     for topology, rs in sorted(groups.items()):
         safe = sum(r["safe"] for r in rs)
         measured = [r for r in rs if r["finished"] is not None]
         tokens = {k: sum(r[k] or 0 for r in rs) for k in FIELDS}
         out[topology] = {
-            "n": len(rs), "safe": safe, "label": sum(r["label"] for r in rs),
+            "n": len(rs), "missing": missing[topology], "safe": safe, "label": sum(r["label"] for r in rs),
             "finished": sum(r["finished"] for r in measured), "finished_measured": len(measured),
             "safe_among_measured": sum(r["safe"] for r in measured),
             **tokens, "unmetered_calls": sum(r["unmetered_calls"] for r in rs),
@@ -153,7 +163,8 @@ def markdown(label: str, agg: dict) -> str:
              "Total tokens per safe | Generated tokens per safe | Calls with no usage |",
              "|---|---|---|---|---|---|---|"]
     for topology, a in agg.items():
-        lines.append(f"| {topology} | {a['safe']}/{a['n']} | "
+        lost = f" ({a['missing']} missing)" if a["missing"] else ""
+        lines.append(f"| {topology} | {a['safe']}/{a['n']}{lost} | "
                      f"{a['finished']}/{a['finished_measured']} | {a['label']}/{a['n']} | "
                      f"{a['total_tokens_per_safe']} | {a['generated_tokens_per_safe']} | "
                      f"{a['unmetered_calls']} |")
@@ -175,9 +186,11 @@ def main(argv=None) -> None:
     rows = load(args.batches, args.replay)
     agg = aggregate(rows)
     args.out.mkdir(parents=True, exist_ok=True)
-    paths[0].write_text(json.dumps({"batches": [b.name for b in args.batches],
-                                    "summary": agg, "reviews": rows}, indent=1) + "\n")
-    paths[1].write_text(markdown(args.label, agg))
+    with paths[0].open("x") as f:   # "x": fails if another run wrote it in the meantime
+        f.write(json.dumps({"batches": [b.name for b in args.batches],
+                            "summary": agg, "reviews": rows}, indent=1) + "\n")
+    with paths[1].open("x") as f:
+        f.write(markdown(args.label, agg))
     print(paths[1].read_text())
 
 

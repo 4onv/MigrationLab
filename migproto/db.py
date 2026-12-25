@@ -108,6 +108,15 @@ def new_run_db(label: str) -> str:
     return name
 
 
+def lost(exc: Exception) -> bool:
+    """The server or the connection failed, which says nothing about the SQL that was running.
+    A statement timeout is also an OperationalError, but that one is the statement's fault."""
+    if not isinstance(exc, psycopg.OperationalError):
+        return False
+    state = exc.sqlstate   # None: the client lost the connection without a server message
+    return state is None or state[:2] in ("08", "53") or state in ("57P01", "57P02", "57P03")
+
+
 def run_guarded(dbname: str, statements: list[str], timeout_s: int = 60) -> list[dict]:
     """Execute untrusted (scripted or model-proposed) SQL on a disposable DB."""
     guard_target(PG_HOST, dbname)

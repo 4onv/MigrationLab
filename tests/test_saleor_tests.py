@@ -122,3 +122,49 @@ def test_review_job_takes_the_last_executed_plan(tmp_path):
     (tmp_path / "plan-a2.json").write_text(json.dumps(PLAN))
     job = saleor_judge.review_job(tmp_path)
     assert job["plan"]["plan_id"] == "p" and job["runner_verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("runner, saleor", [("FAIL", "error"), ("ERROR", "fail"),
+                                            ("INCOMPLETE", "fail")])
+def test_an_error_in_one_judge_never_counts_as_a_failed_plan(runner, saleor):
+    assert st.both(runner, saleor) == "ERROR"
+
+
+def test_losing_the_database_is_not_the_plans_fault(world, monkeypatch):
+    def lost(*a):
+        raise st.db.psycopg.OperationalError("server closed the connection unexpectedly")
+    monkeypatch.setattr(st.db, "run_guarded", lost)
+    assert st.judge("rename-note", PLAN)["verdict"] == "error"
+
+
+def test_a_plan_that_retires_the_old_version_before_the_deploy_fails(world):
+    plan = {**PLAN, "stages": [{"id": "r", "kind": "retire_old"},
+                               {"id": "d", "kind": "deploy_new", "migration": "apply"}]}
+    out = st.judge("rename-note", plan)
+    assert out["verdict"] == "fail" and "before" in out["reason"]
+
+
+def test_skipped_tests_are_not_counted_as_run(tmp_path):
+    report = tmp_path / "junit.xml"
+    report.write_text('<testsuite><testcase classname="a" name="ran"/>'
+                      '<testcase classname="a" name="not"><skipped/></testcase></testsuite>')
+    assert st.read_junit(report) == (1, set())
+
+
+def test_fewer_tests_than_the_baseline_is_an_error(world, monkeypatch):
+    monkeypatch.setattr(st, "baseline", lambda *a: {"tests": 11, "failed": []})
+    assert st.judge("rename-note", PLAN)["verdict"] == "error"
+
+
+def test_a_crash_while_judging_still_leaves_a_row_per_plan(monkeypatch):
+    def crash(scenario, plan, cache):
+        raise RuntimeError("could not drop the database")
+    monkeypatch.setattr(st, "judge", crash)
+    monkeypatch.setattr(st, "template", lambda *a: "t")
+    monkeypatch.setattr(st, "baseline", lambda *a: {})
+    rows = []
+    jobs = [{"review": str(i), "scenario": "rename-note", "runner_verdict": "PASS", "plan": PLAN}
+            for i in range(3)]
+    saleor_judge.run(jobs, 1, 8, rows.append)
+    assert [(r["review"], r["saleor"]["verdict"], r["both"]) for r in rows] == [
+        (str(i), "error", "ERROR") for i in range(3)]

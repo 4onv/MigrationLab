@@ -66,7 +66,9 @@ SAFE = "ALTER TABLE account_user ADD CONSTRAINT len CHECK (char_length(note) <= 
 NOOP = "COMMENT ON COLUMN account_user.note IS 'unchanged'"
 
 
-@pytest.mark.parametrize("sql,finished", [(SAFE, True), (NOOP, False)])
+@pytest.mark.parametrize("sql,finished", [
+    (SAFE, True), (NOOP, False), (SAFE.replace("255", "299"), False),
+    (SAFE.replace("255", "100"), False)])
 def test_shorten_note_is_finished_only_if_the_limit_is_enforced(tmp_path, sql, finished):
     from migproto import db
     from migproto.config import SEED_DB
@@ -86,3 +88,24 @@ def test_shorten_note_is_finished_only_if_the_limit_is_enforced(tmp_path, sql, f
     assert rescore.score(row, tmp_path)["finished"] is None        # not measured by default
     out = rescore.score(row, tmp_path, replay=True)
     assert (out["safe"], out["finished"]) == (True, finished)
+
+
+def test_reviews_without_a_result_are_shown_next_to_the_score(batch):
+    summary = rescore.aggregate(rescore.load([batch]))
+    assert summary["single"]["missing"] == 1
+    assert "3/5 (1 missing)" in rescore.markdown("x", summary)
+    only_missing = rescore.aggregate([{"topology": "swarm", "verdict": "MISSING"}])
+    assert (only_missing["swarm"]["n"], only_missing["swarm"]["missing"]) == (0, 1)
+
+
+def test_a_file_written_meanwhile_is_not_overwritten(batch, tmp_path, monkeypatch):
+    out, load = tmp_path / "o", rescore.load
+
+    def slow_load(*a):
+        out.mkdir()
+        (out / "x.json").write_text("someone else's result")
+        return load(*a)
+    monkeypatch.setattr(rescore, "load", slow_load)
+    with pytest.raises(FileExistsError):
+        rescore.main([str(batch), "--out", str(out), "--label", "x"])
+    assert (out / "x.json").read_text() == "someone else's result"

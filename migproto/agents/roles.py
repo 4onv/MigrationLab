@@ -111,6 +111,14 @@ You do not decide pass/fail; the runner does. Reply with one JSON object only.""
 # Safety cap on runner evidence in prompts; compact evidence normally fits well under it.
 EVIDENCE_CHARS = 24000
 
+
+def dry_run_text(report: dict) -> str:
+    """A dry run as every topology shows it: the error and the broken rules come first, so a long
+    report loses details and never those."""
+    first = {k: report[k] for k in ("first_error", "flags") if k in report}
+    text = json.dumps({**first, **report}, indent=1, ensure_ascii=False)
+    return text if len(text) <= EVIDENCE_CHARS else text[:EVIDENCE_CHARS] + "\n[details cut]"
+
 DEPLOY_MIGRATIONS = sorted(plans.DEPLOY_MIGRATIONS)
 
 
@@ -369,7 +377,7 @@ def plan(source: str, llm: LLM | None, investigation: dict, transcript: list,
             "plan; if it is already correct, return it unchanged. Explain changes in "
             "revision_notes.\n"
             f"Plan:\n{json.dumps(previous, indent=1)}\n\n"
-            f"Dry run:\n{json.dumps(preflight, indent=1, ensure_ascii=False)[:EVIDENCE_CHARS]}\n"
+            f"Dry run:\n{dry_run_text(preflight)}\n"
         )
     elif feedback:
         user += (

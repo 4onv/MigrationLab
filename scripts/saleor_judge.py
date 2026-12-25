@@ -84,7 +84,10 @@ def run(jobs: list[dict], workers: int, first_worker: int, done) -> None:
         row = {k: v for k, v in job.items() if k != "plan"}
         t0 = time.monotonic()
         if "plan" in job:
-            row["saleor"] = saleor_tests.judge(job["scenario"], job["plan"], cache)
+            try:
+                row["saleor"] = saleor_tests.judge(job["scenario"], job["plan"], cache)
+            except Exception as exc:   # every plan gets a row, and the worker goes on
+                row["saleor"] = {"verdict": "error", "reason": f"{type(exc).__name__}: {exc}"}
             if "runner_verdict" in job:
                 row["both"] = saleor_tests.both(job["runner_verdict"], row["saleor"]["verdict"])
         else:

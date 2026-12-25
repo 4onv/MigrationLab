@@ -50,7 +50,8 @@ def execute(job: dict, worker: int, timeout: float) -> dict:
         json.dump(job["plan"], f)
         f.flush()
         p = subprocess.Popen([sys.executable, "-m", "migproto", "staged", "--plan", f.name,
-                              "--scenario", job["scenario"], "--provenance", "replay"],
+                              "--scenario", job["scenario"], "--provenance", "replay",
+                              "--tests", ""],   # swarm and solo reviews add no tester cases
                              cwd=ROOT, env=env, text=True, start_new_session=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:

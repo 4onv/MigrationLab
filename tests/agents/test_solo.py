@@ -5,7 +5,7 @@ import json
 import pytest
 
 from migproto import runner_api, staged
-from migproto.agents import loop, roles
+from migproto.agents import loop, roles, solo
 from migproto.agents.budget import ReviewBudget
 from migproto.runlog import RunLog
 
@@ -83,3 +83,11 @@ def test_disagreeing_scouts_call_the_rest_and_reuse_dry_runs(setup, monkeypatch,
     assert len([k for k in llm.prompts if k.startswith("planner")]) == 4
     assert len(dried) == 4                                  # each distinct plan only once
     assert [e["agreed"] for e in events if e["kind"] == "swarm_scouts"] == [False]
+
+
+def test_solo_sees_as_much_evidence_as_the_swarm():
+    long = {"stages": [{"id": "s" * 40_000}], "probes": [], "first_error": None,
+            "flags": ["note lost"]}
+    assert "note lost" in solo.after_dry_run(long)
+    evidence = {"stages": "s" * 20_000, "failed_checks": ["the last fact"]}
+    assert "the last fact" in solo.after_failure(evidence, 1, 1, None)

@@ -18,7 +18,8 @@ This module holds the parts without side effects; `loop._run_swarm` drives them.
 """
 
 import json
-import re
+
+from pglast.stream import RawStream
 
 # The same general concerns for every scenario and model; no scenario facts or SQL.
 FOCUS = (
@@ -62,7 +63,11 @@ def rank(candidates: list[dict], tried: set[str]) -> list[dict]:
 
 
 def _norm(sql: str) -> str:
-    return re.sub(r"\s+", " ", sql).strip().rstrip(";").lower()
+    """Same text for the same statement. Quoted values and names keep their exact spelling."""
+    try:
+        return RawStream()(sql)
+    except Exception:   # not readable by PostgreSQL's parser; the dry run reports why
+        return sql.strip()
 
 
 def fingerprint(plan: dict) -> str:

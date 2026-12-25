@@ -33,6 +33,8 @@ def _exec_sql_stage(log: RunLog, dbname: str, stage: dict, prov: str) -> tuple[b
         log.check(f"stage.{stage['id']}.executes", False, provenance=prov, error=str(exc),
                   app_version="database", check_type="execution",
                   expected={"error": None}, observed={"error": str(exc)})
+        if db.lost(exc):
+            raise   # ends the run as ERROR: not a verdict on the plan
         return False, results
     batches = len(results) if stage.get("repeat_until_zero_rows") else None
     log.check(f"stage.{stage['id']}.executes", True, provenance=prov, batches=batches,

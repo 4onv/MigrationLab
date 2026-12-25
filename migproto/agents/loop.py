@@ -670,10 +670,11 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
                    score, attempts, budget, scenario=scenario_id)
 
 
-def _parallel(jobs: list) -> list[tuple]:
+def _parallel(jobs: list, keep_partial: bool = False) -> list[tuple]:
     """Run zero-argument callables at once (vLLM batches the requests); returns one
     (value, exception) pair per job, in order. Each thread gets a copy of the caller's context
-    so tracing spans stay under the review's trace."""
+    so tracing spans stay under the review's trace. A spent budget raises, unless the caller asks
+    to keep the replies that arrived before it."""
     if not jobs:
         return []
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
@@ -685,7 +686,7 @@ def _parallel(jobs: list) -> list[tuple]:
             except Exception as exc:  # noqa: BLE001 - sorted by the caller
                 out.append((None, exc))
     for _, exc in out:
-        if isinstance(exc, BudgetExceeded):
+        if isinstance(exc, BudgetExceeded) and not keep_partial:
             raise exc
     return out
 
@@ -968,19 +969,26 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
 
         proposed: list[dict] = []
         reports: dict[str, dict] = {}
+        spent: BudgetExceeded | None = None   # no more model calls; plans already here still count
         waves = ([range(SWARM_SCOUTS), range(SWARM_SCOUTS, size)]
                  if 0 < SWARM_SCOUTS < size else [range(size)])
         for wave in waves:
-            for i, (obj, exc) in zip(wave, _parallel([plan_job(i) for i in wave])):
+            for i, (obj, exc) in zip(wave, _parallel([plan_job(i) for i in wave], True)):
                 if exc is None:
                     proposed.append({"planner": i + 1, "plan": obj})
+                elif isinstance(exc, BudgetExceeded):
+                    spent = exc
                 elif isinstance(exc, (LLMError, plans.PlanError)):
                     log.event("candidate_invalid", provenance=prov, round=rnd, planner=i + 1,
                               error=str(exc)[:500])
                 else:
                     raise exc
+            if spent and not proposed:
+                raise spent
             candidates = dry_run_all(proposed, reports, rnd)
             options = pick(candidates, tried)
+            if spent:
+                break
             if len(waves) > 1 and wave is waves[0]:
                 agreed = swarm.agreed(options, len(wave))
                 log.event("swarm_scouts", provenance=prov, round=rnd, scouts=len(wave),
@@ -989,15 +997,17 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                 if agreed:
                     size = len(wave)
                     break
-        if SWARM_V2 and options and swarm.problems(options[0]["report"]):
+        if SWARM_V2 and not spent and options and swarm.problems(options[0]["report"]):
             # Every plan has a known problem: each planner sees its own dry run and fixes it
             # before anything is executed (one wave per round).
             broken = [c for c in options if swarm.problems(c["report"])]
             log.event("swarm_repair", provenance=prov, round=rnd, plans=len(broken),
                       msg="no plan had a clean dry run; its planner fixes each one first")
-            for c, (obj, exc) in zip(broken, _parallel([repair_job(c, rnd) for c in broken])):
+            for c, (obj, exc) in zip(broken, _parallel([repair_job(c, rnd) for c in broken], True)):
                 if exc is None:
                     proposed.append({"planner": c["planners"][0], "plan": obj})
+                elif isinstance(exc, BudgetExceeded):
+                    spent = exc
                 elif isinstance(exc, (LLMError, plans.PlanError)):
                     log.event("candidate_invalid", provenance=prov, round=rnd,
                               planner=c["planners"][0], error=str(exc)[:500])
@@ -1013,13 +1023,15 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                             if SWARM_V2 else None),
                   msg="planners proposed, identical plans merged, each distinct plan dry-run")
         if not options:
+            if spent:
+                raise spent
             if not candidates and rnd == 1:
                 raise LLMError("no swarm planner produced a valid plan")
             if rnd > budget.max_revisions:
                 break
             continue   # only repeats or invalid replies: explore again
         chosen, how = options[0], "dry-run facts" if SWARM_V2 else "majority"
-        if SWARM_SHARE and len(options) > 1 and not SWARM_V2:
+        if SWARM_SHARE and len(options) > 1 and not SWARM_V2 and not spent:
             try:
                 choice = call(f"selector-{rnd}", roles.select_plan, swarm.select_prompt(
                     plan_kwargs["scenario"], plan_kwargs.get("contract", roles.PLAN_CONTRACT),
@@ -1063,6 +1075,8 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                   failed=attempts[-1]["failed_checks"], round=rnd)
         if result["ok"]:
             return result, None
+        if spent:
+            raise spent
         rejects = sum(c["plan"].get("recommendation") == "reject" for c in proposed)
         if 2 * rejects > len(proposed) and result.get("recommendation") == "reject" \
                 and plan_obj.get("recommendation") == "reject" and (rnd > 1 or not SWARM_V2):

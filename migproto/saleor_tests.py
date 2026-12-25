@@ -65,9 +65,11 @@ def _migrate(version: str, dbname: str, cache: int, *target: str) -> str | None:
 
 
 def read_junit(path: Path) -> tuple[int, set[str]]:
-    """(number of tests, names that failed or errored)."""
+    """(number of tests that ran, names that failed or errored). Skipped tests did not run."""
     names, bad = set(), set()
     for case in ET.parse(path).getroot().iter("testcase"):
+        if case.find("skipped") is not None:
+            continue
         name = f"{case.get('classname')}::{case.get('name')}"
         names.add(name)
         if case.find("failure") is not None or case.find("error") is not None:
@@ -178,11 +180,15 @@ def _apply(stage: dict, dbname: str, variant: scenarios.Variant, cache: int) -> 
     except PlanFailed:
         raise
     except Exception as exc:
+        if db.lost(exc):
+            raise JudgeError(f"stage {stage['id']}: {exc}") from exc
         raise PlanFailed(f"stage {stage['id']}: {exc}") from exc
 
 
 def _compare(version: str, dbname: str, base: dict, cache: int) -> dict:
     got = run_tests(version, dbname, cache)
+    if got["tests"] < base.get("tests", 0):
+        raise JudgeError(f"{version}: only {got['tests']} of {base['tests']} tests ran")
     new = sorted(set(got["failed"]) - set(base["failed"]))
     return {"version": version, "tests": got["tests"], "new_failures": len(new),
             "failed": new[:SHOWN], "ignored_baseline_failures": len(base["failed"])}
@@ -202,9 +208,12 @@ def judge(scenario_id: str, plan: dict, cache: int = 8) -> dict:
             variant = sc.variant(plans.deploy_variant(plan))
         except KeyError as exc:
             raise PlanFailed(exc.args[0]) from exc
+        kinds = [s["kind"] for s in plan["stages"]]
+        cut = kinds.index("retire_old")
+        if cut < kinds.index("deploy_new"):
+            raise PlanFailed("the old version is retired before the new one is deployed")
         base = {w: baseline(sc.id, w, cache) for w in ("old", "new")}
         dbname = _start(sc, "plan", cache)
-        cut = [s["kind"] for s in plan["stages"]].index("retire_old")
         for stage in plan["stages"][:cut]:
             _apply(stage, dbname, variant, cache)
         tested = _new_db("old", dbname)   # tests may leave rows behind
@@ -230,6 +239,6 @@ def judge(scenario_id: str, plan: dict, cache: int = 8) -> dict:
 def both(runner_verdict: str, saleor_verdict: str) -> str:
     """PASS only if both judges pass. An error in either is never a pass or a fail."""
     verdicts = {runner_verdict.upper(), saleor_verdict.upper()}
-    if "FAIL" in verdicts:
-        return "FAIL"
-    return "PASS" if verdicts == {"PASS"} else "ERROR"
+    if not verdicts <= {"PASS", "FAIL"}:
+        return "ERROR"
+    return "PASS" if verdicts == {"PASS"} else "FAIL"
