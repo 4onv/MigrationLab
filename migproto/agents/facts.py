@@ -43,7 +43,7 @@ def search_terms(sc: scenarios.Scenario) -> tuple[str, ...]:
     """Schema identifiers named by the change: the columns, attribute and table under review."""
     if sc.id == scenarios.DEFAULT:
         return ("note",)
-    keys = ("old_column", "indexed_column", "new_column", "new_attribute", "new_table")
+    keys = ("old_column", "second_old_column", "indexed_column", "new_column", "new_attribute", "new_table")
     terms = [sc.change[k] for k in keys if sc.change.get(k)]
     return tuple(dict.fromkeys(terms))
 
@@ -105,6 +105,14 @@ def _check_lines(sc: scenarios.Scenario) -> list[str]:
     elif preserve:
         lines.append(f"- Columns {preserve} must also hold every customer's current note "
                      "whenever they exist.")
+    if sc.moved_to:
+        lines += [
+            f"- After backfill stages, after deploy_new and after contract stages, table "
+            f"\"{sc.moved_to}\" must hold one row for every customer, with the current note and "
+            "language, and none for a customer who does not exist.",
+            f"- After backfill stages and after deploy_new, both tables must hold the same note "
+            "and language for every customer.",
+        ]
     if sc.not_null:
         phases = ", ".join("deploy_new" if p == "deploy" else f"{p} sql"
                            for p in sc.not_null_phases)
@@ -181,16 +189,19 @@ def contract_text(sc: scenarios.Scenario) -> str:
     lines = [
         "Facts about the deployment (all true, all enforced by the runner):",
         old,
-        "- Django's save() issues INSERT/UPDATE statements listing every model column the "
-        "running version knows; a column its model does not know is never mentioned, so on "
-        "INSERT it gets the column's database DEFAULT (or NULL).",
+        *([f"- {w}" for w in sc.writes] or [
+            "- Django's save() issues INSERT/UPDATE statements listing every model column the "
+            "running version knows; a column its model does not know is never mentioned, so on "
+            "INSERT it gets the column's database DEFAULT (or NULL)."]),
         "- NEW app version: the code implementing the change is already written and cannot be "
         "changed by your plan. Builds you can deploy in the deploy_new stage:",
         *_variant_lines(sc),
         "- Between your `deploy_new` and `retire_old` stages BOTH versions serve traffic "
         "concurrently against the same database (reads and writes of the same rows, "
         "interleaved). After retire_old the old version never serves traffic again.",
-        ("- Both versions read and write customer notes through the GraphQL field `note`."
+        ("- Both versions read and write customer notes through the GraphQL field `note`, and "
+         "languages through `languageCode`." if sc.moved_to else
+         "- Both versions read and write customer notes through the GraphQL field `note`."
          if sc.new_app_note_ops else
          "- The OLD version reads and writes customer notes through the GraphQL field `note`; "
          "the NEW version has no `note` field."),

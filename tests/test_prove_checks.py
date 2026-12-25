@@ -31,12 +31,15 @@ def test_when_a_run_proves_a_check(expected, code, checks, proven):
     assert prove.proves(expected, code, checks) is proven
 
 
-def test_there_is_a_valid_plan_for_every_bad_plan_on_the_page():
-    page = (ROOT / "docs/cases/rename-note.md").read_text().split("## Bad plans")[1]
-    named = [line for line in page.splitlines() if line.startswith("| ")][2:]
-    assert len(named) == len(prove.BAD) == 7
-    assert len(prove.GOOD) == 2
-    for name in [*prove.BAD, *prove.GOOD]:
-        plan = plans.load(prove.PLANS / f"{name}.json")
+@pytest.mark.parametrize("name, bad", [("rename-note", 7), ("move-columns", 9)])
+def test_there_is_a_valid_plan_for_every_bad_plan_on_the_page(name, bad):
+    case = prove.CASES[name]
+    page = (ROOT / f"docs/cases/{name}.md").read_text().split("## Bad plans")[1].split("\n## ")[0]
+    named = [line for line in page.splitlines()
+             if line.startswith("| ") and not line.startswith("| -")][1:]
+    assert len(named) == len(case.bad) == bad
+    assert len(case.good) == 2
+    for plan_name in [*case.bad, *case.good]:
+        plan = plans.load(case.folder / f"{plan_name}.json")
         plans.validate_plan(plan)
         assert strict.copy_stage(plan)

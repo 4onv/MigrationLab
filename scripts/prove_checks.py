@@ -1,10 +1,10 @@
-"""Prove the strict checks of docs/cases/rename-note.md on the real apps.
+"""Prove the strict checks of a case in docs/cases/ on the real apps.
 
 Each bad plan must fail on the check named for it, with its SQL running fine, so a typing error
 proves nothing. Two good plans that work differently must pass several times on different data.
 Never show the plans in proposals/strict/ or these results to evaluated agents.
 
-    uv run python scripts/prove_checks.py [--good-runs 5] [--only NAME ...]
+    uv run python scripts/prove_checks.py [--case rename-note] [--good-runs 5] [--only NAME ...]
 
 Writes runs/prove-checks-<time>/results.jsonl. Runs with 100,000 customers take turns; the small
 ones run beside them on their own ports.
@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 PLANS = ROOT / "proposals" / "strict"
@@ -36,6 +37,28 @@ BAD = {
 GOOD = ("batched-trigger", "second-design")
 
 
+class Case(NamedTuple):
+    folder: Path
+    bad: dict
+    good: tuple
+
+
+CASES = {
+    "rename-note": Case(PLANS, BAD, GOOD),
+    "move-columns": Case(PLANS / "move-columns", {
+        "copy-once-no-sync": ("strict.row.4", SMALL),
+        "sync-one-way": ("case.new_write_old_read", SMALL),
+        "triggers-without-end": ("strict.app_errors", SMALL),
+        "old-language-still-required": ("case.new_create_old_read", SMALL),
+        "forgets-deletions": ("case.old_delete_new_gone", SMALL),
+        "copy-only-with-note": ("strict.row.2", SMALL),
+        "copy-overwrites-newer-value": ("strict.row.10", SMALL),
+        "drop-before-old-app-stops": ("retirement_gate", SMALL),
+        "copy-in-one-long-step": ("strict.longest_wait", LARGE),
+    }, GOOD),
+}
+
+
 def proves(expected: str | None, code: int, checks: list[dict]) -> bool:
     """`expected` is the check a bad plan must fail; None for a good plan."""
     failed = {c["name"] for c in checks if c["status"] == "FAIL"}
@@ -46,7 +69,7 @@ def proves(expected: str | None, code: int, checks: list[dict]) -> bool:
     return code == 1 and expected in failed and not broken_sql
 
 
-def run_one(name: str, expected: str | None, rows: int, seed: int, worker: int) -> dict:
+def run_one(scenario: str, name: str, expected: str | None, rows: int, seed: int, worker: int) -> dict:
     env = {**os.environ, "MIGPROTO_PORT_OLD": str(8001 + 10 * worker),
            "MIGPROTO_PORT_NEW": str(8002 + 10 * worker),
            "MIGPROTO_CACHE_URL": f"redis://127.0.0.1:56379/{worker}",
@@ -54,7 +77,8 @@ def run_one(name: str, expected: str | None, rows: int, seed: int, worker: int) 
     t0 = time.monotonic()
     done = subprocess.run(
         [sys.executable, "-m", "migproto", "staged", "--strict", "--tests", "", "--plan",
-         str(PLANS / f"{name}.json"), "--rows", str(rows), "--seed", str(seed)],
+ str(CASES[scenario].folder / f"{name}.json"),
+         "--scenario", scenario, "--rows", str(rows), "--seed", str(seed)],
         cwd=ROOT, env=env, capture_output=True, text=True)
     found = re.findall(r"runs/(\S+-staged\S*)", done.stdout)
     checks, traffic = [], {}
@@ -75,13 +99,16 @@ def run_one(name: str, expected: str | None, rows: int, seed: int, worker: int) 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--case", choices=CASES, default="rename-note")
+    ap.add_argument("--first-worker", type=int, default=1, help="ports 8001+10w for large and w+1 for small")
     ap.add_argument("--good-runs", type=int, default=5)
     ap.add_argument("--only", nargs="*", help="plan names")
     args = ap.parse_args()
+    case = CASES[args.case]
     # Catching a long wait depends on timing, so that plan runs three times.
-    jobs = [(n, check, rows, seed) for n, (check, rows) in BAD.items()
+    jobs = [(n, check, rows, seed) for n, (check, rows) in case.bad.items()
             for seed in range(3 if rows == LARGE else 1)]
-    jobs += [(n, None, LARGE, seed) for seed in range(1, args.good_runs + 1) for n in GOOD]
+    jobs += [(n, None, LARGE, seed) for seed in range(1, args.good_runs + 1) for n in case.good]
     jobs = [j for j in jobs if not args.only or j[0] in args.only]
     out = ROOT / "runs" / time.strftime("prove-checks-%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
@@ -90,7 +117,7 @@ def main() -> int:
     def work(worker: int, mine: list) -> None:
         for job in mine:
             try:
-                row = run_one(*job, worker)
+                row = run_one(args.case, *job, worker)
             except Exception as exc:  # noqa: BLE001 - one broken run must not hide the others
                 row = {"plan": job[0], "seed": job[3], "proven": False, "error": repr(exc)}
             with lock:
@@ -101,7 +128,7 @@ def main() -> int:
                       row.get("failed"), f"{row.get('seconds')}s", flush=True)
 
     threads = [threading.Thread(target=work, args=(w, [j for j in jobs if (j[2] == LARGE) == big]))
-               for w, big in ((1, True), (2, False))]
+               for w, big in ((args.first_worker, True), (args.first_worker + 1, False))]
     for t in threads:
         t.start()
     for t in threads:

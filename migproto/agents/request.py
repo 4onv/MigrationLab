@@ -39,7 +39,7 @@ DEFAULT_REQUEST = {
 
 
 # Change keys that name schema objects; a request may not contradict its scenario on these.
-CHANGE_IDENTIFIERS = ("table", "old_column", "new_column", "new_attribute", "new_table",
+CHANGE_IDENTIFIERS = ("table", "old_column", "second_old_column", "new_column", "new_attribute", "new_table",
                       "indexed_column")
 
 

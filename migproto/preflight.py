@@ -190,6 +190,92 @@ def probe_inserts(dbname: str, change: dict, point: str, start: list[dict],
     return out
 
 
+def _copy_customer(dbname: str) -> pgsql.Composed:
+    """INSERT that copies the first customer the way the new version of a move writes one: without
+    the two old columns."""
+    names, exprs = [], []
+    for c in table_columns(dbname, "account_user"):
+        if c["name"] in ("id", "note", "language_code"):
+            continue
+        names.append(pgsql.Identifier(c["name"]))
+        if c["unique"] and c["type"] == "uuid":
+            exprs.append(pgsql.SQL("gen_random_uuid()"))
+        elif c["unique"] and c["not_null"]:
+            exprs.append(pgsql.SQL("left('preflight-' || md5(random()::text), 40)"))
+        else:
+            exprs.append(pgsql.SQL("NULL") if c["unique"] else names[-1])
+    comma = pgsql.SQL(", ").join
+    return pgsql.SQL("INSERT INTO account_user ({}) SELECT {} FROM account_user ORDER BY id LIMIT 1 "
+                     "RETURNING id").format(comma(names), comma(exprs))
+
+
+def probe_moved(dbname: str, table: str, point: str, old_runs: bool) -> tuple[list, list[str]]:
+    """One customer changed, created and deleted the way each version does it, when `note` and
+    `language_code` move to `table`. Each write is rolled back. Returns the writes and the flags."""
+    t = pgsql.Identifier(table)
+    values = ("preflight moved", "fr")
+    upsert = pgsql.SQL("INSERT INTO {t} (user_id, note, language_code) VALUES (%(id)s, %(note)s, "
+                       "%(lang)s)").format(t=t)
+    change = pgsql.SQL("UPDATE {} SET note = %(note)s, language_code = %(lang)s "
+                       "WHERE user_id = %(id)s").format(t)
+    old_values = "SELECT note, language_code FROM account_user WHERE id = %(id)s"
+    new_values = pgsql.SQL("SELECT note, language_code FROM {} WHERE user_id = %(id)s").format(t)
+
+    def save(conn, args):   # the new version: UPDATE its row, or INSERT if there is none
+        if not conn.execute(change, args).rowcount:
+            conn.execute(upsert, args)
+
+    def old_change(conn, args):
+        conn.execute("UPDATE account_user SET note = %(note)s WHERE id = %(id)s", args)
+        conn.execute("UPDATE account_user SET language_code = %(lang)s WHERE id = %(id)s", args)
+
+    def new_create(conn, args):
+        args["id"] = conn.execute(_copy_customer(dbname)).fetchone()[0]
+        save(conn, args)
+
+    def old_delete(conn, args):
+        conn.execute("DELETE FROM account_user WHERE id = %(id)s", args)
+
+    def new_delete(conn, args):
+        conn.execute(pgsql.SQL("DELETE FROM {} WHERE user_id = %(id)s").format(t), args)
+        old_delete(conn, args)
+
+    todo = [("the new version changes note and language_code", save, new_values, values),
+            ("the new version creates a customer", new_create, new_values, values),
+            ("the new version deletes a customer", new_delete, new_values, None)]
+    if old_runs:
+        todo += [("the new version changes note and language_code", save, old_values, values),
+                 ("the new version creates a customer", new_create, old_values, values),
+                 ("the old version changes note and language_code", old_change, new_values, values),
+                 ("the old version deletes a customer", old_delete, new_values, None)]
+    writes, flags = [], []
+    for label, write, read, want in todo:
+        where = "account_user" if read is old_values else table
+        entry = {"write": f"{label} (then read {where})"}
+        try:
+            with db.connect(dbname) as conn, conn.transaction(force_rollback=True):
+                conn.execute("SET LOCAL statement_timeout = '20s'")
+                args = {"id": conn.execute("SELECT max(id) FROM account_user").fetchone()[0],
+                        "note": values[0], "lang": values[1]}
+                write(conn, args)
+                conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                got = conn.execute(read, args).fetchone()
+            entry["after"] = (dict(zip(("note", "language_code"), map(_clip, got))) if got
+                              else "no row")
+            if got != want:
+                flags.append(f"{point}, when {label}, {where} then holds {entry['after']}, not "
+                             + (str(dict(zip(("note", "language_code"), want))) if want
+                                else "no row"))
+        except Exception as exc:
+            diag = getattr(exc, "diag", None)
+            entry["error"] = _short(getattr(diag, "message_primary", None) or str(exc))
+            flag = f"{point}, this fails: {label} ({entry['error']})"
+            if flag not in flags:
+                flags.append(flag)
+        writes.append(entry)
+    return writes, flags
+
+
 def _clip(value):
     return value[:80] + "..." if isinstance(value, str) and len(value) > 80 else value
 
@@ -251,6 +337,8 @@ class _Facts:
                 nulls = sum(v is None for v in self._values(col).values()) if col in cols else 0
                 if nulls:
                     self.flags.append(f"after stage {sid}, {nulls} rows have NULL in {col}")
+        if sc.moved_to and phase != "expand":
+            self._moved(sid, cols)
         if phase == "contract":
             gone = [c for c in sc.present_after_contract if c not in cols]
             left = [c for c in sc.absent_after_contract if c in cols]
@@ -261,12 +349,47 @@ class _Facts:
             if left:
                 self.flags.append(f"after contract stage {sid}, columns {left} still exist")
 
+    def _moved(self, sid: str, cols: set[str]) -> None:
+        t = pgsql.Identifier(self.sc.moved_to)
+        both = {"note", "language_code"} <= cols
+        differ = (" OR (u.note, u.language_code) IS DISTINCT FROM (p.note, p.language_code)"
+                  if both else "")
+        try:
+            bad, extra = db.query(self.dbname, pgsql.SQL(
+                "SELECT (SELECT count(*) FROM account_user u LEFT JOIN {t} p ON p.user_id = u.id "
+                "WHERE p.user_id IS NULL" + differ + "), (SELECT count(*) FROM {t} p WHERE NOT "
+                "EXISTS (SELECT 1 FROM account_user u WHERE u.id = p.user_id))").format(t=t))[0]
+        except db.psycopg.errors.ProgrammingError as exc:
+            self.flags.append(f"after stage {sid}, {self.sc.moved_to} cannot be read: "
+                              + str(exc).splitlines()[0])
+            return
+        if bad:
+            self.flags.append(f"after stage {sid}, {bad} customers have no row"
+                              + (" or other values" if both else "") + f" in {self.sc.moved_to}")
+        if extra:
+            self.flags.append(f"after stage {sid}, {extra} rows in {self.sc.moved_to} belong to "
+                              "no customer")
+
+    def moved_probe(self, found: dict, point: str) -> None:
+        if self.sc.moved_to and self.pk and self.deployed:
+            if not table_columns(self.dbname, self.sc.moved_to):
+                return   # `models` says so
+            writes, flags = probe_moved(self.dbname, self.sc.moved_to, point, not self.retired)
+            found["writes"] += writes
+            self.flags += flags
+
     def models(self, version: str, point: str) -> None:
         """Columns the new version's code uses that the table does not have at this point."""
         missing = sorted(model_columns(version, self.table) - self._columns()) if self.pk else []
         if missing:
             self.flags.append(f"{point}, the new version still reads and writes columns {missing}, "
                               "which the table does not have")
+        if self.sc.moved_to:
+            have = {c["name"] for c in table_columns(self.dbname, self.sc.moved_to)}
+            missing = sorted(model_columns(version, self.sc.moved_to) - have)
+            if missing:
+                self.flags.append(f"{point}, the new version reads and writes columns {missing} of "
+                                  f"{self.sc.moved_to}, which are not there")
 
     def after_probe(self, found: dict, point: str) -> None:
         """`found` is one probe: failed writes, written values that were not kept, and named
@@ -329,6 +452,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                 found["writes"] += probe_inserts(dbname, sc.change, point, start)
             if facts:
                 facts.after_probe(found, point)
+                facts.moved_probe(found, point)
             return found
 
         for st in plan["stages"]:
@@ -392,6 +516,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                                              "every column the table has now")
             found.pop("skipped", None)
             facts.after_probe(found, "after the last stage")
+            facts.moved_probe(found, "after the last stage")
             facts.models(variant.version, "after the last stage")
             report["probes"].append(found)
         if facts:

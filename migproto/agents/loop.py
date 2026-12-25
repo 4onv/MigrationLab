@@ -352,7 +352,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         topology = review["agent_topology"]
         scenario_id = review["scenario"]
         sfacts = scenario_facts.for_scenario(scenario_id, roles.SEARCH_ROOTS)
-        if STRICT and not scenarios.get(scenario_id).rename_hooks:
+        if STRICT and not strict_checks.for_scenario(scenarios.get(scenario_id)):
             raise ValueError(f"MIGPROTO_STRICT: {scenario_id} has no strict checks")
         if source == "scripted" and not sfacts.is_default:
             raise ValueError(f"scenario {scenario_id}: scripted agent proposals exist only "
@@ -465,7 +465,8 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         if llm and STATE_GOAL:
             scenario = scenario.rstrip("\n") + "\n" + GOAL
         if llm and STRICT:
-            scenario = scenario.rstrip("\n") + "\n" + strict_checks.rules(STRICT_ROWS)
+            scenario = scenario.rstrip("\n") + "\n" + strict_checks.for_scenario(scenarios.get(scenario_id)).rules(
+                STRICT_ROWS)
         plan_kwargs["scenario"] = test_kwargs["scenario"] = scenario
 
         def call(role: str, fn, *args, client: LLM | None = None, **kwargs):

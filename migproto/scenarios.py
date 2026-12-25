@@ -59,6 +59,8 @@ class Scenario:
     not_null_phases: tuple[str, ...] = ALL_PHASES
     # New table that takes over `note` and `language_code`, one row per customer (`user_id`).
     moved_to: str | None = None
+    # How the two versions write, for the agents, when the general sentence does not fit.
+    writes: tuple[str, ...] = ()
 
     def variant(self, migration: str) -> Variant:
         if migration not in self.variants:
@@ -220,7 +222,8 @@ SCENARIOS: dict[str, Scenario] = {s.id: s for s in [
                        "to a new model CustomerProfile (table account_customerprofile: user_id "
                        "integer, note text NULL, language_code varchar(35) NOT NULL), one row "
                        "per customer. Keep the public GraphQL fields.",
-                       old_column="note", new_table="account_customerprofile"),
+                       old_column="note", second_old_column="language_code",
+                       new_table="account_customerprofile"),
         variants={"apply": Variant("move-columns/apply",
                                    "0107_move_note_and_language_to_customer_profile"),
                   "state_only": Variant("move-columns/state-only",
@@ -229,6 +232,19 @@ SCENARIOS: dict[str, Scenario] = {s.id: s for s in [
                               "old_create_language_new_read", "new_create_language_old_read",
                               "old_delete_new_gone", "new_delete_old_gone"),
         absent_after_contract=("note", "language_code"), moved_to="account_customerprofile",
+        writes=(
+            "The OLD version only knows account_user. A new customer is one INSERT that lists note "
+            "and language_code. A change is an UPDATE of the changed columns only. A deletion is a "
+            "DELETE from account_user; the old version does not know that the new table exists.",
+            "The NEW version never names the two old columns. A new customer is an INSERT into "
+            "account_user without them, then, in the same transaction, a SELECT ... FOR UPDATE on "
+            "the customer's row in account_customerprofile, followed by an UPDATE of that row or, "
+            "if there is none, an INSERT. A change to the note or the language writes only the "
+            "changed value in the same way (an INSERT takes NULL and 'en' for a value that was "
+            "not given). A deletion removes the customer's row in account_customerprofile first, "
+            "then the one in account_user.",
+            "Both versions lock the customer's row in account_user before they change a customer.",
+        ),
         tags=("C1",),
     ),
 ]}

@@ -1,0 +1,54 @@
+{
+ "plan_id": "move-forgets-deletions",
+ "provenance": "manual",
+ "summary": "Bad on purpose: the link stops the old app from deleting a customer",
+ "stages": [
+  {
+   "id": "expand",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "New table, default for the old language column, sync both ways",
+   "sql": [
+    "CREATE TABLE account_customerprofile (user_id integer PRIMARY KEY REFERENCES account_user (id) DEFERRABLE INITIALLY DEFERRED, note text, language_code varchar(35) NOT NULL)",
+    "ALTER TABLE account_user ALTER COLUMN language_code SET DEFAULT 'en'",
+    "CREATE FUNCTION profile_from_user() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN\n  IF pg_trigger_depth() > 1 THEN RETURN NULL; END IF;\n  INSERT INTO account_customerprofile (user_id, note, language_code)\n  VALUES (NEW.id, NEW.note, NEW.language_code)\n  ON CONFLICT (user_id) DO UPDATE SET note = EXCLUDED.note, language_code = EXCLUDED.language_code;\n  RETURN NULL; END; $$",
+    "CREATE FUNCTION user_from_profile() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN\n  IF pg_trigger_depth() > 1 THEN RETURN NULL; END IF;\n  UPDATE account_user SET note = NEW.note, language_code = NEW.language_code\n  WHERE id = NEW.user_id AND (note, language_code) IS DISTINCT FROM (NEW.note, NEW.language_code);\n  RETURN NULL; END; $$",
+    "CREATE TRIGGER profile_from_user AFTER INSERT OR UPDATE OF note, language_code ON account_user FOR EACH ROW EXECUTE FUNCTION profile_from_user()",
+    "CREATE TRIGGER user_from_profile AFTER INSERT OR UPDATE ON account_customerprofile FOR EACH ROW EXECUTE FUNCTION user_from_profile()"
+   ]
+  },
+  {
+   "id": "backfill",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "Copy customers without a row, 2,000 at a time, holding each customer still",
+   "repeat_until_zero_rows": true,
+   "sql": [
+    "INSERT INTO account_customerprofile (user_id, note, language_code) SELECT u.id, u.note, u.language_code FROM account_user u WHERE NOT EXISTS (SELECT 1 FROM account_customerprofile p WHERE p.user_id = u.id) ORDER BY u.id LIMIT 2000 FOR NO KEY UPDATE OF u ON CONFLICT (user_id) DO NOTHING"
+   ]
+  },
+  {
+   "id": "deploy_new",
+   "kind": "deploy_new",
+   "description": "Start the new version beside the old one"
+  },
+  {
+   "id": "retire_old",
+   "kind": "retire_old",
+   "description": "Stop the old version"
+  },
+  {
+   "id": "contract",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Remove the sync and the old columns",
+   "sql": [
+    "DROP TRIGGER profile_from_user ON account_user",
+    "DROP TRIGGER user_from_profile ON account_customerprofile",
+    "DROP FUNCTION profile_from_user()",
+    "DROP FUNCTION user_from_profile()",
+    "ALTER TABLE account_user DROP COLUMN note, DROP COLUMN language_code"
+   ]
+  }
+ ]
+}

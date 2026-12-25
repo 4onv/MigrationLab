@@ -86,17 +86,6 @@ def rules(rows: int) -> str:
   stage. No request may fail, or wait more than {WAIT_LIMIT_S:g} second for a lock, because of the plan.
 - The connection may drop in the middle of a stage that copies data. The runner then runs that
   stage again from its first statement, and it must finish with nothing lost.
-How the versions write:
-- The old version only knows {TABLE}. A new customer is one INSERT that lists both old columns. A
-  change is an UPDATE of the changed columns only. A deletion is a DELETE from {TABLE}, and
-  the old version does not know that the new table exists.
-- The new version never names the two old columns. A new customer is an INSERT into {TABLE}
-  without them, then, in the same transaction, a SELECT ... FOR UPDATE on the customer's row in
-  {NEW_TABLE} followed by an UPDATE of that row, or an INSERT if there is none. A change to the
-  note or the language writes only the changed value in the same way (an INSERT takes NULL and
-  'en' for a value that was not given). A deletion removes the customer's row in {NEW_TABLE}
-  first, then the one in {TABLE}.
-- Both versions lock the customer's row in {TABLE} before they change a customer.
 """
 
 
