@@ -308,7 +308,8 @@ class Observer:
         self.log.check("strict.longest_wait",
                        t.watch.longest <= WAIT_LIMIT_S and not t.watch.failed,
                        app_version="database", expected={"seconds_at_most": WAIT_LIMIT_S},
-                       observed={"seconds": round(t.watch.longest, 2), "blocked": t.watch.query},
+                       observed={"seconds": round(t.watch.longest, 2), "blocked": t.watch.query,
+                                 "by": t.watch.blocker, "at": t.watch.ended_at},
                        error=t.watch.failed)
         self.log.check("strict.app_errors", not t.errors, app_version="both",
                        expected={"failed_requests": 0},

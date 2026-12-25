@@ -75,18 +75,23 @@ class LockWatch(threading.Thread):
         super().__init__(daemon=True)
         self.dbname, self.done = dbname, threading.Event()
         self.longest, self.query, self.failed = 0.0, None, None
+        self.blocker, self.ended_at = None, None   # the first session in its way; clock time
 
     def run(self) -> None:
         try:
             with db.connect(self.dbname) as conn:
                 while not self.done.wait(SAMPLE_S):
                     row = conn.execute(
-                        "SELECT extract(epoch FROM clock_timestamp() - query_start)::float, query "
-                        "FROM pg_stat_activity WHERE datname = current_database() "
-                        "AND wait_event_type = 'Lock' AND application_name <> %s "
+                        "SELECT extract(epoch FROM clock_timestamp() - a.query_start)::float, a.query, "
+                        "(SELECT string_agg(b.application_name || ' ' || b.state || ': ' || "
+                        "left(b.query, 120), ' | ') FROM pg_stat_activity b "
+                        "WHERE b.pid = ANY(pg_blocking_pids(a.pid))), clock_timestamp()::text "
+                        "FROM pg_stat_activity a WHERE a.datname = current_database() "
+                        "AND a.wait_event_type = 'Lock' AND a.application_name <> %s "
                         "ORDER BY 1 DESC LIMIT 1", (db.PLAN_APP,)).fetchone()
                     if row and row[0] > self.longest:
                         self.longest, self.query = row[0], row[1][:120]
+                        self.blocker, self.ended_at = row[2], row[3]
         except Exception as exc:  # noqa: BLE001 - reported by the check
             self.failed = f"{type(exc).__name__}: {exc}"
 
@@ -103,6 +108,9 @@ class Traffic:
         # a long copy must also meet these customers early on.
         varied, kept = chosen[::2], [pk for pk, _ in chosen[1::2]]
         with db.connect(dbname) as conn:
+            # An ALTER TABLE that meets the background clean-up waits 1 s, and all requests queue
+            # behind it. Whether they meet is luck, so it must not decide a verdict.
+            conn.execute("ALTER TABLE account_user SET (autovacuum_enabled = false)")
             conn.execute("UPDATE account_user u SET note = v.note FROM "
                          "unnest(%s::bigint[], %s::text[]) v(id, note) WHERE u.id = v.id",
                          ([pk for pk, _ in varied], [note for _, note in varied]))

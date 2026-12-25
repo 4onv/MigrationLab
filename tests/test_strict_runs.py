@@ -289,8 +289,8 @@ def test_a_copy_that_never_waits_is_cut_off_and_passes(run, monkeypatch):
     assert [c["status"] for c in log.checks if c["name"] == "strict.rerun"] == ["PASS"]
 
 
-def test_the_writers_customers_are_spread_over_the_table():
-    """An UPDATE moves a row to the end of the table. If all their rows are there, one long copy
+def test_what_the_traffic_prepares_in_the_table():
+    """The writers' customers are spread out: an UPDATE moves a row to the end of the table. If all their rows are there, one long copy
     locks them only in its last moment and its long wait goes unseen."""
     name = db.new_run_db("spread", traffic.big_template(ROWS))
     try:
@@ -299,5 +299,31 @@ def test_the_writers_customers_are_spread_over_the_table():
                          "(ctid::text::point)[0] < (SELECT max((ctid::text::point)[0]) / 2 "
                          "FROM account_user)", (users,))[0][0]
         assert early > len(users) / 6
+        # Meeting the background clean-up costs an ALTER TABLE 1 s, by luck (20261225-141204-staged)
+        assert db.query(name, "SELECT reloptions FROM pg_class WHERE relname = 'account_user'"
+                        ) == [(["autovacuum_enabled=false"],)]
     finally:
+        db.drop(name)
+
+
+def test_the_wait_report_names_what_blocked_and_when():
+    name = db.new_run_db("wait")
+    watch = traffic.LockWatch(name)
+    try:
+        watch.start()
+        with db.connect(name, autocommit=False) as plan:
+            plan.execute(f"SET application_name = '{db.PLAN_APP}'")
+            plan.execute("LOCK TABLE account_user IN ACCESS EXCLUSIVE MODE")
+            other = threading.Thread(target=db.query, args=(name, "SELECT 1 FROM account_user"))
+            other.start()
+            time.sleep(0.4)
+            plan.rollback()
+        other.join()
+        watch.done.set()
+        watch.join()
+        assert watch.longest > 0.2
+        assert "LOCK TABLE account_user" in watch.blocker and db.PLAN_APP in watch.blocker
+        assert watch.ended_at
+    finally:
+        watch.done.set()
         db.drop(name)
