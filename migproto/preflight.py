@@ -277,7 +277,10 @@ class _Facts:
                 continue
             after = w.get("after") or {}
             for col, value in (w.get("written") or {}).items():
-                if (self.deployed or col != self.new) and after.get(col) != value:
+                # Only a column that a running version writes has to keep the value.
+                unused = (not (self.deployed and self.replaced) if col == self.new
+                          else self.retired and self.replaced)
+                if not unused and after.get(col) != value:
                     self.flags.append(f"{point}, the value written to {col} is not kept: "
                                       f"{w['write']}")
             if self.replaced and not self.retired:

@@ -121,3 +121,22 @@ def test_the_new_column_may_ignore_writes_before_the_deploy(monkeypatch):
     flags = _flags(monkeypatch, "rename-note", _sql("expand", *ADD_COPY, *OLD_WINS),
                    DEPLOY, RETIRE)
     assert not any(f.startswith("before deploy") for f in flags), flags
+
+
+def test_a_mirror_column_no_version_writes_may_ignore_writes(monkeypatch):
+    deploy = {**DEPLOY, "migration": "apply", "variant": "apply-reversible"}
+    assert _flags(monkeypatch, "irreversible-data-migration", deploy,
+                  _sql("backfill", *OLD_WINS), RETIRE) == []
+
+
+def test_the_replaced_column_may_ignore_writes_after_the_old_version_retires(monkeypatch):
+    both = ("CREATE FUNCTION s() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "IF TG_OP = 'INSERT' THEN NEW.customer_note := coalesce(NEW.customer_note, NEW.note); "
+            "NEW.note := NEW.customer_note; "
+            "ELSIF NEW.note IS DISTINCT FROM OLD.note THEN NEW.customer_note := NEW.note; "
+            "ELSE NEW.note := NEW.customer_note; END IF; RETURN NEW; END; $$")
+    new_wins = OLD_WINS[0].replace("CREATE", "CREATE OR REPLACE").replace(
+        "NEW.customer_note := NEW.note", "NEW.note := NEW.customer_note")
+    flags = _flags(monkeypatch, "rename-note", _sql("expand", *ADD_COPY, both, OLD_WINS[1]),
+                   DEPLOY, RETIRE, _sql("backfill", new_wins))
+    assert flags == []
