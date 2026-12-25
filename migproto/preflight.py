@@ -14,7 +14,8 @@ a rename, one listing the new column instead of the old.
 
 With MIGPROTO_DRY_RUN_FACTS=1 (which includes the INSERTs) it also tests, on the clone, the
 rules the runner's contract already states to the model, and lists every broken one in `flags`:
-values lost or changed by a stage, columns that disagree while both versions run, required or
+values lost or changed by a stage, columns that disagree while both
+versions run (only when the new version stopped using the old column), required or
 leftover columns, columns the new version's models use, an old-version write as long as the
 longest existing value, and writes after
 the last stage. The runner still decides; a clean dry run is not a pass.
@@ -203,6 +204,7 @@ class _Facts:
         self.table = sc.change.get("table")
         self.pk = _primary_key(dbname, self.table) if self.table else None
         self.deployed = self.retired = False
+        self.replaced = False   # the new version no longer uses the old column
         self.old, self.new = sc.change.get("old_column"), sc.change.get("new_column")
         cols = self._columns()
         self.start = {c: self._values(c) for c in {*sc.preserve[:1], *sc.unchanged} if c in cols}
@@ -263,7 +265,7 @@ class _Facts:
             if w.get("error"):
                 if self.deployed or w.get("column") != self.new:
                     self.flags.append(f"{point}, this write fails: {w['write']} ({w['error']})")
-            elif self.deployed and not self.retired:
+            elif self.replaced and not self.retired:
                 after = w.get("after") or {}
                 if {self.old, self.new} <= set(after) and after[self.old] != after[self.new]:
                     self.flags.append(f"{point}, {self.old} and {self.new} differ after: "
@@ -341,6 +343,8 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                     mig = None
                 if facts:
                     facts.deployed = True
+                    facts.replaced = (sc.change.get("old_column") not in
+                                      model_columns(variant.version, sc.change.get("table")))
                 if mig is None:
                     entry.update(result="error", error="django migrate did not finish within "
                                  f"{MIGRATE_TIMEOUT_S} s and was stopped")

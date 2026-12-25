@@ -94,3 +94,47 @@ of 110 attempts in H `single` and 3 of 38 in K `single`, and lost one pass in ea
   ERROR stays an ERROR. One review per cell shows that the fix works, not which design is better.
 - **Extra question for shorten-note:** does the final database refuse a new note over 255
   characters? The runner does not check this, so a plan that changes nothing can PASS.
+
+## Swarm version 2 and the comparison on 2026-12-25 (written before any of its results)
+
+**Why version 2.** Every candidate plan of the first ten swarm reviews was run through the real
+runner (`scripts/replay_candidates.py`).
+
+- The choice was not the problem: whenever a round had a good plan, a good plan was executed.
+- The plans were: several first rounds had none (0 of 3, 0 of 5, 0 of 6). After the runner's
+  feedback, one of these went from 0 of 6 to 4 of 5.
+- The old dry run saw few of those failures. It never tested writes after the last stage, lost
+  values, or columns the new version still uses.
+- The investigator and the selector took about 270 s and 206 s of each review.
+
+**What changed** (all opt-in, off by default):
+
+- `MIGPROTO_DRY_RUN_FACTS=1`: the dry run tests the rules the contract already states and lists
+  the broken ones. `solo` gets the same facts, so the comparison is about the topology.
+- `MIGPROTO_SWARM_V2=1`: no investigator, no selector call. Plans are ranked by broken rules,
+  then "does not give up", then support. If every plan has a problem, each planner repairs its
+  own once before anything is executed. Half of the planners are told to look for a working plan
+  before recommending reject. One reject round no longer ends the review.
+- `MIGPROTO_STATE_GOAL=1`: every topology is told that the change must really take effect.
+- Serving: draft tokens from the model's own MTP layer, and a closing sentence at the thinking
+  limit. Same for all arms.
+
+**The comparison.**
+
+- **Arms:** `solo`, `swarm` version 2. Same settings, budgets and maximum runner executions
+  (5 revisions, 40 calls, 450,000 tokens, 2,400 s).
+- **Scenarios:** 4 used while designing (rename-note, raw-sql-rename, shorten-note,
+  irreversible-data-migration) and 5 that Qwen has not been run on (add-required-column,
+  drop-column, backfill-then-required, unique-last-name, foreign-key-orphans). The two groups are
+  reported separately. The 5 are not fully held out: their hand-written plans were used to check
+  the dry run for false alarms, and Nemotron was run on them before.
+- **Repeats:** 3 per cell, 54 reviews, interleaved. If the GPU time ends first, every started
+  review is still reported.
+- **Primary measure:** reviews with the expected runner verdict, where a shorten-note pass must
+  also enforce the limit (`--replay`). unique-last-name expects FAIL with reject. The exact
+  recommendation label is reported next to it, not instead of it.
+- **Test:** two-sided Fisher exact test over all 54. With 27 per arm only a large difference can
+  be significant, so "no significant difference" is not evidence of equality.
+- **Also reported:** tokens, minutes, and passes on the first executed plan.
+- The thinking limit is chosen from the planner sweep before the batch starts, and is the same
+  for both arms.

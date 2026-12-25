@@ -74,3 +74,8 @@ def test_flags_are_absent_by_default():
     out = preflight.dry_run("shorten-note", {"plan_id": "p", "summary": "s", "stages": [
         DEPLOY, RETIRE, _sql("contract", "COMMENT ON COLUMN account_user.note IS 'x'")]})
     assert "flags" not in out
+
+
+def test_columns_may_differ_when_the_new_version_keeps_using_the_old_one(monkeypatch):
+    deploy = {**DEPLOY, "migration": "apply", "variant": "apply-reversible"}
+    assert _flags(monkeypatch, "irreversible-data-migration", deploy, RETIRE) == []
