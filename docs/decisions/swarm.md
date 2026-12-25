@@ -142,3 +142,8 @@ runner (`scripts/replay_candidates.py`).
 - **Also reported:** tokens, minutes, and passes on the first executed plan.
 - The thinking limit is chosen from the planner sweep before the batch starts, and is the same
   for both arms.
+- **Chosen limit (2026-12-25, before any review of this comparison started): 8,192 tokens.** First
+  drafts that passed the runner: 11 of 24 at 8,192 and 3 of 23 at 2,048, on the 4 design
+  scenarios, no repair step. At 24,576, 22 of 24 calls hit the 30-minute timeout. Verdicts:
+  `runs/sweep-20261225-thinking/replay.jsonl` (local only). The sweep measured planning calls, not
+  whole reviews, and Saleor's tests were not run on these plans.
