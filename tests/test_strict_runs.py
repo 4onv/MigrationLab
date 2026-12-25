@@ -287,3 +287,17 @@ def test_a_copy_that_never_waits_is_cut_off_and_passes(run, monkeypatch):
     result, failed, log = run(plan, strict=True)
     assert result["ok"] and failed == set()
     assert [c["status"] for c in log.checks if c["name"] == "strict.rerun"] == ["PASS"]
+
+
+def test_the_writers_customers_are_spread_over_the_table():
+    """An UPDATE moves a row to the end of the table. If all their rows are there, one long copy
+    locks them only in its last moment and its long wait goes unseen."""
+    name = db.new_run_db("spread", traffic.big_template(ROWS))
+    try:
+        users = traffic.Traffic(name, {}, seed=1).users
+        early = db.query(name, "SELECT count(*) FROM account_user WHERE id = ANY(%s) AND "
+                         "(ctid::text::point)[0] < (SELECT max((ctid::text::point)[0]) / 2 "
+                         "FROM account_user)", (users,))[0][0]
+        assert early > len(users) / 6
+    finally:
+        db.drop(name)

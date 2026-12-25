@@ -99,10 +99,16 @@ class Traffic:
             dbname, "SELECT id FROM account_user WHERE email LIKE %s ORDER BY id", (f"%@{DOMAIN}",))]
         chosen = [(pk, rng.choice(START_NOTES)) for pk in
                   rng.sample(everyone, max(WRITERS, int(len(everyone) * WRITTEN_SHARE)))]
+        # Only every other one gets a new note: an UPDATE moves the row to the end of the table, and
+        # a long copy must also meet these customers early on.
+        varied, kept = chosen[::2], [pk for pk, _ in chosen[1::2]]
         with db.connect(dbname) as conn:
             conn.execute("UPDATE account_user u SET note = v.note FROM "
                          "unnest(%s::bigint[], %s::text[]) v(id, note) WHERE u.id = v.id",
-                         ([pk for pk, _ in chosen], [note for _, note in chosen]))
+                         ([pk for pk, _ in varied], [note for _, note in varied]))
+            chosen = varied + conn.execute("SELECT id, note FROM account_user WHERE id = ANY(%s) "
+                                           "ORDER BY id", (kept,)).fetchall()
+            rng.shuffle(chosen)
         self.seed = seed
         self.start_notes = {"seed": seed, "users": [pk for pk, _ in chosen[:20]],
                             "notes": [note for _, note in chosen[:100]]}

@@ -78,7 +78,9 @@ def main() -> int:
     ap.add_argument("--good-runs", type=int, default=5)
     ap.add_argument("--only", nargs="*", help="plan names")
     args = ap.parse_args()
-    jobs = [(n, check, rows, 0) for n, (check, rows) in BAD.items()]
+    # Catching a long wait depends on timing, so that plan runs three times.
+    jobs = [(n, check, rows, seed) for n, (check, rows) in BAD.items()
+            for seed in range(3 if rows == LARGE else 1)]
     jobs += [(n, None, LARGE, seed) for seed in range(1, args.good_runs + 1) for n in GOOD]
     jobs = [j for j in jobs if not args.only or j[0] in args.only]
     out = ROOT / "runs" / time.strftime("prove-checks-%Y%m%d-%H%M%S")
