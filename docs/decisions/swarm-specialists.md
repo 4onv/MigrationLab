@@ -14,8 +14,9 @@ Separate writing plans from attacking them.
 
 1. **Planners** write complete plans, as now.
 2. **Specialists** each own one kind of failure and try to break the leading plan.
-3. **Each finding must be a test:** a short list of steps with the expected value. Code runs it on
-   a throwaway database. A finding counts only if the test really fails.
+3. **Each finding must be a test:** a short list of writes and reads. Code runs it on a throwaway
+   database and works out what each read should return. A finding counts only if the test really
+   fails.
 4. The planners repair the plan using the failures that were shown to be real. Then it goes to the
    runner.
 
@@ -27,6 +28,9 @@ Separate writing plans from attacking them.
 | New rows | Can each version still create a customer at every stage? |
 | Undo | Can the deployment be reversed before the old version is retired? |
 | Goal | Is the requested change really in effect at the end? |
+
+The last two are left out of the first version. Code cannot work out the right answer for them from
+writes and reads alone. The runner already checks undo when a plan includes a rollback check.
 
 ## Why it might help
 
@@ -40,11 +44,13 @@ Separate writing plans from attacking them.
   blind.
 - All specialists share one model, so they can share a blind spot. Nothing guarantees that every
   case is found.
-- A test can be wrong about what should happen. It then fails on a good plan and starts a needless
-  repair. The rules given to the agents must decide what is expected.
+- A test can still ask for something the change does not promise. It then fails on a good plan and
+  starts a needless repair.
 - It costs up to six more calls per round.
 
 ## How to test it
+
+Steps and decision rules: `docs/superpowers/plans/2026-12-25-swarm-specialists.md`.
 
 1. **Without a full batch:** give the specialists saved plans with known runner verdicts. Measure
    how many bad plans they break that the dry run called clean, and how often they break good ones.
