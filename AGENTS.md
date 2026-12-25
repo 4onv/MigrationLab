@@ -62,13 +62,7 @@ Read this first. Where an older section disagrees, this one wins.
 | `migproto/lock.py` | one execution at a time per lock file. Parallel workers each need their own ports, Redis database and `MIGPROTO_LOCK_PATH` (the batch scripts set these) | Harsha |
 | `migproto/scope.py`, `migproto/profile.py`, `migproto/olist.py` | scope facts for observations; read-only profile of the starting database; optional Olist seed | Harsha |
 | `migproto/staged.py` | executes plan stages, retirement gate, per-stage checks, contract-skip on earlier failures | Harsha |
-| `migproto/agents/llm.py` | OpenAI-compatible chat client (plain `requests`, JSON replies) | Mahek |
-| `migproto/agents/roles.py` | prompts and calls for the investigator, planner, tester, `solo` planner and swarm selector. `gather_hits` search tool, investigator scoring | Mahek |
-| `migproto/agents/loop.py` | controller for every topology: plan, optional dry run, execute, revise within the budget. `controller.py` re-exports `run_review` | Mahek |
-| `migproto/agents/request.py`, `budget.py`, `facts.py`, `tracing.py` | review request and default budget; shared call, token and time budget; per-scenario prompt facts and plan pre-checks; optional Langfuse traces | Mahek |
-| `migproto/agents/solo.py` | one agent, one continuing conversation | Harsha |
-| `migproto/agents/single.py` | one agent that replays the multi-agent call sequence | Avritti |
-| `migproto/agents/swarm.py` | swarm planner focuses, merging, ranking and the shared trail (`docs/decisions/swarm.md`) | Harsha |
+| `migproto/agents/` | controller (`loop.py`), topologies, prompts, model client, budget, tracing. Read `migproto/agents/AGENTS.md` before working here | Mahek, Harsha, Avritti |
 | `migproto/scenarios.py` | registry of the 14 scenarios: the change, app versions and checks for each case | Mahek |
 | `migproto/preflight.py` | dry run of a plan before the real run. It informs agents and ranking and never decides a verdict | Harsha |
 | `scripts/arc/` | serve Qwen on ARC (`serve_qwen.sh`), run review batches, compare thinking limits | Harsha |
@@ -97,7 +91,7 @@ The served LLM (now Qwen) is the reasoning model, vLLM is the inference-serving 
 
 | Topology | What runs |
 |---|---|
-| `roles` | investigator, planner and tester in sequence (diagram below) |
+| `roles` | investigator, planner and tester in sequence |
 | `single` | the same sequence in one agent, with compacted history |
 | `parallel` | three planners per round, each with its own context; valid plans are executed one after another until one passes |
 | `solo` | one agent, one continuing conversation; the baseline to beat |
@@ -105,24 +99,7 @@ The served LLM (now Qwen) is the reasoning model, vLLM is the inference-serving 
 
 `solo` and `swarm` need a live model and always use the dry run. `parallel` never does. How often a review may revise comes from the request's budget: by default 1 revision, 10 model calls, 40,000 tokens and 600 s. `scripts/arc/run_batch.py` sets larger limits.
 
-A `roles` review runs sequentially because every step consumes the previous step's artifact:
-
-```text
-review request
-  -> investigator findings
-  -> planner plan
-  -> tester proposals
-  -> deterministic runner observations
-  -> tester evidence summary
-  -> optional planner revision, then tester and runner again, until PASS or the budget ends
-  -> deterministic runner verdict
-```
-
-Design decisions that other agents must not silently revert (single-agent history compaction, invalid revisions as FAIL, scenario old-version search, `parallel`, revising from the best attempt) are recorded in `docs/decisions/single-history.md`. Those for `swarm` and `solo`, with their fairness and comparison rules, are in `docs/decisions/swarm.md`.
-
-Roles do not share chat history or communicate directly. The controller passes explicit JSON artifacts between isolated role calls. One shared vLLM endpoint serves the same checkpoint for every role and topology. Only `parallel` and `swarm` make model calls in parallel within a review; do not claim that for `roles`, `single` or `solo`.
-
-Mahek owns the agent-side integration points: review request to controller, controller to role prompts, OpenAI-compatible client to vLLM, structured model response to schema validation, runner evidence back to the revision loop, and agent telemetry to `RunLog`. Harsha owns plan execution and verdicts; Avritti owns persisted evidence queries and UI. Cross-owner interface changes require a handoff note and owner review.
+Role isolation, the `roles` sequence, review settings, tracing, design records and integration points are in `migproto/agents/AGENTS.md`. Read it before changing or running agent code.
 
 ## Commands
 
@@ -148,12 +125,7 @@ Live model configuration through environment variables (see `.env.example`; the 
 - `MIGPROTO_LLM_MODEL` (required for live runs; no development-model fallback)
 - `MIGPROTO_LLM_API_KEY` (default `unused`)
 
-Main opt-in review settings, off unless set (`docs/decisions/swarm.md` and the top of `loop.py` list the rest, a few of which are on by default). Give every arm of a comparison the same ones, except those that only apply to the swarm:
-
-- `MIGPROTO_LLM_THINKING_BUDGET`: thinking tokens per call
-- `MIGPROTO_SCHEMA_PROFILE=1`, `MIGPROTO_STATE_GOAL=1`: give agents the table profile, and the stated goal
-- `MIGPROTO_PREFLIGHT=1`, `MIGPROTO_DRY_RUN_FACTS=1`: dry run for `roles` and `single`, and the dry-run version that tests the runner's stated rules
-- `MIGPROTO_SWARM_V2=1`, `MIGPROTO_SWARM_SIZE`: swarm version 2, and the number of planners (default 6)
+Review settings (dry run, swarm version, thinking limit and so on) are listed in `migproto/agents/AGENTS.md`. Give every arm of a comparison the same ones.
 
 Do **not** export `UV_PROJECT_ENVIRONMENT` in your shell. `setup` sets it only for the Saleor sync. If it leaks into `uv run migproto`, uv syncs the runner's lockfile into Saleor's venv.
 
@@ -227,12 +199,7 @@ Findings from the 2026-10-17 smoke tests (runs `20261017-1815*` to `-1832*`, non
 
 ### Tracing (optional)
 
-`migproto/agents/tracing.py` can send each live review to Langfuse Cloud as a viewer for prompts and replies. It is off unless `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set in the process environment (`.env` is not auto-loaded; see `.env.example`). `LANGFUSE_BASE_URL` selects the region. Set `LANGFUSE_TRACING_ENVIRONMENT` (for example `dev` for tests, something else for measurement batches) so test traces can be filtered out.
-
-- **What is sent:** one trace per review (`session_id` = run ID, name `review <topology>`). It holds one generation per model request, named after the role (input messages as sent, reply, reasoning, token usage, latency; `ERROR` level for invalid replies, `WARNING` when a valid reply exhausted the budget) and one span per runner attempt (the runner's verdict and failed check names). Trace metadata records topology, model, thinking budget, reasoning flag, `max_revisions` and `request_id`. Tags are `source:`, `topology:` and `verdict:<PASS|FAIL|INCOMPLETE|ERROR|EXCEPTION>`. Prompts, replies and reasoning leave the machine, so do not enable tracing for content that must stay local.
-- **Run link:** `runs/<run_id>/agents/trace.json` stores the trace ID and URL. `summary.json` is unchanged.
-- **Evidence:** traces are a viewer. They never decide anything and are not evidence. `events.jsonl` and `summary.json` from `RunLog` remain the record, and only the runner produces checks. A tracing failure (bad key, network) is logged and never fails a review.
-- **Tests:** `tests/agents/conftest.py` clears `LANGFUSE_*` so the suite never sends traces; tracing tests use the real SDK with an in-memory exporter.
+Off unless the `LANGFUSE_*` keys are set. When on, prompts, replies and reasoning leave the machine, so do not enable it for content that must stay local. Traces are never evidence. Details: `migproto/agents/AGENTS.md`.
 
 ## Collaboration
 

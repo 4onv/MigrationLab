@@ -1,0 +1,74 @@
+# AGENTS.md: agent layer (migproto/agents)
+
+Adds to the root `AGENTS.md` and never overrides it. The rules on evidence, compute, answers that must stay hidden from agents, and the 33B limit are there. Paths below are relative to this folder unless they start with `docs/`, `tests/`, `runs/`, `scripts/` or `migproto/`.
+
+## Rules for this folder
+
+- **Agents propose, the runner decides.** Run plans only through `migproto.runner_api`. Never set, soften or reinterpret a verdict here.
+- **A dry run is not a verdict.** A clean one is not a pass.
+- **Keep answers out of prompts:** no scripted solutions, expected verdicts, reference patches or `examples/` outcomes, in prompts, search results or feedback. `tests/agents/test_prompt_isolation.py` tests prompt isolation.
+- **Every model call goes through the review's budget** (`budget.py`), including repair and selector calls.
+- **Keep comparisons fair.** Put a new behaviour behind a setting that is off by default, record it in the run configuration in `loop.py`, and change one thing at a time. Give every arm the same setting unless it can only apply to one topology.
+- **Extend `loop.py`.** Do not add a second controller.
+
+## Files
+
+| File | Responsibility | Owner |
+|---|---|---|
+| `llm.py` | OpenAI-compatible chat client (plain `requests`, JSON replies) | Mahek |
+| `roles.py` | prompts and calls for the investigator, planner, tester, `solo` planner and swarm selector. `gather_hits` search tool, investigator scoring | Mahek |
+| `loop.py` | controller for every topology: plan, optional dry run, execute, revise within the budget. `controller.py` re-exports `run_review` | Mahek |
+| `request.py`, `budget.py`, `facts.py`, `tracing.py` | review request and default budget; shared call, token and time budget; per-scenario prompt facts and plan pre-checks; optional Langfuse traces | Mahek |
+| `solo.py` | one agent, one continuing conversation | Harsha |
+| `single.py` | one agent that replays the multi-agent call sequence | Avritti |
+| `swarm.py` | swarm planner focuses, merging, ranking and the shared trail (`docs/decisions/swarm.md`) | Harsha |
+
+## Topologies
+
+The table of topologies is in the root file. Roles do not share chat history or communicate directly. The controller passes explicit JSON artifacts between isolated role calls. One shared vLLM endpoint serves the same checkpoint for every role and topology. Only `parallel` and `swarm` make model calls in parallel within a review; do not claim that for `roles`, `single` or `solo`.
+
+A `roles` review runs sequentially because every step consumes the previous step's artifact:
+
+```text
+review request
+  -> investigator findings
+  -> planner plan
+  -> tester proposals
+  -> deterministic runner observations
+  -> tester evidence summary
+  -> optional planner revision, then tester and runner again, until PASS or the budget ends
+  -> deterministic runner verdict
+```
+
+Design decisions that other agents must not silently revert (single-agent history compaction, invalid revisions as FAIL, scenario old-version search, `parallel`, revising from the best attempt) are recorded in `docs/decisions/single-history.md`. Those for `swarm` and `solo`, with their fairness and comparison rules, are in `docs/decisions/swarm.md`.
+
+## Settings
+
+Main opt-in review settings, off unless set (`docs/decisions/swarm.md` and the top of `loop.py` list the rest, a few of which are on by default). Give every arm of a comparison the same ones, except those that only apply to the swarm:
+
+- `MIGPROTO_LLM_THINKING_BUDGET`: thinking tokens per call
+- `MIGPROTO_SCHEMA_PROFILE=1`, `MIGPROTO_STATE_GOAL=1`: give agents the table profile, and the stated goal
+- `MIGPROTO_PREFLIGHT=1`, `MIGPROTO_DRY_RUN_FACTS=1`: dry run for `roles` and `single`, and the dry-run version that tests the runner's stated rules
+- `MIGPROTO_SWARM_V2=1`, `MIGPROTO_SWARM_SIZE`: swarm version 2, and the number of planners (default 6)
+
+## Tests
+
+```bash
+uv run pytest -q tests/agents                   # no model needed
+uv run migproto agent-loop --proposals scripted # end to end, no model, needs Docker
+```
+
+Run both before merging a change to the loop, plus the full suite.
+
+## Tracing (optional)
+
+`tracing.py` can send each live review to Langfuse Cloud as a viewer for prompts and replies. It is off unless `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set in the process environment (`.env` is not auto-loaded; see `.env.example`). `LANGFUSE_BASE_URL` selects the region. Set `LANGFUSE_TRACING_ENVIRONMENT` (for example `dev` for tests, something else for measurement batches) so test traces can be filtered out.
+
+- **What is sent:** one trace per review (`session_id` = run ID, name `review <topology>`). It holds one generation per model request, named after the role (input messages as sent, reply, reasoning, token usage, latency; `ERROR` level for invalid replies, `WARNING` when a valid reply exhausted the budget) and one span per runner attempt (the runner's verdict and failed check names). Trace metadata records topology, model, thinking budget, reasoning flag, `max_revisions` and `request_id`. Tags are `source:`, `topology:` and `verdict:<PASS|FAIL|INCOMPLETE|ERROR|EXCEPTION>`. Prompts, replies and reasoning leave the machine, so do not enable tracing for content that must stay local.
+- **Run link:** `runs/<run_id>/agents/trace.json` stores the trace ID and URL. `summary.json` is unchanged.
+- **Evidence:** traces are a viewer. They never decide anything and are not evidence. `events.jsonl` and `summary.json` from `RunLog` remain the record, and only the runner produces checks. A tracing failure (bad key, network) is logged and never fails a review.
+- **Tests:** `tests/agents/conftest.py` clears `LANGFUSE_*` so the suite never sends traces; tracing tests use the real SDK with an in-memory exporter.
+
+## Integration points
+
+Mahek owns the agent-side integration points: review request to controller, controller to role prompts, OpenAI-compatible client to vLLM, structured model response to schema validation, runner evidence back to the revision loop, and agent telemetry to `RunLog`. Harsha owns plan execution and verdicts; Avritti owns persisted evidence queries and UI. Cross-owner interface changes require a handoff note and owner review.
