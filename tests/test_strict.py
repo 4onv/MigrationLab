@@ -78,6 +78,27 @@ def test_a_copy_that_puts_back_an_old_note_is_exposed(run_db):
     assert (waited, note, exists) == (2, "A", False)
 
 
+REFUSE = ("CREATE FUNCTION no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+          "RAISE EXCEPTION 'no edits'; END; $$")
+
+
+@needs_db
+@pytest.mark.parametrize("broken, word", [
+    (["ALTER TABLE account_user RENAME COLUMN note TO customer_note"], "does not exist"),
+    ([REFUSE, "CREATE TRIGGER no BEFORE UPDATE ON account_user FOR EACH ROW "
+      "EXECUTE FUNCTION no()"], "no edits"),
+    ([REFUSE, "CREATE CONSTRAINT TRIGGER no AFTER UPDATE ON account_user DEFERRABLE INITIALLY "
+      "DEFERRED FOR EACH ROW EXECUTE FUNCTION no()"], "no edits"),   # refused at commit
+])
+def test_an_edit_the_plan_makes_impossible_is_reported_not_raised(run_db, broken, word):
+    pk = db.query(run_db, "SELECT min(id) FROM account_user")[0][0]
+    db.run_guarded(run_db, broken)
+    with strict.edits_during(run_db, [("UPDATE account_user SET note = 'G' WHERE id = %s", pk)]
+                             ) as race:
+        pass
+    assert word in race.refused[pk]
+
+
 GOOD_END = [ADD, COPY, "ALTER TABLE account_user DROP COLUMN note"]
 
 

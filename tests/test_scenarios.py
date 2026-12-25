@@ -137,7 +137,8 @@ def test_expired_token_is_refreshed_once(monkeypatch):
     server = AppServer.__new__(AppServer)
     server._token, server._token_at = "stale", 0.0
     tokens = iter(["fresh-1", "fresh-2"])
-    monkeypatch.setattr(AppServer, "token", lambda self: (self._token or next(tokens), None))
+    monkeypatch.setattr(AppServer, "token", lambda self, expired=None: (
+        self._token if expired is None else next(tokens), None))
     calls = []
 
     def post(self, query, variables, token):

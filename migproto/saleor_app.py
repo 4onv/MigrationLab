@@ -4,6 +4,7 @@ import base64
 import os
 import socket
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,7 +36,7 @@ def manage(version: str, args: list[str], dbname: str, log_path: Path | None = N
            timeout: int = 900) -> subprocess.CompletedProcess:
     cmd = [str(VENV_PY), "manage.py", *args]
     proc = subprocess.run(
-        cmd, cwd=WORKTREES[version], env=saleor_env(dbname),
+        cmd, cwd=WORKTREES[version], env={**saleor_env(dbname), "PGAPPNAME": db.PLAN_APP},
         capture_output=True, text=True, timeout=timeout,
     )
     if log_path:
@@ -86,6 +87,7 @@ class AppServer:
     _token: str | None = None
     _token_at: float = 0.0
     _log_fh: object = field(default=None, repr=False)
+    _login: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @property
     def endpoint(self) -> str:
@@ -145,20 +147,24 @@ class AppServer:
         body["_http_status"] = resp.status_code
         return body
 
-    def token(self) -> tuple[str | None, str | None]:
-        if self._token and time.monotonic() - self._token_at < TOKEN_TTL_S:
+    def token(self, expired: str | None = None) -> tuple[str | None, str | None]:
+        """One login serves every client: Saleor blocks an address that signs in several times at
+        once. `expired` is a token that no longer works."""
+        with self._login:
+            if (self._token and self._token != expired
+                    and time.monotonic() - self._token_at < TOKEN_TTL_S):
+                return self._token, None
+            body = self._post(
+                "mutation($e:String!,$p:String!){tokenCreate(email:$e,password:$p)"
+                "{token errors{field message}}}",
+                {"e": ADMIN_EMAIL, "p": ADMIN_PASSWORD}, None,
+            )
+            err = _first_error(body)
+            data = (body.get("data") or {}).get("tokenCreate") or {}
+            if err or not data.get("token"):
+                return None, err or str(data.get("errors"))
+            self._token, self._token_at = data["token"], time.monotonic()
             return self._token, None
-        body = self._post(
-            "mutation($e:String!,$p:String!){tokenCreate(email:$e,password:$p)"
-            "{token errors{field message}}}",
-            {"e": ADMIN_EMAIL, "p": ADMIN_PASSWORD}, None,
-        )
-        err = _first_error(body)
-        data = (body.get("data") or {}).get("tokenCreate") or {}
-        if err or not data.get("token"):
-            return None, err or str(data.get("errors"))
-        self._token, self._token_at = data["token"], time.monotonic()
-        return self._token, None
 
     def gql(self, query: str, variables: dict | None = None) -> dict:
         token, err = self.token()
@@ -168,8 +174,7 @@ class AppServer:
         if token_expired(body):
             # Saleor checks JWT expiry against the wall clock; a clock jump (e.g. WSL2 resyncing
             # after sleep) can expire a token we just fetched. Log in again once and retry.
-            self._token = None
-            token, err = self.token()
+            token, err = self.token(expired=token)
             if err:
                 return {"errors": [{"message": f"tokenCreate failed: {err}"}]}
             body = self._post(query, variables, token)

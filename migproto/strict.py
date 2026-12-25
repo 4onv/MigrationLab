@@ -10,13 +10,16 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import psycopg
 from psycopg import sql as pgsql
 
 from . import db
 from .config import ADMIN_EMAIL
+from .traffic import Traffic
 
 GONE = object()   # the customer does not exist
 POLL_S = 0.02
+WAIT_LIMIT_S = 1.0   # rule 7. Normal requests took at most 0.27 s, a one-step copy 5.6 s (100,000 rows)
 
 
 @dataclass(frozen=True)
@@ -43,31 +46,49 @@ ROWS = (
 
 
 class _Race:
-    waited = 0   # how many edits the SQL had to wait for
+    def __init__(self):
+        self.waited = 0                    # how many edits the SQL had to wait for
+        self.refused: dict[int, str] = {}  # customer -> why the database refused the edit
 
 
 @contextmanager
 def edits_during(dbname: str, edits: list[tuple[str, int]]):
     """Make each edit land while the SQL in the block runs, in a fixed order: the edit holds its
-    row lock, and commits only once another session waits for it (or when the block ends)."""
+    row lock, and commits only once another session waits for it (or when the block ends).
+    An edit that the plan made impossible is recorded in `refused`: the plan's fault, not ours."""
     race, stop, failed = _Race(), threading.Event(), []
-    held = []
+    held = {}
+
+    def attempt(pk: int, conn, action) -> bool:
+        try:
+            action()
+            return True
+        except psycopg.Error as exc:
+            conn.close()
+            if db.lost(exc):
+                raise
+            race.refused[pk] = str(exc).splitlines()[0]
+            return False
+
+    def commit(pk: int) -> None:
+        conn = held.pop(pk)
+        attempt(pk, conn, conn.commit)
+        conn.close()
+
     for statement, pk in edits:
         conn = db.connect(dbname, autocommit=False)
-        conn.execute(statement, (pk,))
-        held.append(conn)
+        if attempt(pk, conn, lambda: conn.execute(statement, (pk,))):
+            held[pk] = conn
 
     def release() -> None:
         try:
             with db.connect(dbname) as look:
                 while held and not stop.is_set():
-                    for conn in list(held):
+                    for pk, conn in list(held.items()):
                         if look.execute("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE "
                                         "%s = ANY(pg_blocking_pids(pid)))",
                                         (conn.info.backend_pid,)).fetchone()[0]:
-                            conn.commit()
-                            conn.close()
-                            held.remove(conn)
+                            commit(pk)
                             race.waited += 1
                     time.sleep(POLL_S)
         except Exception as exc:  # noqa: BLE001 - raised again in the caller's thread
@@ -80,9 +101,8 @@ def edits_during(dbname: str, edits: list[tuple[str, int]]):
     finally:
         stop.set()
         thread.join()
-        for conn in held:
-            conn.commit()
-            conn.close()
+        for pk in list(held):
+            commit(pk)
     if failed:
         raise failed[0]
 
@@ -152,12 +172,13 @@ class Observer:
     """Plays the 12 rows into one run and records the strict checks. `ctx` is checks.Context; its
     expected notes are kept up to date, so the runner's own checks see these edits too."""
 
-    def __init__(self, log, ctx, plan: dict):
+    def __init__(self, log, ctx, plan: dict, rows: int = 0):
         self.log, self.ctx, self.dbname = log, ctx, ctx.dbname
         self.pks: dict[int, int] = {}
         self.problems: dict[int, str] = {}   # row -> an app request that failed
         self.played = False
         self.copy = copy_stage(plan)
+        self.traffic = Traffic(ctx.dbname, ctx.servers) if rows else None
         for row in ROWS:
             if row.start is GONE:
                 continue
@@ -171,6 +192,20 @@ class Observer:
             self.dbname, f"SELECT id FROM {TABLE} WHERE email = %s", (ADMIN_EMAIL,))}
         self.before = catalog(self.dbname)
         self.values = other_values(self.dbname, TABLE, (OLD, NEW))
+        if self.traffic:
+            for pk in self.traffic.users:   # their notes are judged by strict.lost_writes
+                ctx.expected.pop(pk, None)
+            self.traffic.start()
+            self.app("old", True)
+
+    def app(self, role: str, running: bool) -> None:
+        """Called after a version starts and before it stops."""
+        if self.traffic:
+            (self.traffic.on if running else self.traffic.off)(role)
+
+    def close(self) -> None:
+        if self.traffic:
+            self.traffic.stop()
 
     @contextmanager
     def during(self, stage: dict):
@@ -189,8 +224,13 @@ class Observer:
                 (f"UPDATE {TABLE} SET {OLD} = 'G' WHERE id = %s", edited),
                 (f"DELETE FROM {TABLE} WHERE id = %s", deleted)]) as race:
             yield race
-        self.ctx.expected[edited] = "G"
-        self.ctx.expected.pop(deleted)
+        for number, pk in ((10, edited), (11, deleted)):
+            if pk in race.refused:
+                self.problems[number] = f"edit during the copy: {race.refused[pk]}"
+        if edited not in race.refused:
+            self.ctx.expected[edited] = "G"
+        if deleted not in race.refused:
+            self.ctx.expected.pop(deleted)
         self.copy = None   # done; a repeated stage id cannot trigger it again
 
     def before_retire(self) -> None:
@@ -223,10 +263,34 @@ class Observer:
         else:
             self.problems[number] = f"{app.role} write: {res.error}"
 
+    def _traffic_checks(self, now: dict | None) -> None:
+        t = self.traffic
+        self.log.event("strict_traffic", **t.used, slowest_request_s=round(t.slowest, 2),
+                       longest_wait_s=round(t.watch.longest, 2), msg="scripted requests")
+        self.log.check("strict.longest_wait",
+                       t.watch.longest <= WAIT_LIMIT_S and not t.watch.failed,
+                       app_version="database", expected={"seconds_at_most": WAIT_LIMIT_S},
+                       observed={"seconds": round(t.watch.longest, 2), "blocked": t.watch.query},
+                       error=t.watch.failed)
+        self.log.check("strict.app_errors", not t.errors, app_version="both",
+                       expected={"failed_requests": 0},
+                       observed={"failed_requests": len(t.errors), "examples": t.errors[:3]})
+        if now is None:
+            self.log.skip("strict.lost_writes", "the plan never reached the end of the rollout",
+                          app_version="database")
+            return
+        lost = [pk for pk, notes in t.may_be.items() if now.get(pk, GONE) not in notes]
+        self.log.check("strict.lost_writes", not lost, app_version="database",
+                       expected={"lost": 0}, observed={"lost": len(lost), "of": len(t.may_be),
+                                                       "examples": lost[:5]})
+
     def finish(self, completed: bool) -> None:
+        self.close()
         if not self.played:
             self.log.skip("strict.rows", "the plan never reached the end of the rollout",
                           app_version="database")
+            if self.traffic:
+                self._traffic_checks(None)
             return
         has_new = NEW in db.columns(self.dbname, TABLE)
         now = dict(db.query(self.dbname, f"SELECT id, {NEW} FROM {TABLE}")) if has_new else {}
@@ -237,6 +301,8 @@ class Observer:
             self.log.check(f"strict.row.{row.number}", got == row.end and not problem,
                            app_version="database", expected={"note": _shown(row.end)},
                            observed={"note": _shown(got)}, error=problem)
+        if self.traffic:
+            self._traffic_checks(now)
         if not completed:
             self.log.skip("strict.schema", "the plan did not finish", app_version="database")
             return
@@ -244,6 +310,8 @@ class Observer:
         self.log.check("strict.schema", not found, app_version="database",
                        expected={"differences": []}, observed={"differences": found[:20]})
         touched = set(self.pks.values()) | (self.pool - set(self.ctx._free_seed)) | self.admin
+        if self.traffic:
+            touched |= set(self.traffic.users)
         rows = changed_rows(self.values, other_values(self.dbname, TABLE, (OLD, NEW)), touched)
         self.log.check("strict.other_data", not rows, app_version="database",
                        expected={"changed_rows": 0},

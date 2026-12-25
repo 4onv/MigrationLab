@@ -12,6 +12,7 @@ from . import checks, db, plans, scenarios, scope, strict as strict_checks
 from .config import PORTS, SEED_DB
 from .runlog import MANUAL, SCOPE_KEYS, RunLog
 from .saleor_app import AppServer, manage, port_open
+from .traffic import big_template, large_run
 
 FAILED_OUTCOMES = ("fail", "refused", "error")
 
@@ -96,7 +97,11 @@ def _after_sql_stage_rename(log, ctx, dbname, st, sid, cols, old, new) -> None:
     if st["phase"] == "expand":
         if old.alive():
             checks.app_smoke(ctx, "old", sid)
-        checks.preservation(ctx, "note", sid)
+        if "note" in cols:
+            checks.preservation(ctx, "note", sid)
+        else:   # the old version still needs it
+            log.check(f"{sid}.old_column_present", False, app_version="database",
+                      expected={"note_present": True}, observed={"note_present": False})
         if both and new.alive():
             checks.columns_agree(ctx, sid)
     elif st["phase"] == "backfill":
@@ -147,8 +152,16 @@ def _after_sql_stage(ctx, sc, st, sid, cols, old, new) -> None:
 
 def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted",
         keep_db: bool = False, scenario: scenarios.Scenario | str | None = None,
-        strict: bool = False) -> dict:
-    """`strict` adds the checks of docs/cases/rename-note.md (see strict.py)."""
+        strict: bool = False, rows: int = 0) -> dict:
+    """Run one plan (see _run). Runs with many rows take turns (see traffic.large_run)."""
+    with large_run() if strict and rows else nullcontext():
+        return _run(log, plan, tests, provenance, keep_db, scenario, strict, rows)
+
+
+def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: bool,
+         scenario: scenarios.Scenario | str | None, strict: bool, rows: int) -> dict:
+    """`strict` adds the checks of docs/cases/rename-note.md (see strict.py). With `rows` the
+    table also gets that many synthetic customers, and scripted requests run during the plan."""
     sc = scenario if isinstance(scenario, scenarios.Scenario) else scenarios.get(scenario)
     if strict and not sc.rename_hooks:
         raise ValueError(f"strict checks cover the rename cases only, not {sc.id}")
@@ -189,7 +202,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
     log.write(f"sql/plan-{plan['plan_id']}.sql", "\n".join(sql_dump) + "\n")
 
     log.set_step("S0")
-    dbname = db.new_run_db(f"staged_{plan['plan_id']}".lower()[:30])
+    dbname = db.new_run_db(f"staged_{plan['plan_id']}".lower()[:30],
+                           big_template(rows) if strict and rows else SEED_DB)
     tag = scenarios.file_safe(new_version)
     old = AppServer("old", sc.old_version, PORTS["old"], dbname,
                     log.dir / f"server-old-{plan['plan_id']}.log")
@@ -215,7 +229,7 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
             checks.app_smoke(ctx, "old", "S0")
             checks.preservation(ctx, "note", "S0")
             if strict:
-                watch = strict_checks.Observer(log, ctx, plan)
+                watch = strict_checks.Observer(log, ctx, plan, rows)
 
         for st in plan["stages"] if not halted else []:
             sid, kind = st["id"], st["kind"]
@@ -286,6 +300,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
                     halted_step = sid
                     break
                 new.start()
+                if watch:
+                    watch.app("new", True)
                 checks.app_smoke(ctx, "new", sid)
                 if old.alive():
                     checks.app_smoke(ctx, "old", sid)
@@ -316,6 +332,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
 
             elif kind == "rollback_check":
                 # Can the deployment be rolled back to the old version's schema and data?
+                if watch:
+                    watch.app("new", False)
                 new.stop()
                 back = manage(new_version, ["migrate", scenarios.APP_LABEL,
                                             scenarios.PREVIOUS_MIGRATION], dbname,
@@ -340,11 +358,14 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
                     halted_step = sid
                     break
                 new.start()
+                if watch:
+                    watch.app("new", True)
                 checks.app_smoke(ctx, "new", sid)
 
             elif kind == "retire_old":
                 if watch:
                     watch.before_retire()
+                    watch.app("old", False)
                 old.stop()
                 time.sleep(0.5)
                 closed = not port_open(PORTS["old"])
@@ -400,6 +421,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
             "recommendation": recommendation(ok, plan),
         }
     finally:
+        if watch:
+            watch.close()
         old.stop()
         new.stop()
         if not keep_db:

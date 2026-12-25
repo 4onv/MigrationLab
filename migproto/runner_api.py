@@ -86,7 +86,7 @@ def _verdict(ok: bool, counts: dict[str, int], completed: bool) -> str:
 
 def execute_plan(plan: dict, *, run_context: RunContext,
                  extra_tests: dict | None = None, scenario: str | None = None,
-                 strict: bool = False) -> ExecutionReport:
+                 strict: bool = False, rows: int = 0) -> ExecutionReport:
     log = run_context.log
     if run_context.attempt is not None:
         log.set_attempt(run_context.attempt)
@@ -97,7 +97,7 @@ def execute_plan(plan: dict, *, run_context: RunContext,
         try:
             extra = {"scenario": scenario} if scenario is not None else {}
             if strict:
-                extra["strict"] = True
+                extra.update(strict=True, rows=rows)
             result = staged.run(log, plan, extra_tests, provenance=run_context.provenance,
                                 keep_db=run_context.keep_db, **extra)
         finally:

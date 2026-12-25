@@ -101,10 +101,13 @@ def drop(dbname: str) -> None:
         conn.execute(pgsql.SQL("DROP DATABASE IF EXISTS {}").format(pgsql.Identifier(dbname)))
 
 
-def new_run_db(label: str) -> str:
+PLAN_APP = "migproto_plan"   # how the plan's own sessions are named in pg_stat_activity
+
+
+def new_run_db(label: str, template: str = SEED_DB) -> str:
     name = f"{RUN_DB_PREFIX}{label}_{uuid.uuid4().hex[:8]}"
     guard_target(PG_HOST, name)
-    create(name, template=SEED_DB)
+    create(name, template=template)
     return name
 
 
@@ -125,6 +128,7 @@ def run_guarded(dbname: str, statements: list[str], timeout_s: int = 60) -> list
     results = []
     with connect(dbname) as conn:
         conn.execute(f"SET statement_timeout = '{int(timeout_s)}s'")
+        conn.execute(f"SET application_name = '{PLAN_APP}'")
         for statement in statements:
             cur = conn.execute(statement)
             results.append({"sql": statement, "rowcount": cur.rowcount})

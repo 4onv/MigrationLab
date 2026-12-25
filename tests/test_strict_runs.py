@@ -3,14 +3,17 @@ that write the same columns with SQL; scripts/prove_checks.py runs the real ones
 
 import json
 import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from migproto import db, staged
+from migproto import db, staged, traffic
 from migproto.config import ADMIN_EMAIL
 from migproto.runlog import RunLog
-from migproto.saleor_app import OpResult
+from migproto.saleor_app import AppServer, OpResult
 
 from test_strict import ADD, COPY, STALE_COPY, needs_db
 
@@ -123,3 +126,83 @@ def test_touching_another_column_fails(run):
 def test_a_copy_without_sync_loses_the_later_notes(run):
     _, failed, _ = run(changed(expand=[ADD], backfill=[COPY]), strict=True)
     assert {"strict.row.6", "strict.row.7", "strict.row.9"} <= failed
+
+
+# --- scripted traffic while the plan runs (small table and stand-in apps; see prove_checks.py) ---
+
+ROWS = 3000
+TRAFFIC = {"strict.longest_wait", "strict.app_errors", "strict.lost_writes"}
+
+
+def test_the_good_plan_passes_under_traffic(run):
+    result, failed, log = run(GOOD, strict=True, rows=ROWS)
+    assert result["ok"] and failed == set()
+    assert TRAFFIC <= {c["name"] for c in log.checks}
+    seen = next(e for e in map(json.loads, (log.dir / "events.jsonl").open())
+                if e["kind"] == "strict_traffic")
+    assert seen["old"] > 0 and seen["new"] > 0      # both versions were really used
+
+
+def test_a_long_table_lock_is_caught(run):
+    locked = changed(backfill=[f"DO $$ BEGIN LOCK TABLE account_user IN ACCESS EXCLUSIVE MODE; "
+                               f"{COPY}; PERFORM pg_sleep(1.5); END $$"])
+    result, failed, _ = run(locked, strict=True, rows=ROWS)
+    assert not result["ok"] and failed == {"strict.longest_wait"}
+
+
+def test_requests_that_fail_during_the_change_are_caught(run):
+    _, failed, _ = run(changed(expand=["ALTER TABLE account_user RENAME COLUMN note TO "
+                                       "customer_note"]), strict=True, rows=ROWS)
+    assert "strict.app_errors" in failed
+
+
+def test_notes_overwritten_by_a_slow_copy_are_counted(run):
+    slow = STALE_COPY.replace("FOR i IN", "PERFORM pg_sleep(1); FOR i IN", 1)
+    _, failed, log = run(changed(backfill=[slow]), strict=True, rows=ROWS)
+    assert "strict.lost_writes" in failed
+    lost = next(c for c in log.checks if c["name"] == "strict.lost_writes")
+    assert lost["observed"]["lost"] > 0
+
+
+def test_a_halted_plan_leaves_no_traffic_running(run):
+    before = threading.active_count()
+    result, _, _ = run(changed(backfill=["SELECT no_such_function()", COPY]), strict=True,
+                       rows=ROWS)
+    assert not result["ok"] and threading.active_count() == before
+
+
+def test_only_one_large_run_at_a_time():
+    """The test database lives in memory; several large runs together once filled it."""
+    order = []
+
+    def second():
+        with traffic.large_run():
+            order.append("second")
+    with traffic.large_run():
+        other = threading.Thread(target=second)
+        other.start()
+        other.join(timeout=0.5)
+        order.append("first")
+    other.join(timeout=10)
+    assert order == ["first", "second"]
+    limit = db.query("postgres", "SELECT setting::int FROM pg_settings WHERE name = 'max_wal_size'")
+    assert limit[0][0] <= traffic.WAL_LIMIT_MB
+
+
+def test_clients_share_one_login(monkeypatch, tmp_path):
+    """Saleor blocks an address that signs in several times at once."""
+    app = AppServer("old", "old", 1, "none", tmp_path / "log")
+    logins = []
+
+    def post(query, variables, token):
+        if token is None:
+            logins.append(1)
+            time.sleep(0.05)
+            return {"data": {"tokenCreate": {"token": f"t{len(logins)}", "errors": []}}}
+        if token == "t1":   # the first token expires while all clients use it
+            return {"errors": [{"message": "Signature has expired"}]}
+        return {"data": {}}
+    monkeypatch.setattr(app, "_post", post)
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(lambda _: app.gql("q"), range(8))) == [{"data": {}}] * 8
+    assert len(logins) == 2   # one for all, and one more after it expired
