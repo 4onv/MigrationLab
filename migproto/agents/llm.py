@@ -73,6 +73,7 @@ class LLM:
             usage = None
             content = ""
             reasoning = None
+            finish_reason = None
             call_err = None  # why this request failed; None once the reply validated
             budget_err = None
             trace_cm = tracing.generation(
@@ -112,17 +113,19 @@ class LLM:
                     continue
                 call_err = "invalid reply"
                 body = resp.json()
-                message = body["choices"][0]["message"]
+                usage = body.get("usage")
+                choice = body["choices"][0]
+                finish_reason = choice.get("finish_reason")
+                message = choice["message"]
                 content = message.get("content") or ""
                 # vLLM's reasoning parser returns reasoning_content; Ollama returns reasoning.
                 reasoning = message.get("reasoning_content") or message.get("reasoning")
-                usage = body.get("usage")
                 obj = parse_json(content)
                 if validator:
                     obj = validator(obj)
                 call_err = None
                 _record(transcript, attempt, messages, content, usage, elapsed, None, True,
-                        reasoning)
+                        reasoning, finish_reason)
                 self.budget.finish_call(usage, elapsed, valid=True)
                 if history is not None:
                     history.append({"role": "assistant", "content": content})
@@ -145,14 +148,14 @@ class LLM:
                     note = f"advisory pre-check not met on the final retry: {exc}"
                     call_err, budget_err = None, note
                     _record(transcript, attempt, messages, content, usage, elapsed, note, True,
-                            reasoning)
+                            reasoning, finish_reason)
                     self.budget.finish_call(usage, elapsed, valid=True)
                     if history is not None:
                         history.append({"role": "assistant", "content": content})
                     return obj
                 last_err = call_err = str(exc)
                 _record(transcript, attempt, messages, content, usage, elapsed, last_err, False,
-                        reasoning)
+                        reasoning, finish_reason)
                 self.budget.finish_call(usage, elapsed)
             finally:
                 usage_details = ({"input": usage.get("prompt_tokens") or 0,
@@ -176,7 +179,7 @@ class LLM:
 
 def _record(transcript: list | None, attempt: int, messages: list, response: str | None,
             usage: dict | None, seconds: float, error: str | None, schema_valid: bool,
-            reasoning: str | None = None) -> None:
+            reasoning: str | None = None, finish_reason: str | None = None) -> None:
     if transcript is not None:
         transcript.append({
             "attempt": attempt,
@@ -185,6 +188,8 @@ def _record(transcript: list | None, attempt: int, messages: list, response: str
             "reasoning_content": reasoning,
             "seconds": seconds,
             "usage": usage,
+            # Why generation stopped ("length" = cut off); None when there was no reply.
+            "finish_reason": finish_reason,
             "error": error,
             "schema_valid": schema_valid,
         })

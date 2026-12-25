@@ -338,7 +338,8 @@ def plan(source: str, llm: LLM | None, investigation: dict, transcript: list,
          scenario: str = SCENARIO, history: list | None = None,
          system: str = PLANNER_SYSTEM, contract: str = PLAN_CONTRACT,
          validator=plans.validate_plan, schema: dict = PLAN_SCHEMA,
-         preflight: dict | None = None) -> dict:
+         preflight: dict | None = None, focus: str | None = None,
+         trail: str | None = None) -> dict:
     if source == "scripted":
         name = "plan_v2.json" if feedback else "plan_v1.json"
         return json.loads((PROPOSALS / "scripted" / name).read_text())
@@ -380,8 +381,30 @@ def plan(source: str, llm: LLM | None, investigation: dict, transcript: list,
             )
     else:
         user += "Propose the plan."
+    if trail:
+        user += (
+            "\nOther plans already tried in this review, with facts from a dry run and, where "
+            "executed, from the runner. Do not submit any of them again unchanged:\n"
+            f"{trail}\n")
+    if focus:
+        user += (
+            "\nSeveral planners work on this change independently. Return a complete plan, and "
+            f"look hardest at: {focus}.\n")
     return _llm_call(llm, system, user, transcript, validator=validator,
                      schema=schema, history=history)
+
+
+def solo_plan(source: str, llm: LLM, message: str, system: str, transcript: list,
+              history: list, validator=None, schema: dict | None = None) -> dict:
+    """Topology `solo`: the next plan in one continuous conversation."""
+    return _llm_call(llm, system, message, transcript, validator=validator, schema=schema,
+                     history=history)
+
+
+def select_plan(source: str, llm: LLM, prompt: str, system: str, transcript: list,
+                validator=None, schema: dict | None = None) -> dict:
+    """Topology `swarm`: pick which dry-run candidate the runner executes next."""
+    return _llm_call(llm, system, prompt, transcript, validator=validator, schema=schema)
 
 
 def propose_tests(source: str, llm: LLM | None, plan_obj: dict, transcript: list,

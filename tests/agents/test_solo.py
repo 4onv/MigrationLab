@@ -1,0 +1,82 @@
+"""Topology `solo` (one conversation) and scout waves of `swarm`."""
+
+import json
+
+import pytest
+
+from migproto import runner_api, staged
+from migproto.agents import loop, roles
+from migproto.agents.budget import ReviewBudget
+from migproto.runlog import RunLog
+
+from test_config_i import _plan, _runner  # noqa: E402
+from test_swarm import SwarmLLM, add, report, setup  # noqa: E402, F401
+
+
+class SoloLLM:
+    model, base_url, temperature, top_p = "m", "http://test/v1", 1.0, 0.95
+    reasoning_enabled = force_nonempty_content = True
+
+    def __init__(self):
+        self.budget = ReviewBudget(max_revisions=2, max_model_calls=20, max_total_tokens=10**6)
+        self.calls = []
+
+    def serving_metadata(self):
+        return {}
+
+    def chat_json(self, system, user, transcript, validator=None, response_schema=None,
+                  history=None):
+        self.budget.begin_call()
+        self.budget.finish_call({"total_tokens": 10}, 0.0, valid=True)
+        history += [{"role": "user", "content": user}]
+        self.calls.append((self.trace_name, [m["content"] for m in history]))
+        history += [{"role": "assistant", "content": f"reply {len(self.calls)}"}]
+        return validator(_plan())
+
+
+@pytest.mark.parametrize("probes,calls", [
+    (True, ["planner-1", "planner-1-preflight", "planner-2", "planner-2-preflight"]),
+    (False, ["planner-1", "planner-2"]),       # nothing to report: no extra call
+])
+def test_solo_is_one_growing_conversation(monkeypatch, tmp_path, probes, calls):
+    monkeypatch.setattr(roles, "gather_hits", lambda *a, **k: [
+        {"ref": "models.py:1", "line": "note = 1", "context": "c"}])
+    monkeypatch.setattr(runner_api, "dry_run", lambda *a: report() if probes else
+                        {"stages": [], "probes": [], "first_error": None})
+    runs, fake = _runner([2, 0])
+    monkeypatch.setattr(staged, "run", fake)
+    llm = SoloLLM()
+    log = RunLog("t", root=tmp_path)
+    result = loop.run_review(log, "llm", llm=llm, request={
+        "change": {"description": "rename note"}, "agent_topology": "solo"})
+    assert result["verdict"] == "PASS" and len(runs) == 2
+    assert [name for name, _ in llm.calls] == calls        # no investigator or tester calls
+    last = llm.calls[-1][1]
+    assert "models.py:1" in last[0] and "reply 1" in last  # earlier turns stay in context
+    assert any("case.0" in m for m in last)
+    config = next(e for e in map(json.loads, (log.dir / "events.jsonl").open())
+                  if e["kind"] == "agent_config")
+    assert config["topology"] == "solo" and config["preflight"] is True
+
+
+def test_agreeing_scouts_save_the_rest_of_the_round(setup, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(loop, "SWARM_SCOUTS", 2)
+    llm = SwarmLLM(lambda rnd, n: add("a"))
+    result, executed, dried, _ = setup(llm, [0])
+    assert result["verdict"] == "PASS" and executed == [(add("a"), None)]
+    assert sorted(k for k in llm.prompts if k.startswith("planner")) == [
+        "planner-1-1", "planner-1-2"]
+    assert dried == [add("a")]
+
+
+@pytest.mark.parametrize("dry", [
+    lambda p: report(synced="COLUMN c1_1 " in p["stages"][0]["sql"][0]),     # disagree
+    lambda p: report("boom" if "c1_1" in p["stages"][0]["sql"][0] else None),  # one fails
+])
+def test_disagreeing_scouts_call_the_rest_and_reuse_dry_runs(setup, monkeypatch, dry):  # noqa: F811
+    monkeypatch.setattr(loop, "SWARM_SCOUTS", 2)
+    llm = SwarmLLM(lambda rnd, n: add(f"c{rnd}_{n}"))
+    _, _, dried, events = setup(llm, [0], dry=dry)
+    assert len([k for k in llm.prompts if k.startswith("planner")]) == 4
+    assert len(dried) == 4                                  # each distinct plan only once
+    assert [e["agreed"] for e in events if e["kind"] == "swarm_scouts"] == [False]

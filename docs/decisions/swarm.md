@@ -1,0 +1,96 @@
+# Topology `swarm`: many small planners, one execution per round
+
+Status: implemented 2026-12-24, tested with fake replies and one real-runner integration run.
+No claim about model results is made here; those go in a results document.
+
+## Why
+
+The project asks whether several small-model agents can beat one agent, and a larger model, on
+database migrations. "Many ants beat a wasp" holds only under two conditions:
+
+1. **The ants' mistakes differ.** Copies that make the same mistake add cost, not accuracy.
+2. **Something cheap can tell a good attempt from a bad one.** Otherwise more attempts only
+   means more guesses.
+
+The earlier `parallel` topology met neither well: its three planners got the same prompt, and
+every plan went straight to the slow runner. In configuration H it used about 3 times the
+generated tokens of `single` per matched review, with no significant difference in outcome.
+
+## What it does
+
+Each round (code: `migproto/agents/swarm.py`, `loop._run_swarm`):
+
+1. **Explore:** up to `MIGPROTO_SWARM_SIZE` (default 6) isolated planner calls at once, each
+   asked to look hardest at a different general concern. The concerns are the same for every
+   scenario and contain no scenario facts.
+2. **Filter:** identical plans are merged, and each distinct plan is dry-run on a throwaway
+   database copy. This costs no tokens. If the remaining plans behave differently, one selector
+   call compares their dry-run facts and picks one.
+3. **Execute:** only that plan goes to the runner.
+4. **Repeat with a trail:** the next round sees what was tried and what the dry run and runner
+   observed. Half the planners repair the best plan, half start again. A failed plan is never
+   executed twice.
+
+## Fairness rules
+
+- Same token, call, time and revision budget as the other topologies.
+- Same number of runner executions as `single` (`max_revisions` + 1). `parallel` could use three
+  times as many, so its extra attempts were not free.
+- The runner alone decides PASS or FAIL. The selector sees dry-run facts, never labels.
+- `MIGPROTO_SWARM_SHARE=0` turns off the trail and the selector. That arm is needed to show
+  that **coordination** helps, and not just drawing more samples.
+
+## Related settings (all recorded in `agent_config`)
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MIGPROTO_REPAIR_STAGE_IDS` | 1 | Rename missing or repeated stage ids. Set 0 to reproduce runs up to K |
+| `MIGPROTO_TESTER_CASES` | 1 | 0 skips the tester's extra cases (`roles`, `single`); mandatory checks still run |
+| `MIGPROTO_STALL_STOP` | 0 | Stop after N attempts without progress |
+
+`MIGPROTO_STALL_STOP` stays off. Replayed on the saved runs, a limit of 2 would have saved 16
+of 110 attempts in H `single` and 3 of 38 in K `single`, and lost one pass in each.
+
+## Pilot on Qwen3.8-27B (written before any result)
+
+- **Purpose:** find out whether the model, the serving setup and both topologies work, and how
+  fast. It is far too small to show that one topology is better.
+- **Arms:** `single` and `swarm` (6 planners, sharing on), both with the schema profile, repeat
+  notice and dry run on.
+- **Scenarios:** rename-note, raw-sql-rename, shorten-note, irreversible-data-migration. The
+  first three were hard for Nemotron; all four are development scenarios, not held out.
+- **Budget:** 5 revisions, 40 calls, 450,000 tokens, 3,000 s per review.
+- **Settings fixed after the speed test, before any review:** at most 8,192 thinking tokens per
+  call (about 40 tokens/s per request, so a longer cap would not fit the time limit), and no
+  tester cases in either arm, which makes `single` cheaper and stronger.
+- **Order:** single then swarm for each scenario, 3 reviews at a time. No review starts after
+  the cut-off that keeps it inside the 2-hour GPU allocation.
+- **Reporting:** every started review is reported, including unfinished ones.
+
+## Second pilot: `solo` and scouts (written before any result of either pilot)
+
+- **`solo`:** one agent in one continuous conversation: plan, dry run, one fix, execute, repair.
+  It has no investigator or tester calls. `single` replays the multi-agent call sequence, so it
+  is not the strongest single agent; a swarm result only means something against `solo` too.
+- **Scouts (`MIGPROTO_SWARM_SCOUTS=3`):** three planners go first. If all three propose plans
+  with the same dry-run behaviour and no error, the other three are not sent that round.
+- **INSERT probes (`MIGPROTO_DRY_RUN_INSERTS=1`):** the dry run also copies a row the way each
+  application version would insert it. The older probe only tried UPDATEs, so a plan that broke
+  row creation looked clean.
+- **Arms:** `solo` and `swarm` with 3 scouts, INSERT probes on for both. Scenarios, budget,
+  thinking limit and reporting are the same as the first pilot.
+- **Limits:** the two pilots run at the same time on one GPU, and the dry run differs between
+  them, so arms from different pilots are not a controlled comparison.
+
+## Third pilot: after the hang fix (rules written before any of its results)
+
+- **Why:** in pilot 1 one planner's trigger rewrote the whole table for every row. The dry run
+  waited 300 s for the migration and then ended the whole `swarm` review as ERROR. A migration
+  that hangs in the dry run is now a dry-run error of that one plan (stopped after 120 s).
+- **Runs:** `solo` and `swarm`, one review each on irreversible-data-migration and shorten-note.
+  Settings as in the second pilot, except a wall cap of 2,400 s so everything ends inside the
+  approved GPU time. A review that hits this cap is reported as such.
+- **Reporting:** kept separate. It never replaces a pilot 1 or pilot 2 result, and the pilot 1
+  ERROR stays an ERROR. One review per cell shows that the fix works, not which design is better.
+- **Extra question for shorten-note:** does the final database refuse a new note over 255
+  characters? The runner does not check this, so a plan that changes nothing can PASS.

@@ -11,7 +11,7 @@ from .. import plans, runner_api
 from ..config import PROPOSALS, WORKTREES
 from ..runlog import SCRIPTED, RunLog, agent
 from . import facts as scenario_facts
-from . import roles, single, tracing
+from . import roles, single, solo, swarm, tracing
 from .budget import BudgetExceeded, ReviewBudget
 from .llm import LLM, LLMError
 from .request import load_review_request, scenario_text
@@ -35,6 +35,22 @@ REPEAT_NOTICE = os.environ.get("MIGPROTO_REPEAT_NOTICE", "") == "1"
 # Configuration K: before each runner execution, dry-run the plan on a throwaway S0 copy (SQL
 # stages, deploy migration, scripted-write probe) and give the planner one chance to fix it.
 PREFLIGHT = os.environ.get("MIGPROTO_PREFLIGHT", "") == "1"
+# Ask the tester for extra cases before each execution (roles, single). The runner's mandatory
+# checks always run. Across H, I and K the extra cases were never the only failing check.
+TESTER_CASES = os.environ.get("MIGPROTO_TESTER_CASES", "1") == "1"
+# Stop after this many attempts in a row that got no further than the best one; 0 never stops.
+STALL_STOP = int(os.environ.get("MIGPROTO_STALL_STOP", "0"))
+# Topology `swarm`: planners per round, and whether they learn from each other. With sharing
+# off the planners stay independent (no trail, no selector, majority choice only), which is the
+# control that separates coordination from simply drawing more samples.
+SWARM_SIZE = int(os.environ.get("MIGPROTO_SWARM_SIZE", "6"))
+# Send this many planners first and the rest of the round only when those disagree, fail the dry
+# run or repeat a failed plan. 0 sends the whole round at once.
+SWARM_SCOUTS = int(os.environ.get("MIGPROTO_SWARM_SCOUTS", "0"))
+SWARM_SHARE = os.environ.get("MIGPROTO_SWARM_SHARE", "1") == "1"
+# Rename missing, empty or repeated stage ids instead of rejecting the plan (4 of configuration
+# K's 36 reviews ended in ERROR on one). On by default; set to 0 to reproduce runs up to K.
+REPAIR_STAGE_IDS = os.environ.get("MIGPROTO_REPAIR_STAGE_IDS", "1") == "1"
 
 
 def _repeated(latest: dict, previous: dict) -> dict | None:
@@ -141,6 +157,14 @@ def _progress(record: dict) -> tuple[int, int]:
     An attempt that halted early ran fewer checks, so it never outranks one that got further
     on failure count alone (run 220028)."""
     return len(record.get("stages_run") or []), -len(record.get("failed_checks") or [])
+
+
+def _stalled(history: list[dict]) -> bool:
+    """True when the last STALL_STOP attempts all got no further than the best before them."""
+    if not STALL_STOP or len(history) <= STALL_STOP:
+        return False
+    scores = [_progress(h["record"]) for h in history]
+    return max(scores[-STALL_STOP:]) <= max(scores[:-STALL_STOP])
 
 
 def _revision_input(history: list[dict], tester_report: dict | None,
@@ -336,10 +360,20 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "scenario": scenario_id,
             "history_compaction": single.POLICY if topology == "single" and llm else None,
             "parallel_planners": PARALLEL_PLANNERS if topology == "parallel" else None,
+            "swarm_size": SWARM_SIZE if topology == "swarm" else None,
+            "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
+            "swarm_share": SWARM_SHARE if topology == "swarm" else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,
             "repeat_notice": REPEAT_NOTICE if llm else None,
-            "preflight": PREFLIGHT if llm and topology != "parallel" else None,
+            # solo and swarm are built around the dry run, so it is always on for them.
+            "preflight": ((PREFLIGHT or topology in {"solo", "swarm"})
+                          if llm and topology != "parallel" else None),
+            "dry_run_inserts": runner_api.DRY_RUN_INSERTS if llm else None,
+            "tester_cases": (TESTER_CASES if topology in {"roles", "single"} else None)
+            if llm else None,
+            "stall_stop": STALL_STOP if llm and topology != "parallel" else None,
+            "repair_stage_ids": REPAIR_STAGE_IDS if llm else None,
             **(llm.serving_metadata() if llm else {}),
         }
         log.event("agent_config", provenance=prov, **config)
@@ -370,7 +404,13 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         # Every scenario: agent-side validator (tolerates `recommendation`) and a schema limited
         # to the scenario's builds. Non-default scenarios also get their own facts; rename-note
         # keeps its original prompt text.
-        plan_kwargs = {"validator": scenario_facts.plan_validator(sfacts),
+        def on_repair(changes: list[dict]) -> None:
+            log.event("stage_ids_repaired", provenance="controller", changes=changes,
+                      msg="controller gave missing or repeated stage ids a unique one; stage "
+                          "contents and order are unchanged")
+
+        plan_kwargs = {"validator": scenario_facts.plan_validator(
+                           sfacts, on_repair if llm and REPAIR_STAGE_IDS else None),
                        "schema": roles.plan_schema(sfacts.variants)}
         test_kwargs = {}
         if not sfacts.is_default:
@@ -414,6 +454,16 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             log.write_json(f"agents/{role}.json", out)
             return out
 
+        if topology == "solo":
+            if continuation_plan:
+                raise ValueError("continue_from is not supported for solo topology")
+            last_result, reason = _run_solo(
+                log, prov, solution_origin, call, llm, hits, plan_kwargs, sfacts, scenario_id,
+                budget, attempts)
+            final_ok = bool(last_result and last_result["ok"])
+            return _finish(final_ok, "PASS" if final_ok else "FAIL", source, topology, model,
+                           score, attempts, budget, reason=reason, scenario=scenario_id)
+
         investigation = call("investigator", roles.investigate, hits, scenario=scenario,
                              **({} if sfacts.is_default else
                                 {"task": sfacts.investigator_task}))
@@ -428,6 +478,16 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         else:
             log.event("investigator_score", provenance=prov, skipped=True,
                       msg=f"no investigator ground truth for scenario {scenario_id}; not scored")
+
+        if topology == "swarm":
+            if continuation_plan:
+                raise ValueError("continue_from is not supported for swarm topology")
+            last_result, reason = _run_swarm(
+                log, prov, solution_origin, call, llm, investigation, plan_kwargs, sfacts,
+                scenario_id, budget, attempts)
+            final_ok = bool(last_result and last_result["ok"])
+            return _finish(final_ok, "PASS" if final_ok else "FAIL", source, topology, model,
+                           score, attempts, budget, reason=reason, scenario=scenario_id)
 
         if topology == "parallel":
             if continuation_plan:
@@ -485,14 +545,17 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         for attempt in range(1, budget.max_revisions + 2):
             if llm and PREFLIGHT:
                 plan_obj = preflight(plan_obj, attempt)
-            tests = call(f"tester-propose-{attempt}", roles.propose_tests, plan_obj,
-                         **({"human_tests": human_tests} if source == "llm" else {}),
-                         **test_kwargs)
-            plans.validate_tests(tests)
+            tests = None
+            if not llm or TESTER_CASES or human_tests:
+                tests = call(f"tester-propose-{attempt}", roles.propose_tests, plan_obj,
+                             **({"human_tests": human_tests} if source == "llm" else {}),
+                             **test_kwargs)
+                plans.validate_tests(tests)
             if isinstance(tests, dict):
                 tests["provenance"] = prov
-            log.event("proposal", provenance=prov, role="tester", attempt=attempt,
-                      plan_id=plan_obj["plan_id"], solution_origin=solution_origin)
+            if tests is not None:
+                log.event("proposal", provenance=prov, role="tester", attempt=attempt,
+                          plan_id=plan_obj["plan_id"], solution_origin=solution_origin)
             log.event("attempt", provenance=prov, name=f"attempt {attempt}",
                       plan_id=plan_obj.get("plan_id"))
             check_start = len(log.checks)
@@ -536,6 +599,11 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             history.append({"record": _attempt_record(attempt, plan_obj, result,
                                                       complete_failures),
                             "plan": plan_obj, "result": result, "failures": complete_failures})
+            if llm and _stalled(history):
+                log.event("stalled", provenance=prov, attempt=attempt, limit=STALL_STOP)
+                return _finish(False, "FAIL", source, topology, model, score, attempts, budget,
+                               reason=f"no progress in {STALL_STOP} attempts",
+                               scenario=scenario_id)
             base_plan, feedback = _revision_input(history, report)
             previous_id = base_plan["plan_id"]
             log.event("revision_base", provenance=prov, attempt=attempt + 1,
@@ -729,6 +797,238 @@ def _run_parallel(log: RunLog, prov: str, solution_origin: str, call, llm: LLM |
                 lin.update(plan=src["plan"], feedback=src["feedback"],
                            history=list(src["history"]))
     return last_result, None
+
+
+def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | None,
+              hits: list[dict], plan_kwargs: dict, sfacts, scenario_id: str,
+              budget: ReviewBudget, attempts: list[dict]) -> tuple[dict | None, str | None]:
+    """Topology `solo` (see solo.py): plan, dry run, one fix, execute, repair, in one
+    conversation. Same runner executions and budget as `single`."""
+    if llm is None:
+        raise ValueError("topology solo needs a live model")
+    messages: list[dict] = []
+    args = {"history": messages, "validator": plan_kwargs["validator"],
+            "schema": plan_kwargs["schema"]}
+
+    def ask(name: str, attempt: int, message: str) -> dict:
+        obj = _tag(call(name, roles.solo_plan, message, solo.SYSTEM, **args), attempt)
+        _validate_plan(obj, sfacts, log, prov, attempt)
+        return obj
+
+    message = solo.first(plan_kwargs["scenario"],
+                         plan_kwargs.get("contract", roles.PLAN_CONTRACT), hits)
+    history: list[dict] = []
+    parent = result = None
+    for attempt in range(1, budget.max_revisions + 2):
+        try:
+            plan_obj = ask(f"planner-{attempt}", attempt, message)
+        except (LLMError, plans.PlanError) as exc:
+            if not history:
+                raise
+            log.event("revision_invalid", provenance=prov, attempt=attempt,
+                      parent_plan_id=parent, error=str(exc)[:500])
+            return result, f"revision invalid: {exc}"
+        report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj))
+        log.write_json(f"agents/preflight-{attempt}.json", report)
+        log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
+                  first_error=report["first_error"], msg="dry run of the plan (not a verdict)")
+        if report["first_error"] or any(p.get("writes") for p in report["probes"]):
+            try:
+                plan_obj = ask(f"planner-{attempt}-preflight", attempt,
+                               solo.after_dry_run(report))
+            except (LLMError, plans.PlanError) as exc:
+                log.event("preflight_fix_invalid", provenance=prov, attempt=attempt,
+                          plan_id=plan_obj["plan_id"], error=str(exc)[:500])
+        log.event("proposal", provenance=prov, role="planner", attempt=attempt,
+                  plan_id=plan_obj["plan_id"], solution_origin=solution_origin,
+                  parent_plan_id=parent, recommendation=plan_obj.get("recommendation"))
+        log.event("attempt", provenance=prov, name=f"attempt {attempt}",
+                  plan_id=plan_obj["plan_id"])
+        check_start = len(log.checks)
+        result = runner_api.execute_plan(
+            scenario_facts.runner_plan(plan_obj),
+            run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt),
+            extra_tests=None, scenario=scenario_id).as_dict()
+        failures = _failure_records(log, check_start)
+        attempts.append({
+            "attempt": attempt, "plan_id": result.get("plan_id"), "ok": result["ok"],
+            "halted": result.get("halted"), "failed_checks": [c["name"] for c in failures],
+            "tester_summary": None,
+            "planner_recommendation": plan_obj.get("recommendation"),
+            "runner_recommendation": result.get("recommendation"),
+        })
+        tracing.attempt(attempt, result, attempts[-1]["failed_checks"])
+        log.event("attempt_result", provenance="runner", name=f"attempt {attempt}",
+                  status="PASS" if result["ok"] else "FAIL",
+                  failed=attempts[-1]["failed_checks"])
+        if result["ok"]:
+            return result, None
+        if (plan_obj.get("recommendation") == "reject"
+                and result.get("recommendation") == "reject"):
+            log.event("revision_skipped", provenance=prov, name=f"attempt {attempt}",
+                      msg="planner recommended reject and the runner rejected the plan")
+            break
+        parent = plan_obj["plan_id"]
+        history.append({"record": _attempt_record(attempt, plan_obj, result, failures),
+                        "plan": plan_obj, "result": result, "failures": failures})
+        if _stalled(history):
+            log.event("stalled", provenance=prov, attempt=attempt, limit=STALL_STOP)
+            return result, f"no progress in {STALL_STOP} attempts"
+        best = max(reversed(history), key=lambda h: _progress(h["record"]))
+        message = solo.after_failure(
+            _evidence(result, failures), best["record"]["attempt"], attempt,
+            _repeated(history[-1], history[-2]) if REPEAT_NOTICE and len(history) > 1 else None)
+    return result, None
+
+
+def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | None,
+               investigation: dict, plan_kwargs: dict, sfacts, scenario_id: str,
+               budget: ReviewBudget, attempts: list[dict]) -> tuple[dict | None, str | None]:
+    """Topology `swarm` (see swarm.py): many planners, dry-run filter, one runner execution per
+    round, facts shared through a trail. Returns (last runner result, FAIL reason)."""
+    if llm is None:
+        raise ValueError("topology swarm needs a live model")
+    if SWARM_SIZE < 1:
+        raise ValueError("MIGPROTO_SWARM_SIZE must be at least 1")
+    trail: list[dict] = []
+    tried: set[str] = set()
+    history: list[dict] = []
+    last_result = None
+    for rnd in range(1, budget.max_revisions + 2):
+        size = _swarm_size(budget, log, prov, rnd)
+        base = feedback = None
+        if history:
+            base, feedback = _revision_input(history, None)
+        shown = swarm.render_trail(trail) if SWARM_SHARE and trail else None
+
+        def plan_job(i: int, base=base, feedback=feedback, shown=shown, rnd=rnd):
+            client = copy.copy(llm)   # own trace name per thread, shared budget
+            extra = {"focus": swarm.focus(i), "trail": shown}
+            # Even planners repair the best executed plan, odd ones start again.
+            if base is not None and i % 2 == 0:
+                extra.update(feedback=feedback, previous=base)
+            return lambda: call(f"planner-{rnd}-{i + 1}", roles.plan, investigation,
+                                client=client, **extra, **plan_kwargs)
+
+        proposed: list[dict] = []
+        reports: dict[str, dict] = {}
+        waves = ([range(SWARM_SCOUTS), range(SWARM_SCOUTS, size)]
+                 if 0 < SWARM_SCOUTS < size else [range(size)])
+        for wave in waves:
+            for i, (obj, exc) in zip(wave, _parallel([plan_job(i) for i in wave])):
+                if exc is None:
+                    proposed.append({"planner": i + 1, "plan": obj})
+                elif isinstance(exc, (LLMError, plans.PlanError)):
+                    log.event("candidate_invalid", provenance=prov, round=rnd, planner=i + 1,
+                              error=str(exc)[:500])
+                else:
+                    raise exc
+            candidates = swarm.merge(proposed)
+            for c in candidates:
+                if c["key"] not in reports:
+                    budget.check_wall()
+                    reports[c["key"]] = runner_api.dry_run(
+                        scenario_id, scenario_facts.runner_plan(c["plan"]))
+                c["report"] = reports[c["key"]]
+                n = list(reports).index(c["key"]) + 1
+                log.write_json(f"agents/swarm-{rnd}-{n}.json", {
+                    "planners": c["planners"], "plan": c["plan"], "dry_run": c["report"]})
+            options = swarm.shortlist(candidates, tried)
+            if len(waves) > 1 and wave is waves[0]:
+                agreed = swarm.agreed(options, len(wave))
+                log.event("swarm_scouts", provenance=prov, round=rnd, scouts=len(wave),
+                          agreed=agreed, msg="scouts agree on one clean behaviour" if agreed
+                          else "scouts disagree or failed the dry run; sending the rest")
+                if agreed:
+                    size = len(wave)
+                    break
+        log.event("swarm_round", provenance=prov, round=rnd, planners=size,
+                  valid=len(proposed), distinct=len(candidates),
+                  dry_run_errors=sum(bool(c["report"].get("first_error")) for c in candidates),
+                  options=len(options),
+                  msg="planners proposed, identical plans merged, each distinct plan dry-run")
+        if not options:
+            if not candidates and rnd == 1:
+                raise LLMError("no swarm planner produced a valid plan")
+            if rnd > budget.max_revisions:
+                break
+            continue   # only repeats or invalid replies: explore again
+        chosen, how = options[0], "majority"
+        if SWARM_SHARE and len(options) > 1:
+            try:
+                choice = call(f"selector-{rnd}", roles.select_plan, swarm.select_prompt(
+                    plan_kwargs["scenario"], plan_kwargs.get("contract", roles.PLAN_CONTRACT),
+                    options, trail), swarm.SELECT_SYSTEM,
+                    validator=swarm.select_validator(len(options)),
+                    schema=swarm.select_schema(len(options)))
+                chosen, how = options[choice["choice"] - 1], "selector"
+            except LLMError as exc:
+                log.event("selector_invalid", provenance=prov, round=rnd, error=str(exc)[:500])
+        attempt = len(attempts) + 1
+        plan_obj = _tag(chosen["plan"], attempt)
+        tried.add(chosen["key"])
+        log.event("proposal", provenance=prov, role="planner", attempt=attempt,
+                  plan_id=plan_obj["plan_id"], solution_origin=solution_origin,
+                  parent_plan_id=base["plan_id"] if base else None,
+                  recommendation=plan_obj.get("recommendation"), round=rnd,
+                  planner=",".join(map(str, chosen["planners"])), chosen_by=how,
+                  support=chosen["support"])
+        log.event("attempt", provenance=prov, name=f"attempt {attempt}",
+                  plan_id=plan_obj["plan_id"], round=rnd)
+        check_start = len(log.checks)
+        result = runner_api.execute_plan(
+            scenario_facts.runner_plan(plan_obj),
+            run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt),
+            extra_tests=None, scenario=scenario_id).as_dict()
+        last_result = result
+        failures = _failure_records(log, check_start)
+        attempts.append({
+            "attempt": attempt, "round": rnd,
+            "planner": ",".join(map(str, chosen["planners"])),
+            "plan_id": result.get("plan_id"), "ok": result["ok"],
+            "halted": result.get("halted"),
+            "failed_checks": [c["name"] for c in failures],
+            "tester_summary": None,
+            "planner_recommendation": plan_obj.get("recommendation"),
+            "runner_recommendation": result.get("recommendation"),
+        })
+        tracing.attempt(attempt, result, attempts[-1]["failed_checks"])
+        log.event("attempt_result", provenance="runner", name=f"attempt {attempt}",
+                  status="PASS" if result["ok"] else "FAIL",
+                  failed=attempts[-1]["failed_checks"], round=rnd)
+        if result["ok"]:
+            return result, None
+        rejects = sum(c["plan"].get("recommendation") == "reject" for c in proposed)
+        if 2 * rejects > len(proposed) and result.get("recommendation") == "reject" \
+                and plan_obj.get("recommendation") == "reject":
+            log.event("revision_skipped", provenance=prov, round=rnd, rejects=rejects,
+                      msg="most planners recommended reject and the runner rejected the plan")
+            break
+        record = _attempt_record(attempt, plan_obj, result, failures)
+        history.append({"record": record, "plan": plan_obj, "result": result,
+                        "failures": failures})
+        if _stalled(history):
+            log.event("stalled", provenance=prov, attempt=attempt, limit=STALL_STOP)
+            return last_result, f"no progress in {STALL_STOP} attempts"
+        trail += [swarm.trail_entry(c) for c in candidates if c["key"] != chosen["key"]]
+        trail.append(swarm.trail_entry(chosen, record))
+    return last_result, None
+
+
+def _swarm_size(budget: ReviewBudget, log: RunLog, prov: str, rnd: int) -> int:
+    """Planners this round: SWARM_SIZE, or as many as the remaining budget pays for at this
+    review's average tokens per call, keeping one call back for the selector."""
+    if rnd == 1 or not budget.model_calls:
+        return max(1, min(SWARM_SIZE, budget.max_model_calls - budget.model_calls))
+    per_call = budget.total_tokens / budget.model_calls
+    by_tokens = (int((budget.max_total_tokens - budget.total_tokens) // per_call) - 1
+                 if per_call else SWARM_SIZE)
+    by_calls = budget.max_model_calls - budget.model_calls - 1
+    size = max(1, min(SWARM_SIZE, by_tokens, by_calls))
+    if size < SWARM_SIZE:
+        log.event("round_narrowed", provenance=prov, round=rnd, planners=size,
+                  msg=f"remaining budget pays for {size} of {SWARM_SIZE} planners")
+    return size
 
 
 def _affordable(lineages: list[dict], budget: ReviewBudget, log: RunLog, prov: str,

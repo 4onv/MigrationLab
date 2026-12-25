@@ -412,11 +412,42 @@ def run_prechecks(plan_obj: dict) -> None:
     check_backfill_terminates(plan_obj)
 
 
-def plan_validator(sc_facts: ScenarioFacts):
+def repair_stage_ids(obj: dict) -> list[dict]:
+    """Give missing, empty or repeated stage ids a unique one, in place; returns the changes.
+
+    An id only labels a stage, so this never changes what the plan does. The first stage with
+    an id keeps it. The runner's own validation (plans.validate_plan) stays strict."""
+    stages = obj.get("stages") if isinstance(obj, dict) else None
+    if not isinstance(stages, list) or not all(isinstance(st, dict) for st in stages):
+        return []
+    taken = {st["id"] for st in stages if isinstance(st.get("id"), str)}
+    seen, changes = set(), []
+    for i, st in enumerate(stages):
+        sid = st.get("id")
+        if sid is not None and not isinstance(sid, str):
+            continue    # wrong type: left for the validator to reject
+        if sid and sid not in seen:
+            seen.add(sid)
+            continue
+        base = sid or str(st.get("phase") or st.get("kind") or "stage")
+        n = 2 if sid else 1
+        while f"{base}_{n}" in taken:
+            n += 1
+        st["id"] = f"{base}_{n}"
+        taken.add(st["id"])
+        seen.add(st["id"])
+        changes.append({"stage": i, "from": sid, "to": st["id"]})
+    return changes
+
+
+def plan_validator(sc_facts: ScenarioFacts, on_repair=None):
     """Agent-side plan check: plans.validate_plan on the plan without `recommendation`, plus
     the recommendation's consistency with the plan shape and the scenario's variants.
     Raises plans.PlanError (a ValueError), so chat_json asks the model to correct it. The
-    agent-side SQL pre-checks run last and raise PreCheckError (advisory, see there)."""
+    agent-side SQL pre-checks run last and raise PreCheckError (advisory, see there).
+
+    With `on_repair`, stage ids are repaired first (repair_stage_ids) and the callback gets the
+    list of changes; without it a bad id is an error, as before."""
 
     def hard(obj: dict) -> dict:
         if not isinstance(obj, dict):
@@ -453,6 +484,10 @@ def plan_validator(sc_facts: ScenarioFacts):
         return obj
 
     def validate(obj: dict) -> dict:
+        if on_repair is not None:
+            changes = repair_stage_ids(obj)
+            if changes:
+                on_repair(changes)
         hard(obj)
         run_prechecks(obj)    # last, so an advisory miss never hides a hard error
         return obj
