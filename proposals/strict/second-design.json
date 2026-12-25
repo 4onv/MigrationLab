@@ -1,0 +1,79 @@
+{
+ "plan_id": "note-keyset-comment",
+ "summary": "Keep public.account_user as the same physical table. Add customer_note as nullable text with no default, install separate write triggers, and backfill existing rows in primary-key order. Store the high-water mark and cursor in the temporary worker function's comment, which commits with each batch and disappears when the function is dropped. The plan creates no helper table or schema. Application-table locks use NOWAIT, with a 25 ms lock timeout and a 400 ms statement timeout on each worker attempt. The one-second wall-clock bound depends on PostgreSQL scheduling and local storage responsiveness.",
+ "write_consistency": "The insert trigger puts the supplied value in both columns. Each update trigger follows the column named in SET, so an explicit clear or an assignment of the same value still propagates. A batch excludes writers from key selection through commit. A save committed before the batch is visible to it, and a save after the batch updates both columns. New rows and explicit primary-key moves synchronize on write, deleted rows stay deleted, and IS DISTINCT FROM distinguishes NULL from the empty string.",
+ "stages": [
+  {
+   "id": "install-worker",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "Run as the owner of public.account_user with permission to create functions in public. Install both functions atomically under a transaction-scoped advisory lock. A replay after commit finds the worker already installed.",
+   "sql": [
+    "DO $setup$\nBEGIN\n    PERFORM pg_catalog.pg_advisory_xact_lock(172465303, 1503);\n    IF pg_catalog.to_regprocedure('public.account_note_v15_step(text)') IS NOT NULL THEN\n        RETURN;\n    END IF;\n\n    CREATE FUNCTION public.account_note_v15_sync() RETURNS trigger\n    LANGUAGE plpgsql SET search_path = pg_catalog AS $sync$\n    BEGIN\n        IF TG_OP = 'INSERT' THEN\n            NEW.note := COALESCE(NEW.note, NEW.customer_note);\n            NEW.customer_note := NEW.note;\n        ELSIF TG_ARGV[0] = 'from_new' THEN\n            NEW.note := NEW.customer_note;\n        ELSE\n            NEW.customer_note := NEW.note;\n        END IF;\n        RETURN NEW;\n    END;\n    $sync$;\n\n    CREATE FUNCTION public.account_note_v15_step(operation text) RETURNS SETOF integer\n    LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog AS $worker$\n    DECLARE\n        checkpoint jsonb;\n        upper_id bigint;\n        last_id bigint;\n        batch_ids bigint[];\n        disable_actions text;\n        restore_actions text;\n        more_work boolean := false;\n    BEGIN\n        PERFORM pg_sleep(0.01);\n        IF NOT pg_try_advisory_xact_lock(172465303, 1503) THEN\n            RETURN NEXT 1;\n            RETURN;\n        END IF;\n\n        SELECT obj_description('public.account_note_v15_step(text)'::regprocedure, 'pg_proc')::jsonb\n        INTO checkpoint;\n\n        CASE operation\n        WHEN 'expand' THEN\n            IF checkpoint IS NOT NULL THEN\n                RETURN;\n            END IF;\n            LOCK TABLE public.account_user IN ACCESS EXCLUSIVE MODE NOWAIT;\n            ALTER TABLE public.account_user ADD COLUMN customer_note text;\n            CREATE TRIGGER note_v15_10_from_new BEFORE UPDATE OF customer_note ON public.account_user\n                FOR EACH ROW EXECUTE FUNCTION public.account_note_v15_sync('from_new');\n            CREATE TRIGGER note_v15_20_from_old BEFORE UPDATE OF note, id ON public.account_user\n                FOR EACH ROW EXECUTE FUNCTION public.account_note_v15_sync('from_old');\n            CREATE TRIGGER note_v15_insert BEFORE INSERT ON public.account_user\n                FOR EACH ROW EXECUTE FUNCTION public.account_note_v15_sync();\n            SELECT max(id) INTO upper_id FROM public.account_user;\n            checkpoint := jsonb_build_object('phase', 'backfill', 'upper_id', upper_id, 'last_id', NULL::bigint);\n\n        WHEN 'backfill' THEN\n            IF checkpoint->>'phase' IN ('ready', 'contracted') THEN\n                RETURN;\n            END IF;\n            IF (checkpoint->>'phase') IS DISTINCT FROM 'backfill' THEN\n                RAISE EXCEPTION 'Expansion must finish before backfill';\n            END IF;\n            upper_id := (checkpoint->>'upper_id')::bigint;\n            last_id := (checkpoint->>'last_id')::bigint;\n            LOCK TABLE public.account_user IN EXCLUSIVE MODE NOWAIT;\n\n            SELECT array_agg(id ORDER BY id) INTO batch_ids\n            FROM (\n                SELECT id FROM public.account_user\n                WHERE id <= upper_id\n                  AND id >= COALESCE(last_id, '-9223372036854775808'::bigint)\n                  AND id IS DISTINCT FROM last_id\n                ORDER BY id LIMIT 128\n            ) AS next_keys;\n\n            IF batch_ids IS NULL THEN\n                checkpoint := jsonb_build_object('phase', 'ready');\n            ELSE\n                IF EXISTS (\n                    SELECT 1 FROM public.account_user\n                    WHERE id = ANY(batch_ids) AND customer_note IS DISTINCT FROM note\n                ) THEN\n                    SELECT string_agg(format('DISABLE TRIGGER %I', tgname), ', ' ORDER BY tgname),\n                           string_agg(format('ENABLE %sTRIGGER %I', CASE WHEN tgenabled = 'A' THEN 'ALWAYS ' ELSE '' END, tgname), ', ' ORDER BY tgname)\n                    INTO disable_actions, restore_actions\n                    FROM pg_trigger\n                    WHERE tgrelid = 'public.account_user'::regclass\n                      AND (tgtype & 16) <> 0 AND NOT tgisinternal AND tgenabled IN ('O', 'A')\n                      AND tgname NOT IN ('note_v15_10_from_new', 'note_v15_20_from_old');\n\n                    IF disable_actions IS NOT NULL THEN\n                        EXECUTE 'ALTER TABLE public.account_user ' || disable_actions;\n                    END IF;\n                    UPDATE public.account_user SET customer_note = note\n                    WHERE id = ANY(batch_ids) AND customer_note IS DISTINCT FROM note;\n                    IF restore_actions IS NOT NULL THEN\n                        EXECUTE 'ALTER TABLE public.account_user ' || restore_actions;\n                    END IF;\n                END IF;\n                checkpoint := jsonb_set(checkpoint, '{last_id}', to_jsonb(batch_ids[cardinality(batch_ids)]));\n                more_work := true;\n            END IF;\n\n        WHEN 'contract' THEN\n            IF checkpoint->>'phase' = 'contracted' THEN\n                RETURN;\n            END IF;\n            IF (checkpoint->>'phase') IS DISTINCT FROM 'ready' THEN\n                RAISE EXCEPTION 'Backfill must finish before contraction';\n            END IF;\n            LOCK TABLE public.account_user IN ACCESS EXCLUSIVE MODE NOWAIT;\n            DROP TRIGGER note_v15_insert ON public.account_user;\n            DROP TRIGGER note_v15_20_from_old ON public.account_user;\n            DROP TRIGGER note_v15_10_from_new ON public.account_user;\n            ALTER TABLE public.account_user DROP COLUMN note RESTRICT;\n            checkpoint := jsonb_build_object('phase', 'contracted');\n\n        ELSE\n            RAISE EXCEPTION 'Unknown note migration operation: %', operation;\n        END CASE;\n\n        EXECUTE format('COMMENT ON FUNCTION public.account_note_v15_step(text) IS %L', checkpoint::text);\n        IF more_work THEN\n            RETURN NEXT 1;\n        END IF;\n        RETURN;\n    EXCEPTION\n        WHEN lock_not_available OR query_canceled THEN\n            RETURN NEXT 1;\n            RETURN;\n    END;\n    $worker$;\nEND;\n$setup$"
+   ]
+  },
+  {
+   "id": "add-column-and-triggers",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "Add the column, install the triggers, and record the highest existing ID in one transaction. A contended lock or a caught statement timeout rolls back the attempt and returns one row for the runner to repeat. Success and replay after commit return zero rows.",
+   "sql": [
+    "SET default_transaction_isolation = 'read committed'",
+    "SET lock_timeout = '25ms'",
+    "SET statement_timeout = '400ms'",
+    "SET synchronous_commit = local",
+    "SELECT * FROM public.account_note_v15_step('expand')"
+   ],
+   "repeat_until_zero_rows": true
+  },
+  {
+   "id": "backfill-in-key-order",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "Visit up to 128 keys after the saved cursor and at or below the recorded highest ID. Advance the cursor even if all values in the batch already match. For batches with changes, suspend enabled application UPDATE triggers and restore their exact modes in the same transaction while app writers are excluded. This prevents migration writes from moving updated_at or firing other application update effects. The row changes and cursor commit together. The worker returns one row while work remains and zero once the range is complete.",
+   "sql": [
+    "SET default_transaction_isolation = 'read committed'",
+    "SET lock_timeout = '25ms'",
+    "SET statement_timeout = '400ms'",
+    "SET synchronous_commit = local",
+    "SELECT * FROM public.account_note_v15_step('backfill')"
+   ],
+   "repeat_until_zero_rows": true
+  },
+  {
+   "id": "start-new-app",
+   "kind": "deploy_new",
+   "migration": "state_only",
+   "description": "After backfill finishes, start the new app beside the old one using its existing role, connection settings, and qualified public.account_user queries. On replay, reconcile the same deployment to the running state."
+  },
+  {
+   "id": "stop-old-app",
+   "kind": "retire_old",
+   "description": "Stop routing requests to the old app, drain its requests and database transactions, and stop its instances. On replay, confirm those instances are stopped and drained."
+  },
+  {
+   "id": "remove-old-column",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Drop the three triggers and note in one transaction, then record completion in the same transaction. A contended lock or a caught timeout returns one row for the runner to repeat. A replay after commit returns zero rows.",
+   "sql": [
+    "SET default_transaction_isolation = 'read committed'",
+    "SET lock_timeout = '25ms'",
+    "SET statement_timeout = '400ms'",
+    "SET synchronous_commit = local",
+    "SELECT * FROM public.account_note_v15_step('contract')"
+   ],
+   "repeat_until_zero_rows": true
+  },
+  {
+   "id": "remove-worker",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Drop both temporary functions in one transaction. Dropping the worker also removes its checkpoint comment. Replaying the stage after commit succeeds.",
+   "sql": [
+    "DO $cleanup$\nBEGIN\n    PERFORM pg_catalog.pg_advisory_xact_lock(172465303, 1503);\n    DROP FUNCTION IF EXISTS public.account_note_v15_step(text);\n    DROP FUNCTION IF EXISTS public.account_note_v15_sync();\nEND;\n$cleanup$"
+   ]
+  }
+ ],
+ "provenance": "agent:gpt-6.2-sol, written from the task text and the runner limits only; it had not seen the checks"
+}

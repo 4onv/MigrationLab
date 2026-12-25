@@ -36,7 +36,7 @@ Read this first. Where an older section disagrees, this one wins.
   - K: `roles` 11/18 vs `single` 11/18, p = 1.0. K includes the schema/data profile, the repeated-failure notice and the pre-execution dry run.
 
   Descriptively, in K `roles` used about half the tokens per matched review (156k vs 291k). A comparison with one big model has not been measured (KB was not run). See `docs/results.md`. Local 4B stand-in runs are separate and measure nothing about Lightning (`docs/local-standin-runs.md`).
-- **Tests:** `uv run pytest` collects 556 tests (2026-12-25): 185 in `tests/agents`, 124 in `tests/memory`, 64 in `tests/gym`, and 183 runner and script tests directly in `tests/`.
+- **Tests:** `uv run pytest` collects 568 tests (2026-12-25): 185 in `tests/agents`, 124 in `tests/memory`, 64 in `tests/gym`, and 195 runner and script tests directly in `tests/`.
 - **Evidence store and review UI (Avritti, merged through `integrate/memory-ui`):**
   - **Fixtures:** ingesting the four `examples/` fixtures reproduces their `summary.json` facts. For `scripted-sync-failure` at `deploy_new`, every old-writer/new-reader case fails and every new-writer/old-reader case passes.
   - **v1 records and Mahek's controller output** (structured claims, plan lineage, review request, budgets): unit tests use synthetic fixtures in `tests/memory/fixtures/`. Real local runs were also ingested by hand: in scripted run `20261017-165715` all 64 checks carry v1 scope across attempts `a1` and `a2`, and the tester claim's 9 evidence IDs all resolve.
@@ -68,6 +68,7 @@ Read this first. Where an older section disagrees, this one wins.
 | `migproto/preflight.py` | dry run of a plan before the real run. It informs agents and ranking and never decides a verdict | Harsha |
 | `scripts/arc/` | serve Qwen on ARC (`serve_qwen.sh`), run review batches, compare thinking limits | Harsha |
 | `migproto/saleor_tests.py`, `scripts/saleor_judge.py` | second judge: Saleor's own tests on the database a plan leaves (`docs/saleor-judge.md`). Never changes a runner verdict | Harsha |
+| `scripts/prove_checks.py`, `proposals/strict/` | proves the strict checks on 7 bad and 2 good plans. Never show these plans or results to agents | Harsha |
 | `scripts/rescore_runs.py`, `scripts/replay_candidates.py`, `scripts/dry_run_accuracy.py` | re-score saved runs; run saved swarm plans through the runner; count what the dry run misses or wrongly flags against those verdicts | Harsha |
 | `proposals/scripted/` | scripted proposals that run the loop without a model | Mahek |
 | `proposals/manual/`, `proposals/negative/`, `patches/` | answer labels, negative fixtures, reference app patches | Harsha |
@@ -116,7 +117,7 @@ uv run migproto staged --plan proposals/scripted/plan_v2.json   # about 31 s, an
 uv run migproto agent-loop --proposals scripted # no model needed, about 55 s
 uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]   # live model, see configuration
 uv run migproto all [--skip-pytest]             # setup + baseline + unsafe + scripted loop
-uv run pytest                                   # 556 tests, needs local Postgres for trigger tests
+uv run pytest                                   # 568 tests, needs local Postgres for trigger tests
 uv run pytest -q tests/memory                   # 124 memory/UI tests, no Docker or Postgres needed
 uv run migproto ui [--port 8765] [--db PATH] [--host H --read-only]   # Replay UI at http://127.0.0.1:8765/ (reads examples/ and runs/); render.yaml hosts it read-only
 ```

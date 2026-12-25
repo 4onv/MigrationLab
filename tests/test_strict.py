@@ -107,6 +107,7 @@ GOOD_END = [ADD, COPY, "ALTER TABLE account_user DROP COLUMN note"]
     ([], None),
     (["CREATE TABLE note_backup AS SELECT 1 AS x"], "note_backup"),
     ([SYNC[0]], "function"),
+    (["CREATE SCHEMA hidden"], "hidden"),
     (["CREATE INDEX leftover ON account_user (customer_note)"], "leftover"),
     (["ALTER TABLE account_user ALTER COLUMN customer_note SET NOT NULL"], "customer_note"),
     (["ALTER TABLE account_user ALTER COLUMN last_name TYPE text"], "last_name"),

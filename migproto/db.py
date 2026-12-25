@@ -135,6 +135,11 @@ def run_guarded(dbname: str, statements: list[str], timeout_s: int = 60) -> list
     return results
 
 
+def no_rows_left(results: list[dict]) -> bool:
+    """Ends a repeated stage. Statements without a row count (SET, DO) report -1."""
+    return all(r["rowcount"] <= 0 for r in results)
+
+
 def query(dbname: str, sql: str, params=None) -> list[tuple]:
     with connect(dbname) as conn:
         return conn.execute(sql, params).fetchall()

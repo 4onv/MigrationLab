@@ -12,7 +12,7 @@ from . import checks, db, plans, scenarios, scope, strict as strict_checks
 from .config import PORTS, SEED_DB
 from .runlog import MANUAL, SCOPE_KEYS, RunLog
 from .saleor_app import AppServer, manage, port_open
-from .traffic import big_template, large_run
+from .traffic import TAKE_TURNS_ABOVE, big_template, large_run
 
 FAILED_OUTCOMES = ("fail", "refused", "error")
 
@@ -24,7 +24,7 @@ def _run_stage_sql(dbname: str, stage: dict) -> list:
     for i in range(10_000):
         batch = db.run_guarded(dbname, stage["sql"])
         results.append({"iteration": i, "rowcounts": [r["rowcount"] for r in batch]})
-        if all(r["rowcount"] == 0 for r in batch):
+        if db.no_rows_left(batch):
             return results
     raise RuntimeError("backfill did not converge in 10000 iterations")
 
@@ -40,6 +40,7 @@ def _exec_sql_stage(log: RunLog, dbname: str, stage: dict, prov: str,
         except Exception as exc:
             if not (race and race.cut_off and db.lost(exc)):
                 raise
+            race.rerun = True
             log.event("interrupted", stage=stage["id"],
                       msg="connection closed on purpose; running the stage again")
             try:
@@ -168,16 +169,18 @@ def _after_sql_stage(ctx, sc, st, sid, cols, old, new) -> None:
 
 def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted",
         keep_db: bool = False, scenario: scenarios.Scenario | str | None = None,
-        strict: bool = False, rows: int = 0) -> dict:
+        strict: bool = False, rows: int = 0, seed: int = 0) -> dict:
     """Run one plan (see _run). Runs with many rows take turns (see traffic.large_run)."""
-    with large_run() if strict and rows else nullcontext():
-        return _run(log, plan, tests, provenance, keep_db, scenario, strict, rows)
+    with large_run() if strict and rows > TAKE_TURNS_ABOVE else nullcontext():
+        return _run(log, plan, tests, provenance, keep_db, scenario, strict, rows, seed)
 
 
 def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: bool,
-         scenario: scenarios.Scenario | str | None, strict: bool, rows: int) -> dict:
+         scenario: scenarios.Scenario | str | None, strict: bool, rows: int,
+         seed: int) -> dict:
     """`strict` adds the checks of docs/cases/rename-note.md (see strict.py). With `rows` the
-    table also gets that many synthetic customers, and scripted requests run during the plan."""
+    table also gets that many synthetic customers, and scripted requests run during the plan.
+    `seed` varies those customers' notes and the requests."""
     sc = scenario if isinstance(scenario, scenarios.Scenario) else scenarios.get(scenario)
     if strict and not sc.rename_hooks:
         raise ValueError(f"strict checks cover the rename cases only, not {sc.id}")
@@ -245,7 +248,7 @@ def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: 
             checks.app_smoke(ctx, "old", "S0")
             checks.preservation(ctx, "note", "S0")
             if strict:
-                watch = strict_checks.Observer(log, ctx, plan, rows)
+                watch = strict_checks.Observer(log, ctx, plan, rows, seed)
 
         for st in plan["stages"] if not halted else []:
             sid, kind = st["id"], st["kind"]

@@ -6,11 +6,12 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 
-from migproto import db, staged, traffic
+from migproto import db, staged, strict, traffic
 from migproto.config import ADMIN_EMAIL
 from migproto.runlog import RunLog
 from migproto.saleor_app import AppServer, OpResult
@@ -242,3 +243,47 @@ def test_a_lost_server_is_still_not_the_plans_fault(run, monkeypatch):
     monkeypatch.setattr(db, "run_guarded", gone)
     with pytest.raises(db.psycopg.OperationalError):
         run(GOOD, strict=True)
+
+
+# --- proving the checks (scripts/prove_checks.py) ----------------------------------------------
+
+def test_the_seed_decides_which_notes_the_clients_start_from(run):
+    def starts(seed):
+        _, failed, log = run(GOOD, strict=True, rows=ROWS, seed=seed)
+        assert failed == set()
+        return [json.loads(line)["start"] for line in (log.dir / "events.jsonl").read_text()
+                .splitlines() if '"strict_traffic"' in line][0]
+    one, again, other = starts(1), starts(1), starts(2)
+    assert one == again != other
+    assert {None, ""} <= set(one["notes"])
+
+
+def test_small_runs_do_not_take_turns(run, monkeypatch):
+    turns = []
+    monkeypatch.setattr(staged, "large_run", lambda: turns.append(1) or nullcontext())
+    monkeypatch.setattr(staged, "big_template", lambda rows: staged.SEED_DB)
+    monkeypatch.setattr(staged, "_run", lambda *a: {})
+    run(GOOD, strict=True, rows=ROWS)
+    assert turns == []
+    run(GOOD, strict=True, rows=100_000)
+    assert turns == [1]
+
+
+# A copy that never waits for a lock: it asks, gives up at once and tries again. The comment on the
+# column says whether it is done, and the last statement reports a row until then.
+NEVER_WAITS = """DO $$ BEGIN
+  LOCK TABLE account_user IN EXCLUSIVE MODE NOWAIT;
+  UPDATE account_user SET customer_note = note WHERE customer_note IS DISTINCT FROM note;
+  COMMENT ON COLUMN account_user.customer_note IS 'done';
+EXCEPTION WHEN lock_not_available THEN PERFORM pg_sleep(0.02); END $$"""
+NOT_DONE = ("SELECT 1 FROM pg_attribute WHERE attrelid = 'account_user'::regclass AND attname = "
+            "'customer_note' AND col_description(attrelid, attnum) IS NULL")
+
+
+def test_a_copy_that_never_waits_is_cut_off_and_passes(run, monkeypatch):
+    monkeypatch.setattr(strict, "HOLD_S", 1.0)
+    plan = changed(backfill=["SET lock_timeout = '1s'", NEVER_WAITS, NOT_DONE])
+    plan["stages"][1]["repeat_until_zero_rows"] = True
+    result, failed, log = run(plan, strict=True)
+    assert result["ok"] and failed == set()
+    assert [c["status"] for c in log.checks if c["name"] == "strict.rerun"] == ["PASS"]

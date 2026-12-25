@@ -19,6 +19,9 @@ PAUSE_S = 0.1        # between two requests of one client
 SAMPLE_S = 0.05
 WAL_LIMIT_MB = 256
 WRITTEN_SHARE = 0.1  # of the synthetic customers
+TAKE_TURNS_ABOVE = 5_000   # rows; smaller runs may overlap
+START_NOTES = (None, "", " ", "  padded  ", "it's \"quoted\"; -- \\", "日本語 ✓", "line\nbreak", "y" * 500,
+               "plain note")
 
 
 @contextmanager
@@ -89,11 +92,20 @@ class LockWatch(threading.Thread):
 
 
 class Traffic:
-    def __init__(self, dbname: str, servers: dict):
+    def __init__(self, dbname: str, servers: dict, seed: int = 0):
         self.servers = servers
-        notes = db.query(dbname, "SELECT id, note FROM account_user WHERE email LIKE %s ORDER BY id",
-                         (f"%@{DOMAIN}",))
-        chosen = random.Random(7).sample(notes, max(WRITERS, int(len(notes) * WRITTEN_SHARE)))
+        rng = random.Random(seed)   # another seed: other customers, other notes, other requests
+        everyone = [r[0] for r in db.query(
+            dbname, "SELECT id FROM account_user WHERE email LIKE %s ORDER BY id", (f"%@{DOMAIN}",))]
+        chosen = [(pk, rng.choice(START_NOTES)) for pk in
+                  rng.sample(everyone, max(WRITERS, int(len(everyone) * WRITTEN_SHARE)))]
+        with db.connect(dbname) as conn:
+            conn.execute("UPDATE account_user u SET note = v.note FROM "
+                         "unnest(%s::bigint[], %s::text[]) v(id, note) WHERE u.id = v.id",
+                         ([pk for pk, _ in chosen], [note for _, note in chosen]))
+        self.seed = seed
+        self.start_notes = {"seed": seed, "users": [pk for pk, _ in chosen[:20]],
+                            "notes": [note for _, note in chosen[:100]]}
         self.may_be = {pk: [note] for pk, note in chosen}   # what the note may be at the end
         self.users = [pk for pk, _ in chosen]
         self.errors: list[str] = []
@@ -131,7 +143,7 @@ class Traffic:
                 t.join()
 
     def _client(self, i: int) -> None:
-        rng = random.Random(i)
+        rng = random.Random(f"{self.seed}/{i}")
         mine = self.users[i::WRITERS] if i < WRITERS else self.users
         n = 0
         while not self._stop.wait(PAUSE_S):

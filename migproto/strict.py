@@ -19,6 +19,7 @@ from .traffic import Traffic
 
 GONE = object()   # the customer does not exist
 POLL_S = 0.02
+HOLD_S = 20.0        # an edit commits after this long if the copy never waits for it
 WAIT_LIMIT_S = 1.0   # rule 7. Normal requests took at most 0.27 s, a one-step copy 5.6 s (100,000 rows)
 
 
@@ -49,7 +50,8 @@ class _Race:
     def __init__(self):
         self.waited = 0                    # how many edits the SQL had to wait for
         self.refused: dict[int, str] = {}  # customer -> why the database refused the edit
-        self.cut_off = False               # the plan's connection was closed halfway
+        self.cut_off = False               # we closed the plan's connection
+        self.rerun = False                 # the runner saw that and started the stage again
         self.rerun_error: str | None = None
 
 
@@ -58,7 +60,9 @@ def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False):
     """Make each edit land while the SQL in the block runs, in a fixed order: the edit holds its
     row lock, and commits only once another session waits for it (or when the block ends).
     With `cut`, the plan's connection is closed the first time it waits. The caller then runs the
-    SQL again, and the edits still land during that second run.
+    SQL again (and sets `rerun`), and the edits still land during that second run.
+    A copy may also give up at once instead of waiting. After HOLD_S it is cut off all the same,
+    and the edits commit.
     An edit that the plan made impossible is recorded in `refused`: the plan's fault, not ours."""
     race, stop, failed = _Race(), threading.Event(), []
     held = {}
@@ -86,9 +90,23 @@ def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False):
 
     def release() -> None:
         closed = 0   # the session that was cut off can still be listed for a moment
+        until = time.monotonic() + HOLD_S
         try:
             with db.connect(dbname) as look:
                 while held and not stop.is_set():
+                    if time.monotonic() > until:
+                        if cut and not race.rerun:   # it may have ended just before we closed it
+                            for (pid,) in look.execute(
+                                    "SELECT pid FROM pg_stat_activity WHERE datname = "
+                                    "current_database() AND application_name = %s AND pid <> %s",
+                                    (db.PLAN_APP, closed)).fetchall():
+                                closed, race.cut_off = pid, True
+                                look.execute("SELECT pg_terminate_backend(%s)", (pid,))
+                        else:
+                            for pk in list(held):
+                                commit(pk)
+                        time.sleep(POLL_S)
+                        continue
                     for pk, conn in list(held.items()):
                         waiting = dict(look.execute(
                             "SELECT pid, application_name FROM pg_stat_activity WHERE "
@@ -121,6 +139,8 @@ def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False):
 # --- what the plan left behind ----------------------------------------------------------------
 
 _CATALOG = {
+    "schema": """SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_'
+                 AND nspname <> 'information_schema'""",
     "column": """SELECT c.relname || '.' || a.attname, format_type(a.atttypid, a.atttypmod),
                         a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity::text
                  FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
@@ -183,13 +203,13 @@ class Observer:
     """Plays the 12 rows into one run and records the strict checks. `ctx` is checks.Context; its
     expected notes are kept up to date, so the runner's own checks see these edits too."""
 
-    def __init__(self, log, ctx, plan: dict, rows: int = 0):
+    def __init__(self, log, ctx, plan: dict, rows: int = 0, seed: int = 0):
         self.log, self.ctx, self.dbname = log, ctx, ctx.dbname
         self.pks: dict[int, int] = {}
         self.problems: dict[int, str] = {}   # row -> an app request that failed
         self.played = False
         self.copy = copy_stage(plan)
-        self.traffic = Traffic(ctx.dbname, ctx.servers) if rows else None
+        self.traffic = Traffic(ctx.dbname, ctx.servers, seed) if rows else None
         for row in ROWS:
             if row.start is GONE:
                 continue
@@ -226,13 +246,13 @@ class Observer:
             return
         with self._races(cut=True) as race:
             yield race
-        self.log.event("strict_race", stage=stage["id"], waited=race.waited, cut_off=race.cut_off,
+        self.log.event("strict_race", stage=stage["id"], waited=race.waited, cut_off=race.rerun,
                        msg="edits that landed while the copy was running")
-        if race.cut_off:
+        if race.rerun:
             self.log.check("strict.rerun", race.rerun_error is None, app_version="database",
                            expected={"error": None}, observed={"error": race.rerun_error})
         else:
-            self.log.skip("strict.rerun", "the copy never waited, so it was not cut off",
+            self.log.skip("strict.rerun", "the copy ended before it could be cut off",
                           app_version="database")
 
     @contextmanager
@@ -283,7 +303,7 @@ class Observer:
 
     def _traffic_checks(self, now: dict | None) -> None:
         t = self.traffic
-        self.log.event("strict_traffic", **t.used, slowest_request_s=round(t.slowest, 2),
+        self.log.event("strict_traffic", **t.used, start=t.start_notes, slowest_request_s=round(t.slowest, 2),
                        longest_wait_s=round(t.watch.longest, 2), msg="scripted requests")
         self.log.check("strict.longest_wait",
                        t.watch.longest <= WAIT_LIMIT_S and not t.watch.failed,

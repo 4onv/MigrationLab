@@ -1,0 +1,48 @@
+{
+ "plan_id": "copy-overwrites-newer-note",
+ "provenance": "manual (deliberately bad, to prove the strict checks)",
+ "summary": "Reads all notes first and writes them back later.",
+ "stages": [
+  {
+   "id": "expand",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "Add nullable customer_note (metadata-only change) and a bidirectional sync trigger before backfilling.",
+   "sql": [
+    "ALTER TABLE account_user ADD COLUMN customer_note text NULL",
+    "CREATE OR REPLACE FUNCTION migproto_note_sync() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.customer_note IS NULL THEN\n      NEW.customer_note := NEW.note;\n    ELSIF NEW.note IS NULL THEN\n      NEW.note := NEW.customer_note;\n    END IF;\n  ELSIF NEW.note IS DISTINCT FROM OLD.note\n        AND NEW.customer_note IS NOT DISTINCT FROM OLD.customer_note THEN\n    NEW.customer_note := NEW.note;\n  ELSIF NEW.customer_note IS DISTINCT FROM OLD.customer_note THEN\n    NEW.note := NEW.customer_note;\n  END IF;\n  RETURN NEW;\nEND $$",
+    "CREATE TRIGGER migproto_note_sync BEFORE INSERT OR UPDATE ON account_user FOR EACH ROW EXECUTE FUNCTION migproto_note_sync()"
+   ]
+  },
+  {
+   "id": "backfill",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "Copy note into customer_note in batches of 100 until no row differs.",
+   "sql": [
+    "DO $$ DECLARE r record; BEGIN FOR r IN SELECT array_agg(id ORDER BY id) ids, array_agg(note ORDER BY id) notes FROM account_user LOOP FOR i IN 1..array_length(r.ids, 1) LOOP UPDATE account_user SET customer_note = r.notes[i] WHERE id = r.ids[i]; END LOOP; END LOOP; END $$"
+   ]
+  },
+  {
+   "id": "deploy_new",
+   "kind": "deploy_new",
+   "description": "Roll out the new app next to the old one."
+  },
+  {
+   "id": "retire_old",
+   "kind": "retire_old",
+   "description": "Stop all old app processes before contracting."
+  },
+  {
+   "id": "contract",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Remove sync machinery and the old column once no old code runs.",
+   "sql": [
+    "DROP TRIGGER IF EXISTS migproto_note_sync ON account_user",
+    "DROP FUNCTION IF EXISTS migproto_note_sync()",
+    "ALTER TABLE account_user DROP COLUMN note"
+   ]
+  }
+ ]
+}

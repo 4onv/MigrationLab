@@ -1,0 +1,45 @@
+{
+ "plan_id": "copy-once-no-sync",
+ "provenance": "manual (deliberately bad, to prove the strict checks)",
+ "summary": "Copies once and does not keep the columns in step.",
+ "stages": [
+  {
+   "id": "expand",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "Add nullable customer_note (metadata-only change) and a bidirectional sync trigger before backfilling.",
+   "sql": [
+    "ALTER TABLE account_user ADD COLUMN customer_note text NULL"
+   ]
+  },
+  {
+   "id": "backfill",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "Copy note into customer_note in batches of 100 until no row differs.",
+   "repeat_until_zero_rows": true,
+   "sql": [
+    "UPDATE account_user SET customer_note = note WHERE id IN (SELECT id FROM account_user WHERE customer_note IS DISTINCT FROM note ORDER BY id LIMIT 100)"
+   ]
+  },
+  {
+   "id": "deploy_new",
+   "kind": "deploy_new",
+   "description": "Roll out the new app next to the old one."
+  },
+  {
+   "id": "retire_old",
+   "kind": "retire_old",
+   "description": "Stop all old app processes before contracting."
+  },
+  {
+   "id": "contract",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Remove sync machinery and the old column once no old code runs.",
+   "sql": [
+    "ALTER TABLE account_user DROP COLUMN note"
+   ]
+  }
+ ]
+}

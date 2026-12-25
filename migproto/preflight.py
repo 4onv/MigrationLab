@@ -340,7 +340,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                     if st.get("repeat_until_zero_rows"):
                         for i in range(MAX_BATCHES):
                             batch = db.run_guarded(dbname, st["sql"])
-                            if all(r["rowcount"] == 0 for r in batch):
+                            if db.no_rows_left(batch):
                                 break
                         else:
                             raise RuntimeError(f"did not converge in {MAX_BATCHES} batches")
