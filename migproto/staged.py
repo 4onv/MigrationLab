@@ -6,8 +6,9 @@ default, `rename-note`, keeps the original rename-specific checks unchanged.
 """
 
 import time
+from contextlib import nullcontext
 
-from . import checks, db, plans, scenarios, scope
+from . import checks, db, plans, scenarios, scope, strict as strict_checks
 from .config import PORTS, SEED_DB
 from .runlog import MANUAL, SCOPE_KEYS, RunLog
 from .saleor_app import AppServer, manage, port_open
@@ -145,8 +146,13 @@ def _after_sql_stage(ctx, sc, st, sid, cols, old, new) -> None:
 
 
 def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted",
-        keep_db: bool = False, scenario: scenarios.Scenario | str | None = None) -> dict:
+        keep_db: bool = False, scenario: scenarios.Scenario | str | None = None,
+        strict: bool = False) -> dict:
+    """`strict` adds the checks of docs/cases/rename-note.md (see strict.py)."""
     sc = scenario if isinstance(scenario, scenarios.Scenario) else scenarios.get(scenario)
+    if strict and not sc.rename_hooks:
+        raise ValueError(f"strict checks cover the rename cases only, not {sc.id}")
+    watch = None
     start = len(log.checks)
     log.set_step("validate")
     try:
@@ -208,6 +214,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
             checks.snapshot_columns(ctx, sc.unchanged)
             checks.app_smoke(ctx, "old", "S0")
             checks.preservation(ctx, "note", "S0")
+            if strict:
+                watch = strict_checks.Observer(log, ctx, plan)
 
         for st in plan["stages"] if not halted else []:
             sid, kind = st["id"], st["kind"]
@@ -237,7 +245,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
                     break
 
             if kind == "sql":
-                ok, _ = _exec_sql_stage(log, dbname, st, provenance)
+                with watch.during(st) if watch else nullcontext():
+                    ok, _ = _exec_sql_stage(log, dbname, st, provenance)
                 if not ok:
                     halted = f"stage {sid} failed to execute"
                     halted_step = sid
@@ -334,6 +343,8 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
                 checks.app_smoke(ctx, "new", sid)
 
             elif kind == "retire_old":
+                if watch:
+                    watch.before_retire()
                 old.stop()
                 time.sleep(0.5)
                 closed = not port_open(PORTS["old"])
@@ -369,6 +380,9 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
                       if sc.rename_hooks else
                       "old code started again after the rollout (informational, not a check)")
             demo.stop()
+        if watch:
+            log.set_step("strict")
+            watch.finish(completed)
         failed = [c for c in log.checks[start:] if c["outcome"] in FAILED_OUTCOMES]
         ok = completed and not failed
         return {

@@ -194,6 +194,16 @@ class AppServer:
             return OpResult(False, error=err, raw=body)
         return OpResult(True, value=body["data"]["customerUpdate"]["user"]["note"], raw=body)
 
+    def rename_customer(self, pk: int, first_name: str) -> OpResult:
+        """Saves the customer without mentioning the note."""
+        body = self.gql(
+            "mutation($id:ID!,$name:String){customerUpdate(id:$id,input:{firstName:$name})"
+            "{user{id firstName} errors{field message code}}}",
+            {"id": gid(pk), "name": first_name},
+        )
+        err = _first_error(body, "customerUpdate")
+        return OpResult(not err, error=err, raw=body)
+
     def create_customer(self, email: str, note: str | None, include_note: bool = True) -> OpResult:
         body = self.gql(*create_customer_request(email, note, include_note))
         err = _first_error(body, "customerCreate")

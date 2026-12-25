@@ -61,7 +61,8 @@ def cmd_staged(args) -> int:
         report = runner_api.execute_plan(
             plan, run_context=runner_api.RunContext(log, provenance=args.provenance,
                                                     keep_db=getattr(args, "keep_db", False)),
-            extra_tests=tests, scenario=getattr(args, "scenario", None))
+            extra_tests=tests, scenario=getattr(args, "scenario", None),
+            strict=getattr(args, "strict", False))
         result = report.as_dict()
         result["runner_verdict"] = result.pop("verdict")
         return result
@@ -119,6 +120,8 @@ def main(argv=None) -> int:
     s.add_argument("--provenance", default="scripted")
     s.add_argument("--scenario", default="rename-note",
                    help="schema change under review (see migproto/scenarios.py)")
+    s.add_argument("--strict", action="store_true",
+                   help="also run the strict checks of docs/cases/rename-note.md")
     s.add_argument("--keep-db", action="store_true",
                    help="keep the migproto_run_* database after the run, for inspection "
                         "(drop it by hand afterwards)")
