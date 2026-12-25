@@ -857,7 +857,9 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         log.write_json(f"agents/preflight-{attempt}.json", report)
         log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
                   first_error=report["first_error"], msg="dry run of the plan (not a verdict)")
-        if report["first_error"] or any(p.get("writes") for p in report["probes"]):
+        # With MIGPROTO_DRY_RUN_FACTS the report names its problems, so a clean one needs no call.
+        if (swarm.problems(report) if "flags" in report else
+                report["first_error"] or any(p.get("writes") for p in report["probes"])):
             try:
                 plan_obj = ask(f"planner-{attempt}-preflight", attempt,
                                solo.after_dry_run(report))

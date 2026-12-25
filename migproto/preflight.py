@@ -76,8 +76,9 @@ def probe(dbname: str, change: dict, point: str) -> dict:
     cols = _text_columns(dbname, table, names)
     pk = _primary_key(dbname, table)
     out = {"point": point, "table": table, "columns_present": cols, "writes": []}
-    if len(cols) < 2 or pk is None:
-        out["skipped"] = "fewer than two of the named text columns exist here"
+    # One column has nothing to compare with, but the write itself can still fail (a trigger).
+    if len(cols) < (1 if FACTS else 2) or pk is None:
+        out["skipped"] = f"fewer than {'one' if FACTS else 'two'} of the named text columns exist here"
         return out
     t, p = pgsql.Identifier(table), pgsql.Identifier(pk)
     select = pgsql.SQL("SELECT {} FROM {} WHERE {} = %s").format(

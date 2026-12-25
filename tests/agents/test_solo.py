@@ -37,12 +37,15 @@ class SoloLLM:
 @pytest.mark.parametrize("probes,calls", [
     (True, ["planner-1", "planner-1-preflight", "planner-2", "planner-2-preflight"]),
     (False, ["planner-1", "planner-2"]),       # nothing to report: no extra call
+    ("clean", ["planner-1", "planner-2"]),     # rules were tested and none is broken
+    ("flag", ["planner-1", "planner-1-preflight", "planner-2", "planner-2-preflight"]),
 ])
 def test_solo_is_one_growing_conversation(monkeypatch, tmp_path, probes, calls):
     monkeypatch.setattr(roles, "gather_hits", lambda *a, **k: [
         {"ref": "models.py:1", "line": "note = 1", "context": "c"}])
-    monkeypatch.setattr(runner_api, "dry_run", lambda *a: report() if probes else
-                        {"stages": [], "probes": [], "first_error": None})
+    reports = {True: report(), False: {"stages": [], "probes": [], "first_error": None},
+               "clean": {**report(), "flags": []}, "flag": {**report(), "flags": ["note lost"]}}
+    monkeypatch.setattr(runner_api, "dry_run", lambda *a: reports[probes])
     runs, fake = _runner([2, 0])
     monkeypatch.setattr(staged, "run", fake)
     llm = SoloLLM()

@@ -79,3 +79,14 @@ def test_flags_are_absent_by_default():
 def test_columns_may_differ_when_the_new_version_keeps_using_the_old_one(monkeypatch):
     deploy = {**DEPLOY, "migration": "apply", "variant": "apply-reversible"}
     assert _flags(monkeypatch, "irreversible-data-migration", deploy, RETIRE) == []
+
+
+def test_a_trigger_that_breaks_the_old_version_before_the_deploy_is_flagged(monkeypatch):
+    fn = ("CREATE FUNCTION s() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+          "NEW.note := OLD.customer_note; RETURN NEW; END; $$")
+    trig = "CREATE TRIGGER s BEFORE UPDATE ON account_user FOR EACH ROW EXECUTE FUNCTION s()"
+    deploy = {**DEPLOY, "migration": "apply", "variant": "apply-reversible"}
+    monkeypatch.setattr(preflight, "FACTS", True)
+    out = preflight.dry_run("irreversible-data-migration", {
+        "plan_id": "p", "summary": "s", "stages": [_sql("expand", fn, trig), deploy, RETIRE]})
+    assert any(f.startswith("before deploy, this write fails") for f in out["flags"]), out["flags"]
