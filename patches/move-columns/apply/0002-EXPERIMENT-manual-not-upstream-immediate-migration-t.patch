@@ -1,0 +1,60 @@
+From ddc12622ea759120b1b6f7e613e0dde72bb00194 Mon Sep 17 00:00:00 2001
+From: migproto <migproto@local>
+Date: Fri, 25 Dec 2026 15:35:40 -0800
+Subject: [PATCH 2/2] EXPERIMENT (manual, not upstream): immediate migration
+ that creates CustomerProfile and drops the columns
+
+---
+ ...e_note_and_language_to_customer_profile.py | 40 +++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+ create mode 100644 saleor/account/migrations/0107_move_note_and_language_to_customer_profile.py
+
+diff --git a/saleor/account/migrations/0107_move_note_and_language_to_customer_profile.py b/saleor/account/migrations/0107_move_note_and_language_to_customer_profile.py
+new file mode 100644
+index 0000000..7ca514f
+--- /dev/null
++++ b/saleor/account/migrations/0107_move_note_and_language_to_customer_profile.py
+@@ -0,0 +1,40 @@
++# EXPERIMENT (manual, not upstream): move User.note and User.language_code to CustomerProfile
++
++import django.db.models.deletion
++from django.conf import settings
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ("account", "0106_merge_20260807_0748"),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name="CustomerProfile",
++            fields=[
++                (
++                    "user",
++                    models.OneToOneField(
++                        on_delete=django.db.models.deletion.CASCADE,
++                        primary_key=True,
++                        related_name="profile",
++                        serialize=False,
++                        to="account.user",
++                    ),
++                ),
++                ("note", models.TextField(blank=True, null=True)),
++                (
++                    "language_code",
++                    models.CharField(
++                        choices=settings.LANGUAGES,
++                        default=settings.LANGUAGE_CODE,
++                        max_length=35,
++                    ),
++                ),
++            ],
++        ),
++        migrations.RemoveField(model_name="user", name="note"),
++        migrations.RemoveField(model_name="user", name="language_code"),
++    ]
+-- 
+2.56.1
+

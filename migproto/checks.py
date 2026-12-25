@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from . import db, seed
 from .runlog import MANUAL, RunLog
-from .saleor_app import AppServer
+from .saleor_app import AppServer, OpResult
 
 # Manually authored catalogue (provenance: manual). Steps use user labels; the
 # runner maps each label to a fresh seeded customer or to a customer it creates.
@@ -71,6 +71,33 @@ CATALOGUE.update({
         {"app": "old", "op": "write", "user": "A", "value": "long note " + "x" * 290},
         {"app": "old", "op": "read", "user": "A"},
     ],
+    # The language and deletions, for a case that moves the language too. Runner-internal ops.
+    "old_language_new_read": [
+        {"app": "old", "op": "write_language", "user": "A", "value": "fr"},
+        {"app": "new", "op": "read_language", "user": "A"},
+        {"app": "new", "op": "read", "user": "A"},
+    ],
+    "new_language_old_read": [
+        {"app": "new", "op": "write_language", "user": "A", "value": "de"},
+        {"app": "old", "op": "read_language", "user": "A"},
+        {"app": "old", "op": "read", "user": "A"},
+    ],
+    "old_create_language_new_read": [
+        {"app": "old", "op": "create", "user": "N", "value": "created by old", "language": "fr"},
+        {"app": "new", "op": "read_language", "user": "N"},
+    ],
+    "new_create_language_old_read": [
+        {"app": "new", "op": "create", "user": "N", "value": "created by new", "language": "de"},
+        {"app": "old", "op": "read_language", "user": "N"},
+    ],
+    "old_delete_new_gone": [
+        {"app": "old", "op": "delete", "user": "A"},
+        {"app": "new", "op": "gone", "user": "A"},
+    ],
+    "new_delete_old_gone": [
+        {"app": "new", "op": "delete", "user": "A"},
+        {"app": "old", "op": "gone", "user": "A"},
+    ],
 })
 NOTE_OPS = {"read", "write", "clear"}
 
@@ -83,14 +110,24 @@ class Context:
     expected: dict[int, str | None]
     _free_seed: list[int] = field(default_factory=list)
     new_app_note_ops: bool = True   # False when the new app has no `note` field (scenario A3)
+    # Expected language per customer, for a case that moves it. None: the case ignores languages.
+    languages: dict[int, str] | None = None
     baseline: dict = field(default_factory=dict)  # column -> {id: value} at S0 (`unchanged`)
 
     @classmethod
     def create(cls, log: RunLog, dbname: str, servers: dict[str, AppServer],
-               new_app_note_ops: bool = True) -> "Context":
+               new_app_note_ops: bool = True, languages: bool = False) -> "Context":
         expected = seed.all_rows(dbname, "note")
         free = [pk for pk, v in seed.seed_rows(dbname, "note").items() if v]
-        return cls(log, dbname, servers, expected, free[len(free) // 2:], new_app_note_ops)
+        return cls(log, dbname, servers, expected, free[len(free) // 2:], new_app_note_ops,
+                   dict(db.query(dbname, "SELECT id, language_code FROM account_user"))
+                   if languages else None)
+
+    def forget(self, pk: int) -> None:
+        """The customer was deleted, or another check judges them."""
+        self.expected.pop(pk, None)
+        if self.languages is not None:
+            self.languages.pop(pk, None)
 
     def fresh_seed_user(self) -> int:
         return self._free_seed.pop()
@@ -129,11 +166,14 @@ def run_case(ctx: Context, case_id: str, steps: list[dict], provenance: str = MA
         if op in ("create", "create_plain"):
             email = f"{case_id}-{label}-{uuid.uuid4().hex[:6]}@case.migproto.test".lower()
             plain = op == "create_plain"
+            language = {"language": step["language"]} if step.get("language") else {}
             res = server.create_customer(email, None if plain else step.get("value"),
-                                         include_note=not plain)
+                                         include_note=not plain, **language)
             if res.ok:
                 labels[label] = res.value
                 ctx.expected[res.value] = None if plain else step.get("value")
+                if ctx.languages is not None:
+                    ctx.languages[res.value] = step.get("language", "en")
         else:
             if label not in labels:
                 labels[label] = ctx.fresh_seed_user()
@@ -143,9 +183,24 @@ def run_case(ctx: Context, case_id: str, steps: list[dict], provenance: str = MA
                 res = server.write_note(pk, value)
                 if res.ok:
                     ctx.expected[pk] = value
+            elif op == "write_language":
+                res = server.write_profile(pk, language_code=step["value"])
+                if res.ok:
+                    ctx.languages[pk] = step["value"]
+            elif op == "delete":
+                res = server.delete_customer(pk)
+                if res.ok:
+                    ctx.forget(pk)
+            elif op == "gone":
+                found = server.read_note(pk)
+                res = OpResult(not found.ok and found.error in (None, "user not found"),
+                               error=found.error or "the customer is still there")
             else:
-                res = server.read_note(pk)
-                want = ctx.expected.get(pk)
+                if op == "read_language":
+                    res, want = server.read_profile(pk), (ctx.languages or {}).get(pk)
+                    res.value = res.value[1] if res.ok else None
+                else:
+                    res, want = server.read_note(pk), ctx.expected.get(pk)
                 expected_reads.append({"step": i, "user_pk": pk, "value": want})
                 observed_reads.append({"step": i, "user_pk": pk,
                                        "value": res.value if res.ok else None})
@@ -182,6 +237,48 @@ def preservation(ctx: Context, column: str, stage: str) -> bool:
                                    "mismatched": 0},
                          observed={"column": column, "rows": len(actual),
                                    "missing": len(missing), "mismatched": len(mismatched)})
+
+
+def moved(ctx: Context, stage: str, table: str) -> bool:
+    """One row per customer in the new table, with that customer's current note and language, and
+    none for a customer who does not exist."""
+    t = _ident(table)
+    want = {pk: (note, (ctx.languages or {}).get(pk)) for pk, note in ctx.expected.items()}
+    try:
+        with db.connect(ctx.dbname) as conn, conn.transaction():
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")   # apps keep writing
+            rows = {r[0]: (r[1], r[2]) for r in
+                    conn.execute(f"SELECT user_id, note, language_code FROM {t}")}
+            orphans = [r[0] for r in conn.execute(
+                f"SELECT user_id FROM {t} p WHERE NOT EXISTS "
+                "(SELECT 1 FROM account_user u WHERE u.id = p.user_id) ORDER BY 1")]
+        error = None
+    except db.psycopg.errors.ProgrammingError as exc:   # the plan did not create it as asked
+        rows, orphans, error = {}, [], str(exc).splitlines()[0]
+    missing = [pk for pk in want if pk not in rows]
+    wrong = [pk for pk in want if pk in rows and rows[pk] != want[pk]]
+    return ctx.log.check(
+        f"{stage}.moved", not (missing or wrong or orphans or error), app_version="database",
+        error=error, expected={"table": table, "missing": 0, "mismatched": 0, "without_customer": 0},
+        observed={"table": table, "missing": len(missing), "mismatched": len(wrong),
+                  "without_customer": len(orphans)},
+        examples=[{"id": pk, "expected": want.get(pk), "actual": rows.get(pk)}
+                  for pk in (missing + wrong + orphans)[:5]])
+
+
+def tables_agree(ctx: Context, stage: str, table: str) -> bool:
+    """While both places exist they hold the same values for every customer."""
+    try:
+        rows = db.query(ctx.dbname, "SELECT u.id FROM account_user u LEFT JOIN "
+                        f"{_ident(table)} p ON p.user_id = u.id WHERE p.user_id IS NULL OR "
+                        "(u.note, u.language_code) IS DISTINCT FROM (p.note, p.language_code) "
+                        "ORDER BY u.id")
+        found, error = len(rows), None
+    except db.psycopg.errors.ProgrammingError as exc:
+        rows, found, error = [], None, str(exc).splitlines()[0]
+    return ctx.log.check(f"{stage}.tables_agree", found == 0, app_version="database", error=error,
+                         examples=[r[0] for r in rows[:5]], expected={"disagreeing_rows": 0},
+                         observed={"disagreeing_rows": found})
 
 
 def columns_agree(ctx: Context, stage: str, pair: tuple[str, str] = ("note", "customer_note")) -> bool:

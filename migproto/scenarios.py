@@ -57,6 +57,8 @@ class Scenario:
     # Phases after which `not_null` columns are checked (a column may legitimately hold NULLs
     # right after an expand stage, before its backfill).
     not_null_phases: tuple[str, ...] = ALL_PHASES
+    # New table that takes over `note` and `language_code`, one row per customer (`user_id`).
+    moved_to: str | None = None
 
     def variant(self, migration: str) -> Variant:
         if migration not in self.variants:
@@ -210,6 +212,24 @@ SCENARIOS: dict[str, Scenario] = {s.id: s for s in [
                                         "0107_rename_user_note_customer_note")},
         cases=RENAME_CASES, preserve=("note", "customer_note"), rename_hooks=True,
         tags=("A8",),
+    ),
+    Scenario(
+        id="move-columns", title="C1: move two columns to a new table",
+        change=_change("Move User.note (account_user.note, text NULL) and User.language_code "
+                       "(account_user.language_code, varchar(35) NOT NULL, no database default) "
+                       "to a new model CustomerProfile (table account_customerprofile: user_id "
+                       "integer, note text NULL, language_code varchar(35) NOT NULL), one row "
+                       "per customer. Keep the public GraphQL fields.",
+                       old_column="note", new_table="account_customerprofile"),
+        variants={"apply": Variant("move-columns/apply",
+                                   "0107_move_note_and_language_to_customer_profile"),
+                  "state_only": Variant("move-columns/state-only",
+                                        "0107_move_note_and_language_to_customer_profile")},
+        cases=RENAME_CASES + ("old_language_new_read", "new_language_old_read",
+                              "old_create_language_new_read", "new_create_language_old_read",
+                              "old_delete_new_gone", "new_delete_old_gone"),
+        absent_after_contract=("note", "language_code"), moved_to="account_customerprofile",
+        tags=("C1",),
     ),
 ]}
 

@@ -29,7 +29,7 @@ def test_registry_is_consistent():
         assert set(s.not_null_phases) <= set(scenarios.ALL_PHASES)
         for v in s.variants.values():
             assert v.version in WORKTREES and v.migration.startswith("0107_")
-    assert len(scenarios.SCENARIOS) == 14
+    assert len(scenarios.SCENARIOS) == 15
     assert "raw-sql-rename/old" in scenarios.variant_versions()
     with pytest.raises(KeyError):
         scenarios.get("no-such-scenario")

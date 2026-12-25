@@ -199,6 +199,32 @@ class AppServer:
             return OpResult(False, error=err, raw=body)
         return OpResult(True, value=body["data"]["customerUpdate"]["user"]["note"], raw=body)
 
+    def read_profile(self, pk: int) -> OpResult:
+        """(note, language) of a customer."""
+        body = self.gql("query($id:ID!){user(id:$id){id note languageCode}}", {"id": gid(pk)})
+        err = _first_error(body)
+        user = (body.get("data") or {}).get("user")
+        if err or user is None:
+            return OpResult(False, error=err or "user not found", raw=body)
+        return OpResult(True, raw=body, value=(
+            user["note"], user["languageCode"].lower().replace("_", "-")))
+
+    def write_profile(self, pk: int, **values) -> OpResult:
+        """Saves only the given ones of `note` and `language_code`."""
+        sent = {"note": values["note"]} if "note" in values else {}
+        if "language_code" in values:
+            sent["languageCode"] = _language_enum(values["language_code"])
+        body = self.gql("mutation($id:ID!,$input:CustomerInput!){customerUpdate(id:$id,input:$input)"
+                        "{user{id} errors{field message code}}}", {"id": gid(pk), "input": sent})
+        err = _first_error(body, "customerUpdate")
+        return OpResult(not err, error=err, raw=body)
+
+    def delete_customer(self, pk: int) -> OpResult:
+        body = self.gql("mutation($id:ID!){customerDelete(id:$id){user{id} "
+                        "errors{field message code}}}", {"id": gid(pk)})
+        err = _first_error(body, "customerDelete")
+        return OpResult(not err, error=err, raw=body)
+
     def rename_customer(self, pk: int, first_name: str) -> OpResult:
         """Saves the customer without mentioning the note."""
         body = self.gql(
@@ -209,8 +235,9 @@ class AppServer:
         err = _first_error(body, "customerUpdate")
         return OpResult(not err, error=err, raw=body)
 
-    def create_customer(self, email: str, note: str | None, include_note: bool = True) -> OpResult:
-        body = self.gql(*create_customer_request(email, note, include_note))
+    def create_customer(self, email: str, note: str | None, include_note: bool = True,
+                        language: str | None = None) -> OpResult:
+        body = self.gql(*create_customer_request(email, note, include_note, language))
         err = _first_error(body, "customerCreate")
         if err:
             return OpResult(False, error=err, raw=body)
@@ -223,8 +250,17 @@ def token_expired(body: dict) -> bool:
                for e in (body.get("errors") or []) if isinstance(e, dict))
 
 
-def create_customer_request(email: str, note: str | None, include_note: bool = True):
+def _language_enum(code: str) -> str:
+    return code.upper().replace("-", "_")
+
+
+def create_customer_request(email: str, note: str | None, include_note: bool = True,
+                            language: str | None = None):
     """GraphQL customerCreate. Without the note field for app versions whose input lacks it."""
+    if language:
+        return ("mutation($input:UserCreateInput!){customerCreate(input:$input)"
+                "{user{id} errors{field message code}}}",
+                {"input": {"email": email, "note": note, "languageCode": _language_enum(language)}})
     if include_note:
         return ("mutation($email:String!,$note:String){customerCreate(input:{email:$email,note:$note})"
                 "{user{id note} errors{field message code}}}", {"email": email, "note": note})

@@ -1,0 +1,323 @@
+From ba29f54ab0c788489b763deb03566fe6444bcbcb Mon Sep 17 00:00:00 2001
+From: migproto <migproto@local>
+Date: Fri, 25 Dec 2026 15:35:40 -0800
+Subject: [PATCH 1/2] EXPERIMENT (manual, not upstream): move User.note and
+ User.language_code to CustomerProfile (code)
+
+---
+ saleor/account/models.py                      |  75 ++++++++++++-
+ saleor/account/tests/test_customer_profile.py | 106 ++++++++++++++++++
+ .../bulk_mutations/customer_bulk_update.py    |   5 +-
+ saleor/graphql/core/mutations.py              |  11 ++
+ saleor/webhook/payloads.py                    |   2 +-
+ 5 files changed, 191 insertions(+), 8 deletions(-)
+ create mode 100644 saleor/account/tests/test_customer_profile.py
+
+diff --git a/saleor/account/models.py b/saleor/account/models.py
+index 79da5bd..b05d307 100644
+--- a/saleor/account/models.py
++++ b/saleor/account/models.py
+@@ -6,7 +6,7 @@ from django.conf import settings
+ from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+ from django.contrib.postgres.indexes import BTreeIndex, GinIndex
+ from django.contrib.postgres.search import SearchVectorField
+-from django.db import models
++from django.db import models, transaction
+ from django.db.models import JSONField, Q, Value
+ from django.db.models.expressions import Exists, OuterRef
+ from django.forms.models import model_to_dict
+@@ -179,7 +179,6 @@ class User(
+     is_active = models.BooleanField(default=True)
+     is_confirmed = models.BooleanField(default=True)
+     last_confirm_email_request = models.DateTimeField(null=True, blank=True)
+-    note = models.TextField(null=True, blank=True)
+     date_joined = models.DateTimeField(default=timezone.now, editable=False)
+     updated_at = models.DateTimeField(auto_now=True, db_index=True)
+     last_password_reset_request = models.DateTimeField(null=True, blank=True)
+@@ -193,9 +192,6 @@ class User(
+     jwt_token_key = models.CharField(
+         max_length=12, default=partial(get_random_string, length=12)
+     )
+-    language_code = models.CharField(
+-        max_length=35, choices=settings.LANGUAGES, default=settings.LANGUAGE_CODE
+-    )
+     search_vector = SearchVectorField(blank=True, null=True)
+     # deprecated field - should be removed in 3.23
+     search_document = models.TextField(blank=True, default="")
+@@ -217,6 +213,9 @@ class User(
+     # Denormalized number of orders placed by the user
+     number_of_orders = models.PositiveIntegerField(default=0, db_default=0)
+ 
++    # Stored in `CustomerProfile`.
++    PROFILE_FIELDS = ("note", "language_code")
++
+     USERNAME_FIELD = "email"
+     NEWLY_CREATED_USER = False
+ 
+@@ -283,6 +282,8 @@ class User(
+         ]
+ 
+     def __init__(self, *args, **kwargs):
++        # Values kept in `CustomerProfile` that were set but not saved yet.
++        self._unsaved_profile_fields: set[str] = set()
+         super().__init__(*args, **kwargs)
+         self._effective_permissions = None
+ 
+@@ -291,6 +292,60 @@ class User(
+         # lead to leaking sensitive data in logs.
+         return str(self.uuid)
+ 
++    def _get_profile(self) -> "CustomerProfile":
++        try:
++            return self.profile
++        except CustomerProfile.DoesNotExist:
++            # Linking it to the user also caches it as `self.profile`.
++            return CustomerProfile(user=self)
++
++    def _set_profile_value(self, name: str, value):
++        setattr(self._get_profile(), name, value)
++        self._unsaved_profile_fields.add(name)
++
++    @property
++    def note(self) -> str | None:
++        return self._get_profile().note
++
++    @note.setter
++    def note(self, value: str | None):
++        self._set_profile_value("note", value)
++
++    @property
++    def language_code(self) -> str:
++        return self._get_profile().language_code
++
++    @language_code.setter
++    def language_code(self, value: str):
++        self._set_profile_value("language_code", value)
++
++    def refresh_from_db(self, using=None, fields=None, **kwargs):
++        super().refresh_from_db(using=using, fields=fields, **kwargs)
++        if fields is None:
++            self._unsaved_profile_fields.clear()
++
++    def save(self, *args, update_fields=None, **kwargs):
++        creating = self._state.adding
++        names = set(self._unsaved_profile_fields)
++        if update_fields is not None:
++            names &= set(update_fields)
++            update_fields = [f for f in update_fields if f not in self.PROFILE_FIELDS]
++        if creating:
++            names = set(self.PROFILE_FIELDS)
++        if not names:
++            super().save(*args, update_fields=update_fields, **kwargs)
++            return
++        with transaction.atomic():
++            super().save(*args, update_fields=update_fields, **kwargs)
++            self.save_profile(names)
++
++    def save_profile(self, names: Iterable[str]):
++        """Write the named values, creating the customer's row if there is none."""
++        profile = self._get_profile()
++        values = {name: getattr(profile, name) for name in names}
++        CustomerProfile.objects.update_or_create(user_id=self.pk, defaults=values)
++        self._unsaved_profile_fields -= set(names)
++
+     @property
+     def effective_permissions(self) -> models.QuerySet[Permission]:
+         if self._effective_permissions is None:
+@@ -374,6 +429,16 @@ class User(
+         )
+ 
+ 
++class CustomerProfile(models.Model):
++    user = models.OneToOneField(
++        User, primary_key=True, related_name="profile", on_delete=models.CASCADE
++    )
++    note = models.TextField(null=True, blank=True)
++    language_code = models.CharField(
++        max_length=35, choices=settings.LANGUAGES, default=settings.LANGUAGE_CODE
++    )
++
++
+ class CustomerNote(models.Model):
+     user = models.ForeignKey(
+         settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL
+diff --git a/saleor/account/tests/test_customer_profile.py b/saleor/account/tests/test_customer_profile.py
+new file mode 100644
+index 0000000..e273cf1
+--- /dev/null
++++ b/saleor/account/tests/test_customer_profile.py
+@@ -0,0 +1,106 @@
++from copy import deepcopy
++
++import pytest
++from django.db import connection
++from django.test.utils import CaptureQueriesContext
++
++from ...webhook.payloads import generate_customer_payload
++from ..models import CustomerProfile, User
++
++
++def _columns(table):
++    with connection.cursor() as cursor:
++        return {
++            c.name
++            for c in connection.introspection.get_table_description(cursor, table)
++        }
++
++
++def _row(user):
++    return (
++        CustomerProfile.objects.filter(user=user)
++        .values_list("note", "language_code")
++        .first()
++    )
++
++
++@pytest.fixture
++def customer(db):
++    return User.objects.create(email="a@example.com", note="A", language_code="fr")
++
++
++def test_columns_live_in_the_new_table_only(db):
++    assert _columns("account_customerprofile") == {"user_id", "note", "language_code"}
++    assert not {"note", "language_code"} & _columns("account_user")
++
++
++def test_every_new_customer_gets_a_row(db):
++    user = User.objects.create(email="b@example.com")
++    assert _row(user) == (None, "en")
++
++
++def test_create_stores_both_values(customer):
++    assert _row(customer) == ("A", "fr")
++    loaded = User.objects.get(pk=customer.pk)
++    assert (loaded.note, loaded.language_code) == ("A", "fr")
++
++
++def test_save_writes_only_the_named_value(customer):
++    stale = User.objects.get(pk=customer.pk)
++    assert stale.language_code == "fr"
++    CustomerProfile.objects.filter(user=customer).update(language_code="de")
++    stale.note = "B"
++    stale.save(update_fields=["note", "updated_at"])
++    assert _row(customer) == ("B", "de")
++
++
++def test_save_without_the_names_leaves_the_profile_alone(customer):
++    customer.note = "unsaved"
++    customer.first_name = "X"
++    customer.save(update_fields=["first_name"])
++    assert _row(customer) == ("A", "fr")
++    customer.save()
++    assert _row(customer) == ("unsaved", "fr")
++
++
++def test_save_that_changes_no_profile_value_sends_no_profile_query(customer):
++    loaded = User.objects.get(pk=customer.pk)
++    loaded.first_name = "X"
++    with CaptureQueriesContext(connection) as queries:
++        loaded.save(update_fields=["first_name"])
++    assert not [q for q in queries if "customerprofile" in q["sql"]]
++
++
++def test_customer_without_a_row_reads_defaults_and_gets_one_on_write(customer):
++    CustomerProfile.objects.filter(user=customer).delete()
++    loaded = User.objects.get(pk=customer.pk)
++    assert (loaded.note, loaded.language_code) == (None, "en")
++    loaded.note = "B"
++    loaded.save(update_fields=["note"])
++    assert _row(customer) == ("B", "en")
++
++
++def test_refresh_reads_the_row_again(customer):
++    CustomerProfile.objects.filter(user=customer).update(note="B")
++    assert customer.note == "A"
++    customer.refresh_from_db()
++    assert customer.note == "B"
++
++
++def test_copy_does_not_share_values(customer):
++    loaded = User.objects.get(pk=customer.pk)
++    assert loaded.note == "A"
++    changed = deepcopy(loaded)
++    changed.note = "B"
++    assert loaded.note == "A"
++
++
++def test_delete_removes_the_row(customer):
++    pk = customer.pk
++    customer.delete()
++    assert not CustomerProfile.objects.filter(user_id=pk).exists()
++
++
++def test_webhook_payload_still_has_the_language(customer):
++    payload = generate_customer_payload(customer)
++    assert '"language_code": "fr"' in payload
+diff --git a/saleor/graphql/account/bulk_mutations/customer_bulk_update.py b/saleor/graphql/account/bulk_mutations/customer_bulk_update.py
+index 1f5f47b..023a48e 100644
+--- a/saleor/graphql/account/bulk_mutations/customer_bulk_update.py
++++ b/saleor/graphql/account/bulk_mutations/customer_bulk_update.py
+@@ -589,8 +589,6 @@ class CustomerBulkUpdate(BaseMutation, I18nMixin):
+                 "email",
+                 "is_active",
+                 "is_confirmed",
+-                "note",
+-                "language_code",
+                 "external_reference",
+                 "customer_type",
+                 "updated_at",
+@@ -598,6 +596,9 @@ class CustomerBulkUpdate(BaseMutation, I18nMixin):
+                 "private_metadata",
+             ],
+         )
++        for customer in customers_to_update:
++            if names := customer._unsaved_profile_fields:
++                customer.save_profile(set(names))
+ 
+         for customer_data in instances_data_with_errors_list:
+             customer = customer_data["instance"]
+diff --git a/saleor/graphql/core/mutations.py b/saleor/graphql/core/mutations.py
+index a9a98fe..74b9eba 100644
+--- a/saleor/graphql/core/mutations.py
++++ b/saleor/graphql/core/mutations.py
+@@ -493,6 +493,17 @@ class BaseMutation(graphene.Mutation):
+                 if not f.null:
+                     data = f._get_default()
+             f.save_form_data(instance, data)
++
++        # Values a customer keeps in another table.
++        for name in getattr(instance, "PROFILE_FIELDS", ()):
++            if name in cleaned_data:
++                data = cleaned_data[name]
++                field = instance._meta.get_field(
++                    "profile"
++                ).related_model._meta.get_field(name)
++                if data is None and not field.null:
++                    data = field.get_default()
++                setattr(instance, name, data)
+         return instance
+ 
+     @classmethod
+diff --git a/saleor/webhook/payloads.py b/saleor/webhook/payloads.py
+index 76b8810..2910d96 100644
+--- a/saleor/webhook/payloads.py
++++ b/saleor/webhook/payloads.py
+@@ -611,7 +611,6 @@ def generate_customer_payload(
+             "last_name",
+             "is_active",
+             "date_joined",
+-            "language_code",
+             "private_metadata",
+             "metadata",
+         ],
+@@ -630,6 +629,7 @@ def generate_customer_payload(
+             ),
+         },
+         extra_dict_data={
++            "language_code": customer.language_code,
+             "meta": generate_meta(requestor_data=generate_requestor(requestor))
+         },
+     )
+-- 
+2.56.1
+

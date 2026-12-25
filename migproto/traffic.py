@@ -13,6 +13,7 @@ from contextlib import contextmanager
 
 from . import db
 from .config import SEED_DB, RUN_DB_PREFIX
+from .saleor_app import OpResult
 
 DOMAIN = "big.migproto.test"
 WRITERS, READERS = 4, 4
@@ -121,11 +122,13 @@ class Traffic:
             chosen = varied + conn.execute("SELECT id, note FROM account_user WHERE id = ANY(%s) "
                                            "ORDER BY id", (kept,)).fetchall()
             rng.shuffle(chosen)
+            start = self._start_values(conn, chosen, rng)
         self.seed = seed
         self.start_notes = {"seed": seed, "users": [pk for pk, _ in chosen[:20]],
                             "notes": [note for _, note in chosen[:100]]}
-        self.may_be = {pk: [note] for pk, note in chosen}   # what the note may be at the end
+        self.may_be = {pk: [value] for pk, value in start.items()}   # what it may be at the end
         self.users = [pk for pk, _ in chosen]
+        self.kept = self.users   # the ones no client deletes
         self.errors: list[str] = []
         self.used = {"old": 0, "new": 0}
         self.slowest = 0.0
@@ -136,6 +139,33 @@ class Traffic:
         self.watch = LockWatch(dbname)
         self._threads = [threading.Thread(target=self._client, args=(i,), daemon=True)
                          for i in range(WRITERS + READERS)]
+
+    def _start_values(self, conn, chosen: list, rng) -> dict:
+        """What the clients' customers hold before the change."""
+        return dict(chosen)
+
+    def _attempt(self, request) -> OpResult:
+        try:
+            return request()
+        except Exception as exc:  # noqa: BLE001 - a dropped connection is a failed request
+            return OpResult(False, error=f"{type(exc).__name__}: {exc}")
+
+    def _saved(self, pk: int, ok: bool, change) -> None:
+        """A failed write may or may not have been stored."""
+        before = self.may_be[pk]
+        after = [change(v) for v in before]
+        self.may_be[pk] = list(dict.fromkeys(after if ok else [*before, *after]))
+
+    def _note(self, value, note):
+        """`value` after its note was saved."""
+        return note
+
+    def _write(self, app, i: int, n: int, mine: list[int], rng) -> OpResult:
+        """The next change of writer `i`."""
+        pk, note = mine[n % len(mine)], None if n % 10 == 9 else f"client {i} note {n}"
+        res = self._attempt(lambda: app.write_note(pk, note))
+        self._saved(pk, res.ok, lambda value: self._note(value, note))
+        return res
 
     def start(self) -> None:
         self.watch.start()
@@ -162,7 +192,7 @@ class Traffic:
 
     def _client(self, i: int) -> None:
         rng = random.Random(f"{self.seed}/{i}")
-        mine = self.users[i::WRITERS] if i < WRITERS else self.users
+        mine = self.kept[i::WRITERS] if i < WRITERS else self.kept
         n = 0
         while not self._stop.wait(PAUSE_S):
             with self._cond:
@@ -171,19 +201,15 @@ class Traffic:
                 role = rng.choice(sorted(self._on))
                 self._busy[role] += 1
             t0 = time.monotonic()
-            pk, note = mine[n % len(mine)], None if n % 10 == 9 else f"client {i} note {n}"
-            try:
-                app = self.servers[role]
-                res = app.write_note(pk, note) if i < WRITERS else app.read_note(rng.choice(mine))
-                ok, error = res.ok, res.error
-            except Exception as exc:  # noqa: BLE001 - a dropped connection is a failed request
-                ok, error = False, f"{type(exc).__name__}: {exc}"
+            app = self.servers[role]
+            if i < WRITERS:
+                res = self._write(app, i, n, mine, rng)
+            else:
+                pk = rng.choice(mine)
+                res = self._attempt(lambda: app.read_note(pk))
             with self._cond:
-                if i < WRITERS:
-                    # A failed write may or may not have been stored.
-                    self.may_be[pk] = [note] if ok else [*self.may_be[pk], note]
-                if not ok:
-                    self.errors.append(f"{role} {'write' if i < WRITERS else 'read'}: {error}")
+                if not res.ok:
+                    self.errors.append(f"{role} {'write' if i < WRITERS else 'read'}: {res.error}")
                 self.used[role] += 1
                 self.slowest = max(self.slowest, time.monotonic() - t0)
                 self._busy[role] -= 1

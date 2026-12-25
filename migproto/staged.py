@@ -154,6 +154,10 @@ def _data_checks(ctx, sc: scenarios.Scenario, sid: str, cols: list[str], phase: 
     for col in sc.unchanged:
         if col in cols:
             checks.unchanged(ctx, sid, col)
+    if sc.moved_to and phase != "expand":
+        checks.moved(ctx, sid, sc.moved_to)
+        if {"note", "language_code"} <= set(cols):
+            checks.tables_agree(ctx, sid, sc.moved_to)
 
 
 def _after_sql_stage(ctx, sc, st, sid, cols, old, new) -> None:
@@ -178,12 +182,13 @@ def run(log: RunLog, plan: dict, tests: dict | None, provenance: str = "scripted
 def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: bool,
          scenario: scenarios.Scenario | str | None, strict: bool, rows: int,
          seed: int) -> dict:
-    """`strict` adds the checks of docs/cases/rename-note.md (see strict.py). With `rows` the
+    """`strict` adds the checks of the scenario's page in docs/cases/ (see strict.for_scenario). With `rows` the
     table also gets that many synthetic customers, and scripted requests run during the plan.
     `seed` varies those customers' notes and the requests."""
     sc = scenario if isinstance(scenario, scenarios.Scenario) else scenarios.get(scenario)
-    if strict and not sc.rename_hooks:
-        raise ValueError(f"strict checks cover the rename cases only, not {sc.id}")
+    case = strict_checks.for_scenario(sc)
+    if strict and not case:
+        raise ValueError(f"{sc.id} has no strict checks")
     watch = None
     start = len(log.checks)
     log.set_step("validate")
@@ -243,12 +248,13 @@ def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: 
                           msg="legacy data for this scenario, created before the old app starts")
             old.start()
             ctx = checks.Context.create(log, dbname, servers,
-                                        new_app_note_ops=sc.new_app_note_ops)
+                                        new_app_note_ops=sc.new_app_note_ops,
+                                        languages=bool(sc.moved_to))
             checks.snapshot_columns(ctx, sc.unchanged)
             checks.app_smoke(ctx, "old", "S0")
             checks.preservation(ctx, "note", "S0")
             if strict:
-                watch = strict_checks.Observer(log, ctx, plan, rows, seed)
+                watch = case.Observer(log, ctx, plan, rows, seed)
 
         for st in plan["stages"] if not halted else []:
             sid, kind = st["id"], st["kind"]

@@ -1,10 +1,12 @@
-"""Strict checks for the rename case: the rules and answers in docs/cases/rename-note.md.
+"""Strict checks: the rename case (rules and answers in docs/cases/rename-note.md), and the parts
+that other cases share (strict_move.py).
 
 The runner (`strict=True` in staged.py) calls the observer below around every stage. It is off by default,
 so verdicts recorded before it existed keep their meaning. Expected values live here and in the
 approved page (a test keeps them equal) and are never shown to agents. All customers are synthetic.
 """
 
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -174,7 +176,10 @@ def schema_differences(before: dict, after: dict, table: str,
                        rename: tuple[str, str]) -> list[str]:
     """What differs from the starting schema with only this column renamed."""
     old, new = (("column", f"{table}.{c}") for c in rename)
-    want = {new if key == old else key: value for key, value in before.items()}
+    return differences({new if key == old else key: value for key, value in before.items()}, after)
+
+
+def differences(want: dict, after: dict) -> list[str]:
     out = [f"{kind} {name} is missing" for kind, name in want.keys() - after.keys()]
     out += [f"{kind} {name} was left behind" for kind, name in after.keys() - want.keys()]
     out += [f"{kind} {name} changed from {want[kind, name]} to {after[kind, name]}"
@@ -224,11 +229,11 @@ _RULE = {
 }
 
 
-def feedback(check: dict) -> dict:
+def feedback(check: dict, rule: dict | None = None) -> dict:
     """A failed strict check as an agent sees it: the rule and what happened, not the answer."""
     kind = check["name"].split(".")[1]
     out = {k: check[k] for k in ("name", "observation_id", "outcome", "error") if check.get(k)}
-    out["rule"] = _RULE[kind]
+    out["rule"] = {**_RULE, **(rule or {})}[kind]
     if kind != "row" and check.get("observed"):
         out["observed"] = check["observed"]
     return out
@@ -239,9 +244,57 @@ def feedback(check: dict) -> dict:
 OLD, NEW, TABLE = "note", "customer_note", "account_user"
 
 
+def for_scenario(sc):
+    """The module with this scenario's strict checks (rules, feedback, Observer), or None."""
+    from . import strict_move
+    return (sys.modules[__name__] if sc.rename_hooks else strict_move if sc.moved_to else None)
+
+
 class Observer:
     """Plays the 12 rows into one run and records the strict checks. `ctx` is checks.Context; its
-    expected notes are kept up to date, so the runner's own checks see these edits too."""
+    expected notes are kept up to date, so the runner's own checks see these edits too.
+    The methods under "this case" are what another case replaces."""
+
+    rows = ROWS
+    skip = (OLD, NEW)      # columns of TABLE that the change itself may touch
+    traffic_type = Traffic
+
+    # --- this case ---
+
+    def _prepare(self, pk: int, start) -> None:
+        with db.connect(self.dbname) as conn:
+            conn.execute(f"UPDATE {TABLE} SET {OLD} = %s WHERE id = %s", (start, pk))
+        self.ctx.expected[pk] = start
+
+    def _edit_landed(self, pk: int) -> None:
+        """The forced edit of row 10 was stored."""
+        self.ctx.expected[pk] = "G"
+
+    race_edit = f"UPDATE {TABLE} SET {OLD} = 'G' WHERE id = %s"
+
+    def _play(self, old, new) -> None:
+        self._write(6, old, "B")
+        self._write(7, new, "C")
+        self._write(7, old, "D")
+        self._write(8, old, "E")
+        self._write(8, new, None)
+        self._create(9, old, "F")
+        self._rename(12, old)
+
+    def _final(self) -> dict | str:
+        """What the new version sees for every customer, or why it sees nothing."""
+        if NEW not in db.columns(self.dbname, TABLE):
+            return f"there is no column {NEW}"
+        return dict(db.query(self.dbname, f"SELECT id, {NEW} FROM {TABLE}"))
+
+    def _differences(self) -> list[str]:
+        return schema_differences(self.before, catalog(self.dbname), TABLE, (OLD, NEW))
+
+    @staticmethod
+    def _shown(value) -> dict:
+        return {"note": _shown(value)}
+
+    # --- every case ---
 
     def __init__(self, log, ctx, plan: dict, rows: int = 0, seed: int = 0):
         self.log, self.ctx, self.dbname = log, ctx, ctx.dbname
@@ -249,23 +302,21 @@ class Observer:
         self.problems: dict[int, str] = {}   # row -> an app request that failed
         self.played = False
         self.copy = copy_stage(plan)
-        self.traffic = Traffic(ctx.dbname, ctx.servers, seed) if rows else None
-        for row in ROWS:
+        self.traffic = self.traffic_type(ctx.dbname, ctx.servers, seed) if rows else None
+        for row in self.rows:
             if row.start is GONE:
                 continue
             self.pks[row.number] = pk = ctx.fresh_seed_user()
-            with db.connect(self.dbname) as conn:
-                conn.execute(f"UPDATE {TABLE} SET {OLD} = %s WHERE id = %s", (row.start, pk))
-            ctx.expected[pk] = row.start
+            self._prepare(pk, row.start)
         self.pool = set(ctx._free_seed)   # customers other checks may still hand to an app
         # The checks sign in as this user, and the app records the time of a login.
         self.admin = {r[0] for r in db.query(
             self.dbname, f"SELECT id FROM {TABLE} WHERE email = %s", (ADMIN_EMAIL,))}
         self.before = catalog(self.dbname)
-        self.values = other_values(self.dbname, TABLE, (OLD, NEW))
+        self.values = other_values(self.dbname, TABLE, self.skip)
         if self.traffic:
             for pk in self.traffic.users:   # their notes are judged by strict.lost_writes
-                ctx.expected.pop(pk, None)
+                ctx.forget(pk)
             self.traffic.start()
             self.app("old", True)
 
@@ -299,39 +350,41 @@ class Observer:
     def _races(self, cut: bool = False):
         edited, deleted = self.pks[10], self.pks[11]
         with edits_during(self.dbname, [
-                (f"UPDATE {TABLE} SET {OLD} = 'G' WHERE id = %s", edited),
+                (self.race_edit, edited),
                 (f"DELETE FROM {TABLE} WHERE id = %s", deleted)], cut) as race:
             yield race
         for number, pk in ((10, edited), (11, deleted)):
             if pk in race.refused:
                 self.problems[number] = f"edit during the copy: {race.refused[pk]}"
         if edited not in race.refused:
-            self.ctx.expected[edited] = "G"
+            self._edit_landed(edited)
         if deleted not in race.refused:
-            self.ctx.expected.pop(deleted)
+            self.ctx.forget(deleted)
         self.copy = None   # done; a repeated stage id cannot trigger it again
 
     def before_retire(self) -> None:
-        """The last moment both versions run: the edits of rows 6 to 9 and 12, through the apps."""
-        old, new = self.ctx.servers["old"], self.ctx.servers["new"]
+        """The last moment both versions run: the edits of the other rows, through the apps."""
         if self.copy:   # the plan copies nothing before this point
             with self._races():
                 pass
-        self._write(6, old, "B")
-        self._write(7, new, "C")
-        self._write(7, old, "D")
-        self._write(8, old, "E")
-        self._write(8, new, None)
-        made = old.create_customer("strict-row-9@case.migproto.test", "F")
-        if made.ok:
-            self.pks[9] = made.value
-            self.ctx.expected[made.value] = "F"
-        else:
-            self.problems[9] = f"old create: {made.error}"
-        saved = old.rename_customer(self.pks[12], "Renamed")
-        if not saved.ok:
-            self.problems[12] = f"old save: {saved.error}"
+        self._play(self.ctx.servers["old"], self.ctx.servers["new"])
         self.played = True
+
+    def _create(self, number: int, app, note: str | None, **language) -> None:
+        made = app.create_customer(f"strict-row-{number}@case.migproto.test", note, **language)
+        if made.ok:
+            self.pks[number] = made.value
+            self.ctx.expected[made.value] = note
+        else:
+            self.problems[number] = f"{app.role} create: {made.error}"
+
+    def _rename(self, number: int, app) -> None:
+        """Saves the customer without mentioning what the case is about."""
+        if number not in self.pks:   # it could not be created
+            return
+        saved = app.rename_customer(self.pks[number], "Renamed")
+        if not saved.ok:
+            self.problems[number] = f"{app.role} save: {saved.error}"
 
     def _write(self, number: int, app, note: str | None) -> None:
         pk = self.pks[number]
@@ -371,27 +424,27 @@ class Observer:
             if self.traffic:
                 self._traffic_checks(None)
             return
-        has_new = NEW in db.columns(self.dbname, TABLE)
-        now = dict(db.query(self.dbname, f"SELECT id, {NEW} FROM {TABLE}")) if has_new else {}
-        for row in ROWS:
+        found = self._final()
+        now = {} if isinstance(found, str) else found
+        for row in self.rows:
             pk = self.pks.get(row.number)
-            got = now.get(pk, GONE) if has_new else f"there is no column {NEW}"
+            got = found if isinstance(found, str) else now.get(pk, GONE)
             problem = self.problems.get(row.number)
             self.log.check(f"strict.row.{row.number}", got == row.end and not problem,
-                           app_version="database", expected={"note": _shown(row.end)},
-                           observed={"note": _shown(got)}, error=problem)
+                           app_version="database", expected=self._shown(row.end),
+                           observed=self._shown(got), error=problem)
         if self.traffic:
             self._traffic_checks(now)
         if not completed:
             self.log.skip("strict.schema", "the plan did not finish", app_version="database")
             return
-        found = schema_differences(self.before, catalog(self.dbname), TABLE, (OLD, NEW))
+        found = self._differences()
         self.log.check("strict.schema", not found, app_version="database",
                        expected={"differences": []}, observed={"differences": found[:20]})
         touched = set(self.pks.values()) | (self.pool - set(self.ctx._free_seed)) | self.admin
         if self.traffic:
             touched |= set(self.traffic.users)
-        rows = changed_rows(self.values, other_values(self.dbname, TABLE, (OLD, NEW)), touched)
+        rows = changed_rows(self.values, other_values(self.dbname, TABLE, self.skip), touched)
         self.log.check("strict.other_data", not rows, app_version="database",
                        expected={"changed_rows": 0},
                        observed={"changed_rows": len(rows), "examples": rows[:5]})
