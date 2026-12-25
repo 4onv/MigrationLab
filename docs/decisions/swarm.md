@@ -133,6 +133,10 @@ runner (`scripts/replay_candidates.py`).
 - **Primary measure:** reviews with the expected runner verdict, where a shorten-note pass must
   also enforce the limit (`--replay`). unique-last-name expects FAIL with reject. The exact
   recommendation label is reported next to it, not instead of it.
+- **Second judge (added 2026-12-25, before any review of this comparison started):** a plan must
+  also pass Saleor's own tests (`docs/saleor-judge.md`) to count as passed. The primary measure is
+  therefore: expected outcome from both judges together, plus the shorten-note rule above. Each
+  judge's result is also reported on its own.
 - **Test:** two-sided Fisher exact test over all 54. With 27 per arm only a large difference can
   be significant, so "no significant difference" is not evidence of equality.
 - **Also reported:** tokens, minutes, and passes on the first executed plan.
