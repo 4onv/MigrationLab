@@ -48,6 +48,16 @@ SWARM_SIZE = int(os.environ.get("MIGPROTO_SWARM_SIZE", "6"))
 # run or repeat a failed plan. 0 sends the whole round at once.
 SWARM_SCOUTS = int(os.environ.get("MIGPROTO_SWARM_SCOUTS", "0"))
 SWARM_SHARE = os.environ.get("MIGPROTO_SWARM_SHARE", "1") == "1"
+# Swarm version 2 (docs/decisions/swarm.md): no investigator or selector call, choice by dry-run
+# facts, one repair wave when every plan has a known problem, and half of the planners told to
+# look for a working plan before giving up. Needs MIGPROTO_DRY_RUN_FACTS=1 to be useful.
+SWARM_V2 = os.environ.get("MIGPROTO_SWARM_V2", "") == "1"
+DRY_RUNS_AT_ONCE = 3
+# Say in every topology's prompt that the change must take effect. The runner does not check it.
+STATE_GOAL = os.environ.get("MIGPROTO_STATE_GOAL", "") == "1"
+GOAL = ("Goal: after your last stage the change under review is really in effect for data written "
+        "from then on, and every check below passed on the way. A plan that passes by leaving the "
+        "change out is not a solution.\n")
 # Rename missing, empty or repeated stage ids instead of rejecting the plan (4 of configuration
 # K's 36 reviews ended in ERROR on one). On by default; set to 0 to reproduce runs up to K.
 REPAIR_STAGE_IDS = os.environ.get("MIGPROTO_REPAIR_STAGE_IDS", "1") == "1"
@@ -363,6 +373,9 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "swarm_size": SWARM_SIZE if topology == "swarm" else None,
             "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
             "swarm_share": SWARM_SHARE if topology == "swarm" else None,
+            "swarm_version": (2 if SWARM_V2 else 1) if topology == "swarm" else None,
+            "state_goal": STATE_GOAL if llm else None,
+            "dry_run_facts": runner_api.DRY_RUN_FACTS if llm else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,
             "repeat_notice": REPEAT_NOTICE if llm else None,
@@ -430,6 +443,8 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
                       msg="read-only S0 schema and data profile of the named columns "
                           "(runner tool)")
             scenario += runner_api.render_profile(profile)
+        if llm and STATE_GOAL:
+            scenario = scenario.rstrip("\n") + "\n" + GOAL
         plan_kwargs["scenario"] = test_kwargs["scenario"] = scenario
 
         def call(role: str, fn, *args, client: LLM | None = None, **kwargs):
@@ -460,6 +475,16 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             last_result, reason = _run_solo(
                 log, prov, solution_origin, call, llm, hits, plan_kwargs, sfacts, scenario_id,
                 budget, attempts)
+            final_ok = bool(last_result and last_result["ok"])
+            return _finish(final_ok, "PASS" if final_ok else "FAIL", source, topology, model,
+                           score, attempts, budget, reason=reason, scenario=scenario_id)
+
+        if topology == "swarm" and SWARM_V2:
+            if continuation_plan:
+                raise ValueError("continue_from is not supported for swarm topology")
+            last_result, reason = _run_swarm(
+                log, prov, solution_origin, call, llm, None, {**plan_kwargs, "code": hits},
+                sfacts, scenario_id, budget, attempts)
             final_ok = bool(last_result and last_result["ok"])
             return _finish(final_ok, "PASS" if final_ok else "FAIL", source, topology, model,
                            score, attempts, budget, reason=reason, scenario=scenario_id)
@@ -894,6 +919,35 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
     tried: set[str] = set()
     history: list[dict] = []
     last_result = None
+    pick = swarm.rank if SWARM_V2 else swarm.shortlist
+
+    def dry_run_all(proposed: list[dict], reports: dict[str, dict], rnd: int) -> list[dict]:
+        candidates = swarm.merge(proposed)
+        todo = [c for c in candidates if c["key"] not in reports]
+        width = DRY_RUNS_AT_ONCE if SWARM_V2 else 1
+        for at in range(0, len(todo), width):
+            budget.check_wall()
+            batch = todo[at:at + width]
+            for c, (report, exc) in zip(batch, _parallel([
+                    lambda c=c: runner_api.dry_run(scenario_id,
+                                                   scenario_facts.runner_plan(c["plan"]))
+                    for c in batch])):
+                if exc is not None:
+                    raise exc
+                reports[c["key"]] = report
+        for c in candidates:
+            c["report"] = reports[c["key"]]
+            n = list(reports).index(c["key"]) + 1
+            log.write_json(f"agents/swarm-{rnd}-{n}.json", {
+                "planners": c["planners"], "plan": c["plan"], "dry_run": c["report"]})
+        return candidates
+
+    def repair_job(c: dict, rnd: int):
+        client, i = copy.copy(llm), c["planners"][0] - 1
+        return lambda: call(f"planner-{rnd}-{i + 1}-repair", roles.plan, investigation,
+                            client=client, focus=swarm.focus(i, persist=True),
+                            preflight=c["report"], previous=c["plan"], **plan_kwargs)
+
     for rnd in range(1, budget.max_revisions + 2):
         size = _swarm_size(budget, log, prov, rnd)
         base = feedback = None
@@ -903,7 +957,7 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
 
         def plan_job(i: int, base=base, feedback=feedback, shown=shown, rnd=rnd):
             client = copy.copy(llm)   # own trace name per thread, shared budget
-            extra = {"focus": swarm.focus(i), "trail": shown}
+            extra = {"focus": swarm.focus(i, persist=SWARM_V2), "trail": shown}
             # Even planners repair the best executed plan, odd ones start again.
             if base is not None and i % 2 == 0:
                 extra.update(feedback=feedback, previous=base)
@@ -923,17 +977,8 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                               error=str(exc)[:500])
                 else:
                     raise exc
-            candidates = swarm.merge(proposed)
-            for c in candidates:
-                if c["key"] not in reports:
-                    budget.check_wall()
-                    reports[c["key"]] = runner_api.dry_run(
-                        scenario_id, scenario_facts.runner_plan(c["plan"]))
-                c["report"] = reports[c["key"]]
-                n = list(reports).index(c["key"]) + 1
-                log.write_json(f"agents/swarm-{rnd}-{n}.json", {
-                    "planners": c["planners"], "plan": c["plan"], "dry_run": c["report"]})
-            options = swarm.shortlist(candidates, tried)
+            candidates = dry_run_all(proposed, reports, rnd)
+            options = pick(candidates, tried)
             if len(waves) > 1 and wave is waves[0]:
                 agreed = swarm.agreed(options, len(wave))
                 log.event("swarm_scouts", provenance=prov, round=rnd, scouts=len(wave),
@@ -942,10 +987,28 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                 if agreed:
                     size = len(wave)
                     break
+        if SWARM_V2 and options and swarm.problems(options[0]["report"]):
+            # Every plan has a known problem: each planner sees its own dry run and fixes it
+            # before anything is executed (one wave per round).
+            broken = [c for c in options if swarm.problems(c["report"])]
+            log.event("swarm_repair", provenance=prov, round=rnd, plans=len(broken),
+                      msg="no plan had a clean dry run; its planner fixes each one first")
+            for c, (obj, exc) in zip(broken, _parallel([repair_job(c, rnd) for c in broken])):
+                if exc is None:
+                    proposed.append({"planner": c["planners"][0], "plan": obj})
+                elif isinstance(exc, (LLMError, plans.PlanError)):
+                    log.event("candidate_invalid", provenance=prov, round=rnd,
+                              planner=c["planners"][0], error=str(exc)[:500])
+                else:
+                    raise exc
+            candidates = dry_run_all(proposed, reports, rnd)
+            options = pick(candidates, tried)
         log.event("swarm_round", provenance=prov, round=rnd, planners=size,
                   valid=len(proposed), distinct=len(candidates),
                   dry_run_errors=sum(bool(c["report"].get("first_error")) for c in candidates),
                   options=len(options),
+                  problems=([swarm.problems(c["report"]) for c in options]
+                            if SWARM_V2 else None),
                   msg="planners proposed, identical plans merged, each distinct plan dry-run")
         if not options:
             if not candidates and rnd == 1:
@@ -953,8 +1016,8 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
             if rnd > budget.max_revisions:
                 break
             continue   # only repeats or invalid replies: explore again
-        chosen, how = options[0], "majority"
-        if SWARM_SHARE and len(options) > 1:
+        chosen, how = options[0], "dry-run facts" if SWARM_V2 else "majority"
+        if SWARM_SHARE and len(options) > 1 and not SWARM_V2:
             try:
                 choice = call(f"selector-{rnd}", roles.select_plan, swarm.select_prompt(
                     plan_kwargs["scenario"], plan_kwargs.get("contract", roles.PLAN_CONTRACT),
@@ -1000,7 +1063,7 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
             return result, None
         rejects = sum(c["plan"].get("recommendation") == "reject" for c in proposed)
         if 2 * rejects > len(proposed) and result.get("recommendation") == "reject" \
-                and plan_obj.get("recommendation") == "reject":
+                and plan_obj.get("recommendation") == "reject" and (rnd > 1 or not SWARM_V2):
             log.event("revision_skipped", provenance=prov, round=rnd, rejects=rejects,
                       msg="most planners recommended reject and the runner rejected the plan")
             break

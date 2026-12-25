@@ -339,7 +339,7 @@ def plan(source: str, llm: LLM | None, investigation: dict, transcript: list,
          system: str = PLANNER_SYSTEM, contract: str = PLAN_CONTRACT,
          validator=plans.validate_plan, schema: dict = PLAN_SCHEMA,
          preflight: dict | None = None, focus: str | None = None,
-         trail: str | None = None) -> dict:
+         trail: str | None = None, code: list[dict] | None = None) -> dict:
     if source == "scripted":
         name = "plan_v2.json" if feedback else "plan_v1.json"
         return json.loads((PROPOSALS / "scripted" / name).read_text())
@@ -347,11 +347,16 @@ def plan(source: str, llm: LLM | None, investigation: dict, transcript: list,
     # crash the review; only well-formed findings that need a change reach the planner.
     findings = investigation.get("findings", []) if isinstance(investigation, dict) else []
     affected = [f for f in findings if isinstance(f, dict) and f.get("needs_change")]
-    user = (
-        f"{scenario}\n{contract}\n"
-        f"Investigator findings (affected app code, already handled by the new app version):\n"
-        f"{json.dumps(affected, indent=1)[:4000]}\n\n"
-    )
+    user = f"{scenario}\n{contract}\n"
+    if code is not None:   # raw search hits instead of a model-written summary of them
+        user += ("Code in the OLD version that mentions the affected names (search hits; the new "
+                 "version already handles them):\n"
+                 + json.dumps([{k: h.get(k) for k in ("ref", "line")} for h in code],
+                              ensure_ascii=False)[:6000] + "\n\n")
+    else:
+        user += (
+            "Investigator findings (affected app code, already handled by the new app version):\n"
+            f"{json.dumps(affected, indent=1)[:4000]}\n\n")
     if preflight:
         user += (
             "Before the runner executes it, your plan below was DRY-RUN on a throwaway copy of "

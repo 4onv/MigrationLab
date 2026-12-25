@@ -30,13 +30,35 @@ FOCUS = (
     "undoing the deployment, and what must be true before anything is removed",
 )
 TRAIL_CHARS = 9000
+# Version 2: half of the planners also get this, so that giving up is not everyone's first idea.
+PERSIST = ("a plan that passes every stated check. Assume one exists and find it; recommend "
+           "reject only if you can name a stated check that every possible plan must fail. Also "
+           "look at ")
 
 SELECT_SYSTEM = """You compare candidate database-migration plans before one of them is
 executed. You see facts from a dry run, not verdicts. Reply with one JSON object only."""
 
 
-def focus(index: int) -> str:
-    return FOCUS[index % len(FOCUS)]
+def focus(index: int, persist: bool = False) -> str:
+    return (PERSIST if persist and index % 2 else "") + FOCUS[index % len(FOCUS)]
+
+
+def problems(report: dict) -> int:
+    """Known problems in a dry run; a stage error stops the dry run, so it outweighs the rest."""
+    return 1000 * bool(report.get("first_error")) + len(report.get("flags") or [])
+
+
+def rank(candidates: list[dict], tried: set[str]) -> list[dict]:
+    """Version 2 choice, without a model call: fewest known problems first, then plans that do
+    not give up, then the behaviour most planners arrived at."""
+    fresh = [c for c in candidates if c["key"] not in tried]
+    votes: dict[str, int] = {}
+    for c in fresh:
+        b = behaviour(c["plan"], c["report"])
+        votes[b] = votes.get(b, 0) + c["votes"]
+    out = [dict(c, support=votes[behaviour(c["plan"], c["report"])]) for c in fresh]
+    return sorted(out, key=lambda c: (problems(c["report"]),
+                                      c["plan"].get("recommendation") == "reject", -c["support"]))
 
 
 def _norm(sql: str) -> str:
@@ -141,11 +163,14 @@ def trail_entry(candidate: dict, record: dict | None = None) -> dict:
     """Facts about one plan: what it did, how its dry run went, and what the runner found."""
     report = candidate["report"]
     entry = {"plan": _plan_view(candidate["plan"]),
-             "dry_run_error": report.get("first_error"),
-             "dry_run_writes": [{"point": p.get("point"), "write": w.get("write"),
+             "dry_run_error": report.get("first_error")}
+    if "flags" in report:   # the broken rules say more, in fewer words, than every write
+        entry["dry_run_problems"] = report["flags"]
+    else:
+        entry["dry_run_writes"] = [{"point": p.get("point"), "write": w.get("write"),
                                  "after": w.get("after"), "error": w.get("error")}
                                 for p in report.get("probes") or []
-                                for w in p.get("writes") or []]}
+                                for w in p.get("writes") or []]
     if record is None:
         entry["runner"] = "not executed"
     else:

@@ -12,23 +12,34 @@ With MIGPROTO_DRY_RUN_INSERTS=1 it also copies that row with scripted INSERTs at
 points: one listing every column of the starting table (as the old version's ORM does) and, for
 a rename, one listing the new column instead of the old.
 
+With MIGPROTO_DRY_RUN_FACTS=1 (which includes the INSERTs) it also tests, on the clone, the
+rules the runner's contract already states to the model, and lists every broken one in `flags`:
+values lost or changed by a stage, columns that disagree while both versions run, required or
+leftover columns, columns the new version's models use, an old-version write as long as the
+longest existing value, and writes after
+the last stage. The runner still decides; a clean dry run is not a pass.
+
 Not covered: application servers and their ORM writes, concurrency, the retirement
 gate, and every runner check. The clone is dropped afterwards.
 """
 
+import functools
+import json
 import os
 import subprocess
 
 from psycopg import sql as pgsql
 
 from . import db, plans, scenarios
+from .config import SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
 from .saleor_app import manage
 
 NAMED_COLUMN_KEYS = (*EXISTING_COLUMN_KEYS, "new_column")
 ERROR_CHARS = 600
 MAX_BATCHES = 10_000
-INSERTS = os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
+FACTS = os.environ.get("MIGPROTO_DRY_RUN_FACTS", "") == "1"
+INSERTS = FACTS or os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
 MIGRATE_TIMEOUT_S = 120   # a real migrate here takes seconds
 
 
@@ -81,7 +92,7 @@ def probe(dbname: str, change: dict, point: str) -> dict:
         for i, col in enumerate(cols, 1):
             value = f"preflight probe {i}"
             stmt = f"UPDATE {table} SET {col} = '{value}' WHERE {pk} = <first row>"
-            entry = {"write": stmt}
+            entry = {"write": stmt, **({"column": col} if FACTS else {})}
             try:
                 with conn.transaction(force_rollback=True):
                     before = dict(zip(cols, conn.execute(select, (row_id,)).fetchone()))
@@ -109,7 +120,8 @@ def table_columns(dbname: str, table: str) -> list[dict]:
     return [dict(zip(("name", "type", "category", "not_null", "unique"), r)) for r in rows]
 
 
-def probe_inserts(dbname: str, change: dict, point: str, start: list[dict]) -> list[dict]:
+def probe_inserts(dbname: str, change: dict, point: str, start: list[dict],
+                  listing: str = "every column of the starting table") -> list[dict]:
     """Copy one row the way each application version would insert it, rolled back afterwards.
     `start` holds the columns of the starting table, which is what the old version lists."""
     table = change.get("table")
@@ -119,7 +131,7 @@ def probe_inserts(dbname: str, change: dict, point: str, start: list[dict]) -> l
     names = list(dict.fromkeys(change[k] for k in NAMED_COLUMN_KEYS if change.get(k)))
     old, new = change.get("old_column"), change.get("new_column")
     text = _text_columns(dbname, table, names)
-    writers = [("every column of the starting table", start)]
+    writers = [(listing, start)]
     if old in text and new in text and new not in {c["name"] for c in start}:
         swapped = [dict(c, name=new) if c["name"] == old else c for c in start]
         writers.append((f"the same columns with {new} instead of {old}", swapped))
@@ -172,6 +184,107 @@ def _clip(value):
     return value[:80] + "..." if isinstance(value, str) and len(value) > 80 else value
 
 
+@functools.lru_cache(maxsize=None)
+def model_columns(version: str, table: str, dbname: str = SEED_DB) -> frozenset[str]:
+    """Columns this application version's Django models read and write in `table` (no query)."""
+    code = ("import json; from django.apps import apps; print('COLUMNS=' + json.dumps(sorted("
+            "{f.column for m in apps.get_models(include_auto_created=True) "
+            f"if m._meta.db_table == {table!r} for f in m._meta.concrete_fields}})))")
+    out = manage(version, ["shell", "-c", code], dbname, timeout=MIGRATE_TIMEOUT_S)
+    line = next((x for x in out.stdout.splitlines() if x.startswith("COLUMNS=")), None)
+    return frozenset(json.loads(line[8:]) if line else ())
+
+
+class _Facts:
+    """Rules from the runner's contract, tested on the clone. Collects plain-text flags."""
+
+    def __init__(self, dbname: str, sc):
+        self.dbname, self.sc, self.flags = dbname, sc, []
+        self.table = sc.change.get("table")
+        self.pk = _primary_key(dbname, self.table) if self.table else None
+        self.deployed = self.retired = False
+        self.old, self.new = sc.change.get("old_column"), sc.change.get("new_column")
+        cols = self._columns()
+        self.start = {c: self._values(c) for c in {*sc.preserve[:1], *sc.unchanged} if c in cols}
+        texts = [v for v in self.start.get(self.old, {}).values() if isinstance(v, str)]
+        self.longest = max(map(len, texts), default=0)
+
+    def _columns(self) -> set[str]:
+        return {c["name"] for c in table_columns(self.dbname, self.table)} if self.pk else set()
+
+    def _values(self, col: str) -> dict:
+        return dict(db.query(self.dbname, pgsql.SQL("SELECT {}, {} FROM {}").format(
+            *map(pgsql.Identifier, (self.pk, col, self.table)))))
+
+    def _kept(self, sid: str, col: str, want: dict) -> None:
+        now = self._values(col)
+        bad = sum(pk not in now or now[pk] != v for pk, v in want.items())
+        if bad:
+            self.flags.append(f"after stage {sid}, {bad} of {len(want)} existing rows no longer "
+                              f"have their original value in column {col}")
+
+    def after_stage(self, sid: str, phase: str) -> None:
+        if not self.pk:
+            return
+        cols, sc = self._columns(), self.sc
+        base = self.start.get(sc.preserve[0]) if sc.preserve else None
+        for col in sc.preserve if base else ():
+            # A copy column may still be empty right after an expand stage.
+            if col in cols and (col == sc.preserve[0] or phase != "expand"):
+                self._kept(sid, col, base)
+        for col in sc.unchanged:
+            if col in cols and col in self.start:
+                self._kept(sid, col, self.start[col])
+        if phase in sc.not_null_phases:
+            for col in sc.not_null:
+                nulls = sum(v is None for v in self._values(col).values()) if col in cols else 0
+                if nulls:
+                    self.flags.append(f"after stage {sid}, {nulls} rows have NULL in {col}")
+        if phase == "contract":
+            gone = [c for c in sc.present_after_contract if c not in cols]
+            left = [c for c in sc.absent_after_contract if c in cols]
+            if sc.rename_hooks and self.old in cols:
+                left.append(self.old)
+            if gone:
+                self.flags.append(f"after contract stage {sid}, columns {gone} are missing")
+            if left:
+                self.flags.append(f"after contract stage {sid}, columns {left} still exist")
+
+    def models(self, version: str, point: str) -> None:
+        """Columns the new version's code uses that the table does not have at this point."""
+        missing = sorted(model_columns(version, self.table) - self._columns()) if self.pk else []
+        if missing:
+            self.flags.append(f"{point}, the new version still reads and writes columns {missing}, "
+                              "which the table does not have")
+
+    def after_probe(self, found: dict, point: str) -> None:
+        """`found` is one probe: failed writes, and named columns that disagree afterwards."""
+        for w in found.get("writes") or []:
+            if w.get("error"):
+                if self.deployed or w.get("column") != self.new:
+                    self.flags.append(f"{point}, this write fails: {w['write']} ({w['error']})")
+            elif self.deployed and not self.retired:
+                after = w.get("after") or {}
+                if {self.old, self.new} <= set(after) and after[self.old] != after[self.new]:
+                    self.flags.append(f"{point}, {self.old} and {self.new} differ after: "
+                                      f"{w['write']}")
+
+    def long_write(self, point: str) -> None:
+        if not self.longest or not self.pk or self.old not in self._columns():
+            return
+        t, c, p = map(pgsql.Identifier, (self.table, self.old, self.pk))
+        try:
+            with db.connect(self.dbname) as conn, conn.transaction(force_rollback=True):
+                conn.execute("SET LOCAL statement_timeout = '20s'")
+                conn.execute(pgsql.SQL("UPDATE {} SET {} = %s WHERE {} = (SELECT min({}) FROM {})")
+                             .format(t, c, p, p, t), ("x" * self.longest,))
+        except Exception as exc:
+            diag = getattr(exc, "diag", None)
+            self.flags.append(f"{point}, the old version cannot write a {self.longest}-character "
+                              f"{self.old} (the longest existing value): "
+                              + _short(getattr(diag, "message_primary", None) or str(exc)))
+
+
 def dry_run(scenario_id: str, plan: dict) -> dict:
     """Dry run of `plan` on a throwaway S0 clone. Never raises for plan problems."""
     sc = scenarios.get(scenario_id)
@@ -187,11 +300,14 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
         if sc.prepare_sql:
             db.run_guarded(dbname, list(sc.prepare_sql))
         start = table_columns(dbname, sc.change.get("table")) if INSERTS else []
+        facts = _Facts(dbname, sc) if FACTS else None
 
         def probes(point: str) -> dict:
             found = probe(dbname, sc.change, point)
             if INSERTS:
                 found["writes"] += probe_inserts(dbname, sc.change, point, start)
+            if facts:
+                facts.after_probe(found, point)
             return found
 
         for st in plan["stages"]:
@@ -223,19 +339,40 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                     # A plan problem (for example a trigger that rewrites the whole table for
                     # every row), so it is a dry-run error and never ends the review.
                     mig = None
+                if facts:
+                    facts.deployed = True
                 if mig is None:
                     entry.update(result="error", error="django migrate did not finish within "
                                  f"{MIGRATE_TIMEOUT_S} s and was stopped")
                 elif mig.returncode == 0:
                     entry["result"] = "django migrate exit 0"
                     report["probes"].append(probes(f"after {sid} migration"))
+                    if facts:
+                        facts.long_write(f"after {sid} migration")
+                        facts.models(variant.version, f"after {sid} migration")
                 else:
                     entry.update(result="error", error=_short(mig.stderr or mig.stdout))
             else:
                 entry["result"] = "not simulated (application stage)"
+                if facts and kind == "retire_old":
+                    facts.retired = True
             if entry.get("result") == "error":
                 report["first_error"] = {"stage": sid, "error": entry["error"]}
                 break
+            if facts and kind in ("sql", "deploy_new"):
+                facts.after_stage(sid, st.get("phase") or "deploy")
+        if facts and facts.retired and not report["first_error"]:
+            # The new version keeps writing after the last stage, with the table as it is now.
+            found = probe(dbname, sc.change, "after the last stage")
+            found["writes"] += probe_inserts(dbname, sc.change, "after the last stage",
+                                             table_columns(dbname, sc.change.get("table")),
+                                             "every column the table has now")
+            found.pop("skipped", None)
+            facts.after_probe(found, "after the last stage")
+            facts.models(variant.version, "after the last stage")
+            report["probes"].append(found)
+        if facts:
+            report["flags"] = facts.flags
     finally:
         db.drop(dbname)
     return report

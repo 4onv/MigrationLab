@@ -37,6 +37,14 @@ FLAGS=(
   --language-model-only
 )
 # shellcheck disable=SC2206
+# Draft tokens from the checkpoint's own MTP layer (no second model). 5 is the vLLM recipe's value
+# for this model on this GPU. MTP_TOKENS=0 turns it off.
+MTP_TOKENS=${MTP_TOKENS:-5}
+[ "$MTP_TOKENS" -gt 0 ] && FLAGS+=(
+  --speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":$MTP_TOKENS}")
+# At the thinking limit, close the thought with a sentence instead of cutting it off mid-word.
+[ "${SOFT_STOP:-1}" = 1 ] && FLAGS+=(--reasoning-config
+  '{"reasoning_start_str":"<think>","reasoning_end_str":"\n\nI have to give the answer based on the thinking so far.\n</think>\n\n"}')
 [ -n "${EXTRA_FLAGS:-}" ] && FLAGS+=($EXTRA_FLAGS)
 
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)

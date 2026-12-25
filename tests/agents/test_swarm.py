@@ -197,3 +197,95 @@ def test_swarm_prompts_contain_no_answers(monkeypatch, tmp_path, scenario_id):
     rendered = "\n".join(llm.prompts.values())
     for needle in [*FORBIDDEN_PATHS, *_scripted_answers(), *_verdict_labels()]:
         assert needle not in rendered, needle[:80]
+
+
+# --- version 2 ------------------------------------------------------------------------------
+
+def flagged(*flags, error=None):
+    return {**report(error), "flags": list(flags)}
+
+
+@pytest.fixture
+def v2(setup, monkeypatch):
+    monkeypatch.setattr(loop, "SWARM_V2", True)
+    return setup
+
+
+def test_v2_skips_investigator_and_selector_and_picks_the_cleanest_plan(v2):
+    llm = SwarmLLM(lambda rnd, n: add("a") if n < 4 else add("b"))
+    result, executed, _, events = v2(
+        llm, [0], dry=lambda p: flagged(*(["note lost"] if "COLUMN a" in p["stages"][0]["sql"][0]
+                                          else [])))
+    assert [sql for sql, _ in executed] == [add("b")]          # one vote beats three
+    assert sorted(llm.prompts) == [f"planner-1-{n}" for n in range(1, 5)]
+    assert result["agent_totals"]["model_calls"] == 4
+    assert next(e for e in events if e["kind"] == "proposal")["chosen_by"] == "dry-run facts"
+    assert "Investigator findings" not in llm.prompts["planner-1-1"]
+
+
+def test_v2_repairs_before_executing_only_when_every_plan_has_a_problem(v2, monkeypatch):
+    class LLM(SwarmLLM):
+        def __copy__(self):
+            new = object.__new__(LLM)
+            new.__dict__.update(self.__dict__)
+            return new
+
+        def chat_json(self, system, user, transcript, validator=None, **k):
+            if not self.trace_name.endswith("-repair"):
+                return super().chat_json(system, user, transcript, validator)
+            with self.lock:
+                self.prompts[self.trace_name] = user
+            return validator(copy.deepcopy(plan(add("fixed"))))
+
+    llm = LLM(lambda rnd, n: add("a") if n < 4 else add("b"))
+    _, executed, _, events = v2(
+        llm, [0], dry=lambda p: flagged(*([] if "fixed" in p["stages"][0]["sql"][0]
+                                          else ["note lost"])))
+    assert [sql for sql, _ in executed] == [add("fixed")]
+    assert "note lost" in llm.prompts["planner-1-1-repair"]
+    assert next(e for e in events if e["kind"] == "swarm_repair")["plans"] == 2
+
+
+def test_v2_rank_prefers_clean_then_not_giving_up_then_support():
+    def c(name, dry, votes=1, **top):
+        return {"plan": plan(add(name), **top), "key": name, "votes": votes, "planners": [1],
+                "report": dry}
+    err, bad = c("err", flagged(error="boom"), 4), c("bad", flagged("x"), 3)
+    quits, works = c("quits", flagged(), 5, recommendation="reject"), c("works", flagged())
+    order = [x["key"] for x in swarm.rank([err, bad, quits, works], set())]
+    assert order == ["works", "quits", "bad", "err"]
+    assert [x["key"] for x in swarm.rank([works, bad], {"works"})] == ["bad"]
+
+
+def test_v2_one_reject_round_does_not_end_the_review(monkeypatch, tmp_path):
+    monkeypatch.setattr(loop, "SWARM_V2", True)
+
+    class LLM(SwarmLLM):
+        def __copy__(self):
+            new = object.__new__(LLM)
+            new.__dict__.update(self.__dict__)
+            return new
+
+        def chat_json(self, *a, validator=None, **k):
+            return super().chat_json(*a, validator=lambda p: validator(
+                {**p, "recommendation": "reject"}), **k)
+
+    monkeypatch.setattr(roles, "gather_hits", lambda *a, **k: [])
+    monkeypatch.setattr(loop, "SWARM_SIZE", 3)
+    monkeypatch.setattr(runner_api, "dry_run", lambda sid, p: flagged())
+    monkeypatch.setattr(staged, "run", _runner([1] * 5, recommendation="reject")[1])
+    result = loop.run_review(RunLog("t", root=tmp_path), "llm", request=REQUEST, llm=LLM(
+        lambda rnd, n: add(f"c{rnd}_{n}"), max_revisions=4))
+    assert len(result["attempts"]) == 2      # asked once more, then the answer stands
+
+
+def test_v2_trail_lists_problems_instead_of_every_write():
+    entry = swarm.trail_entry({"plan": plan(), "report": flagged("note lost")})
+    assert entry["dry_run_problems"] == ["note lost"] and "dry_run_writes" not in entry
+
+
+def test_goal_is_stated_to_every_topology(v2, monkeypatch):
+    monkeypatch.setattr(loop, "STATE_GOAL", True)
+    llm = SwarmLLM(lambda rnd, n: add("a"))
+    v2(llm, [0], dry=lambda p: flagged())
+    assert loop.GOAL in llm.prompts["planner-1-1"]
