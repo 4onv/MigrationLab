@@ -12,7 +12,7 @@ Read this first. Where an older section disagrees, this one wins.
 
 - **Question:** can several small-model agents (33B total parameters or less) beat a single strong LLM on database migrations? A single small-model agent stays in the comparison as a baseline. Never assume that more agents are better.
 - **Model:** Qwen3.8-27B-FP8 on vLLM 0.27.1. Nemotron 3.5 Lightning is no longer used; its results below are history.
-- **Compute:** NC State ARC, following `docs/serving-arc.md`. Request GPUs with `salloc`, check the time limit you were given, run nothing heavy on the login node, never work around cluster limits, and release the node when done.
+- **Compute:** NC State ARC, following `docs/serving-arc.md`. Request GPUs with `sbatch`, check the time limit you were given, run nothing heavy on the login node, never work around cluster limits, and release the node when done.
 - **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. The Brev sections are kept as a record only. Keep the files in `scripts/brev/`: `scripts/arc/run_batch.py` reuses the batch logic in `supervise.py` (local mode, which never contacts Brev), and the scoring and export scripts import `score_scenarios.py`.
 - **Ask first** before using meaningful compute, storage or credits. Commit locally at good checkpoints; do not push unless asked.
 - **Do not overwrite** earlier results, or delete environments, caches or model weights to free space.
@@ -36,7 +36,7 @@ Read this first. Where an older section disagrees, this one wins.
   - K: `roles` 11/18 vs `single` 11/18, p = 1.0. K includes the schema/data profile, the repeated-failure notice and the pre-execution dry run.
 
   Descriptively, in K `roles` used about half the tokens per matched review (156k vs 291k). A comparison with one big model has not been measured (KB was not run). See `docs/results.md`. Local 4B stand-in runs are separate and measure nothing about Lightning (`docs/local-standin-runs.md`).
-- **Tests:** `uv run pytest` collects 570 tests (2026-12-25): 185 in `tests/agents`, 124 in `tests/memory`, 64 in `tests/gym`, and 197 runner and script tests directly in `tests/`.
+- **Tests:** `uv run pytest` collects 577 tests (2026-12-25): 191 in `tests/agents`, 124 in `tests/memory`, 64 in `tests/gym`, and 198 runner and script tests directly in `tests/`.
 - **Evidence store and review UI (Avritti, merged through `integrate/memory-ui`):**
   - **Fixtures:** ingesting the four `examples/` fixtures reproduces their `summary.json` facts. For `scripted-sync-failure` at `deploy_new`, every old-writer/new-reader case fails and every new-writer/old-reader case passes.
   - **v1 records and Mahek's controller output** (structured claims, plan lineage, review request, budgets): unit tests use synthetic fixtures in `tests/memory/fixtures/`. Real local runs were also ingested by hand: in scripted run `20261017-165715` all 64 checks carry v1 scope across attempts `a1` and `a2`, and the tester claim's 9 evidence IDs all resolve.
@@ -117,7 +117,7 @@ uv run migproto staged --plan proposals/scripted/plan_v2.json   # about 31 s, an
 uv run migproto agent-loop --proposals scripted # no model needed, about 55 s
 uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]   # live model, see configuration
 uv run migproto all [--skip-pytest]             # setup + baseline + unsafe + scripted loop
-uv run pytest                                   # 570 tests, needs local Postgres for trigger tests
+uv run pytest                                   # 577 tests, needs local Postgres for trigger tests
 uv run pytest -q tests/memory                   # 124 memory/UI tests, no Docker or Postgres needed
 uv run migproto ui [--port 8765] [--db PATH] [--host H --read-only]   # Replay UI at http://127.0.0.1:8765/ (reads examples/ and runs/); render.yaml hosts it read-only
 ```

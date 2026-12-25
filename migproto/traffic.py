@@ -5,6 +5,7 @@ Waiting is measured in the database (how long a session was blocked by a lock), 
 a request takes also depends on how busy this computer is.
 """
 
+import os
 import random
 import threading
 import time
@@ -18,6 +19,7 @@ WRITERS, READERS = 4, 4
 PAUSE_S = 0.1        # between two requests of one client
 SAMPLE_S = 0.05
 WAL_LIMIT_MB = 256
+LARGE_AT_ONCE = int(os.environ.get("MIGPROTO_LARGE_RUNS", "1"))   # needs about 200 MB each
 WRITTEN_SHARE = 0.1  # of the synthetic customers
 TAKE_TURNS_ABOVE = 5_000   # rows; smaller runs may overlap
 START_NOTES = (None, "", " ", "  padded  ", "it's \"quoted\"; -- \\", "日本語 ✓", "line\nbreak", "y" * 500,
@@ -26,10 +28,12 @@ START_NOTES = (None, "", " ", "  padded  ", "it's \"quoted\"; -- \\", "日本語
 
 @contextmanager
 def large_run():
-    """One large run at a time on this server, with a small write-ahead log. The local Postgres
+    """Few large runs at a time on this server (LARGE_AT_ONCE), with a small write-ahead log. The local Postgres
     keeps its data in a memory disk of about 1.8 GB, and a full disk stops the whole server."""
     with db.admin() as conn:
-        conn.execute("SELECT pg_advisory_lock(hashtext('migproto_large_run'))")
+        while not any(conn.execute("SELECT pg_try_advisory_lock(hashtext('migproto_large_run'), %s)",
+                                   (slot,)).fetchone()[0] for slot in range(LARGE_AT_ONCE)):
+            time.sleep(0.2)
         size = conn.execute("SELECT setting::int FROM pg_settings WHERE name = 'max_wal_size'"
                             ).fetchone()[0]
         if size > WAL_LIMIT_MB:

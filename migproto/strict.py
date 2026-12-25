@@ -194,6 +194,46 @@ def changed_rows(before: dict, after: dict, touched: set) -> list[int]:
     return sorted(pk for pk in before if pk not in touched and after.get(pk) != before[pk])
 
 
+# --- what evaluated agents may see ------------------------------------------------------------
+
+def rules(rows: int) -> str:
+    """The rules a plan is judged by, for agent prompts. Never the 12 answers."""
+    return f"""The runner also checks these rules:
+- At the end the new column has the type of the old one, may be NULL and has no default. The old
+  column is gone, and so is everything temporary your plan added (triggers, functions, tables,
+  indexes). DROP TABLE is not available, so a helper table could not be removed.
+- Every customer ends with the note that was saved last, including customers who are created,
+  edited, cleared or deleted at any moment, also while existing rows are being copied. NULL and
+  the empty string are different notes.
+- No other column or table changes. For example, updated_at must not move because of the plan.
+- The table has about {rows:,} customers, and the running versions receive requests during
+  every stage. No request may fail, or wait more than {WAIT_LIMIT_S:g} second for a lock, because of the plan.
+- The connection may drop in the middle of a stage that copies data. The runner then runs that
+  stage again from its first statement, and it must finish with nothing lost.
+"""
+
+
+_RULE = {
+    "row": "A customer did not end with the note that was saved last.",
+    "schema": "The final schema must be the starting one with only the column renamed.",
+    "other_data": "Other columns of existing customers must not change.",
+    "longest_wait": f"No request may wait more than {WAIT_LIMIT_S:g} second for a lock.",
+    "app_errors": "No request may fail while the plan runs.",
+    "lost_writes": "Notes that an app had saved were lost or replaced by older ones.",
+    "rerun": "A copy stage cut off halfway must finish when it is run again.",
+}
+
+
+def feedback(check: dict) -> dict:
+    """A failed strict check as an agent sees it: the rule and what happened, not the answer."""
+    kind = check["name"].split(".")[1]
+    out = {k: check[k] for k in ("name", "observation_id", "outcome", "error") if check.get(k)}
+    out["rule"] = _RULE[kind]
+    if kind != "row" and check.get("observed"):
+        out["observed"] = check["observed"]
+    return out
+
+
 # --- the observer -----------------------------------------------------------------------------
 
 OLD, NEW, TABLE = "note", "customer_note", "account_user"

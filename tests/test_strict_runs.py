@@ -327,3 +327,19 @@ def test_the_wait_report_names_what_blocked_and_when():
     finally:
         watch.done.set()
         db.drop(name)
+
+
+def test_the_number_of_large_runs_at_once_can_be_raised(monkeypatch):
+    monkeypatch.setattr(traffic, "LARGE_AT_ONCE", 2)
+    order = []
+
+    def third():
+        with traffic.large_run():
+            order.append("third")
+    with traffic.large_run(), traffic.large_run():
+        other = threading.Thread(target=third)
+        other.start()
+        other.join(timeout=0.7)
+        order.append("two inside")
+    other.join(timeout=10)
+    assert order == ["two inside", "third"]

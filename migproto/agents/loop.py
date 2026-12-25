@@ -7,7 +7,8 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from .. import plans, runner_api
+from .. import plans, runner_api, scenarios
+from .. import strict as strict_checks
 from ..config import PROPOSALS, WORKTREES
 from ..runlog import SCRIPTED, RunLog, agent
 from . import facts as scenario_facts
@@ -58,6 +59,10 @@ STATE_GOAL = os.environ.get("MIGPROTO_STATE_GOAL", "") == "1"
 GOAL = ("Goal: after your last stage the change under review is really in effect for data written "
         "from then on, and every check below passed on the way. A plan that passes by leaving the "
         "change out is not a solution.\n")
+# Also judge plans by the strict checks (docs/cases/rename-note.md, rename cases only), and tell the
+# agents those rules. The runner adds STRICT_ROWS synthetic customers.
+STRICT = os.environ.get("MIGPROTO_STRICT", "") == "1"
+STRICT_ROWS = int(os.environ.get("MIGPROTO_STRICT_ROWS", "100000"))
 # Rename missing, empty or repeated stage ids instead of rejecting the plan (4 of configuration
 # K's 36 reviews ended in ERROR on one). On by default; set to 0 to reproduce runs up to K.
 REPAIR_STAGE_IDS = os.environ.get("MIGPROTO_REPAIR_STAGE_IDS", "1") == "1"
@@ -98,7 +103,18 @@ _CHECK_FIELDS = ("name", "observation_id", "outcome", "app_version", "step_id", 
                  "expected", "observed")
 
 
+def _execute(log: RunLog, prov: str, attempt: int, plan: dict, tests: dict | None,
+             scenario_id: str) -> dict:
+    extra = {"strict": True, "rows": STRICT_ROWS} if STRICT else {}
+    return runner_api.execute_plan(
+        scenario_facts.runner_plan(plan),
+        run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt),
+        extra_tests=tests, scenario=scenario_id, **extra).as_dict()
+
+
 def _compact_check(check: dict) -> dict:
+    if check["name"].startswith("strict."):
+        return strict_checks.feedback(check)
     out = {k: check[k] for k in _CHECK_FIELDS if check.get(k) not in (None, "", [], {})}
     schema = check.get("schema_state") or {}
     if "note_columns" in schema or "triggers" in schema:
@@ -336,6 +352,8 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         topology = review["agent_topology"]
         scenario_id = review["scenario"]
         sfacts = scenario_facts.for_scenario(scenario_id, roles.SEARCH_ROOTS)
+        if STRICT and not scenarios.get(scenario_id).rename_hooks:
+            raise ValueError(f"MIGPROTO_STRICT: {scenario_id} has no strict checks")
         if source == "scripted" and not sfacts.is_default:
             raise ValueError(f"scenario {scenario_id}: scripted agent proposals exist only "
                              "for rename-note; run a scenario's scripted plans with "
@@ -375,6 +393,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "swarm_share": SWARM_SHARE if topology == "swarm" else None,
             "swarm_version": (2 if SWARM_V2 else 1) if topology == "swarm" else None,
             "state_goal": STATE_GOAL if llm else None,
+            "strict_rows": STRICT_ROWS if STRICT else None,
             "dry_run_facts": runner_api.DRY_RUN_FACTS if llm else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,
@@ -445,6 +464,8 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             scenario += runner_api.render_profile(profile)
         if llm and STATE_GOAL:
             scenario = scenario.rstrip("\n") + "\n" + GOAL
+        if llm and STRICT:
+            scenario = scenario.rstrip("\n") + "\n" + strict_checks.rules(STRICT_ROWS)
         plan_kwargs["scenario"] = test_kwargs["scenario"] = scenario
 
         def call(role: str, fn, *args, client: LLM | None = None, **kwargs):
@@ -584,10 +605,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             log.event("attempt", provenance=prov, name=f"attempt {attempt}",
                       plan_id=plan_obj.get("plan_id"))
             check_start = len(log.checks)
-            result = runner_api.execute_plan(
-                scenario_facts.runner_plan(plan_obj),
-                run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt),
-                extra_tests=tests, scenario=scenario_id).as_dict()
+            result = _execute(log, prov, attempt, plan_obj, tests, scenario_id)
             last_result = result
             complete_failures = _failure_records(log, check_start)
             report = call(f"tester-report-{attempt}", roles.report_evidence,
@@ -770,10 +788,7 @@ def _run_parallel(log: RunLog, prov: str, solution_origin: str, call, llm: LLM |
             log.event("attempt", provenance=prov, name=f"attempt {attempt_no}",
                       plan_id=plan_obj.get("plan_id"), round=rnd, planner=labels[i])
             check_start = len(log.checks)
-            result = runner_api.execute_plan(
-                scenario_facts.runner_plan(plan_obj),
-                run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt_no),
-                extra_tests=tests, scenario=scenario_id).as_dict()
+            result = _execute(log, prov, attempt_no, plan_obj, tests, scenario_id)
             last_result = result
             failures = _failure_records(log, check_start)
             attempts.append({
@@ -873,10 +888,7 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         log.event("attempt", provenance=prov, name=f"attempt {attempt}",
                   plan_id=plan_obj["plan_id"])
         check_start = len(log.checks)
-        result = runner_api.execute_plan(
-            scenario_facts.runner_plan(plan_obj),
-            run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt),
-            extra_tests=None, scenario=scenario_id).as_dict()
+        result = _execute(log, prov, attempt, plan_obj, None, scenario_id)
         failures = _failure_records(log, check_start)
         attempts.append({
             "attempt": attempt, "plan_id": result.get("plan_id"), "ok": result["ok"],
@@ -1053,10 +1065,7 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
         log.event("attempt", provenance=prov, name=f"attempt {attempt}",
                   plan_id=plan_obj["plan_id"], round=rnd)
         check_start = len(log.checks)
-        result = runner_api.execute_plan(
-            scenario_facts.runner_plan(plan_obj),
-            run_context=runner_api.RunContext(log, provenance=prov, attempt=attempt),
-            extra_tests=None, scenario=scenario_id).as_dict()
+        result = _execute(log, prov, attempt, plan_obj, None, scenario_id)
         last_result = result
         failures = _failure_records(log, check_start)
         attempts.append({
