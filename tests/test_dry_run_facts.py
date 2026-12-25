@@ -93,3 +93,31 @@ def test_a_trigger_that_breaks_the_old_version_before_the_deploy_is_flagged(monk
     out = preflight.dry_run("irreversible-data-migration", {
         "plan_id": "p", "summary": "s", "stages": [_sql("expand", fn, trig), deploy, RETIRE]})
     assert any(f.startswith("before deploy, this write fails") for f in out["flags"]), out["flags"]
+
+
+ADD_COPY = ("ALTER TABLE account_user ADD COLUMN customer_note text",
+            "UPDATE account_user SET customer_note = note")
+OLD_WINS = ("CREATE FUNCTION s() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "NEW.customer_note := NEW.note; RETURN NEW; END; $$",
+            "CREATE TRIGGER s BEFORE INSERT OR UPDATE ON account_user FOR EACH ROW "
+            "EXECUTE FUNCTION s()")
+
+
+def test_a_new_version_write_that_is_put_back_is_flagged(monkeypatch):
+    flags = _flags(monkeypatch, "rename-note", _sql("expand", *ADD_COPY, *OLD_WINS),
+                   DEPLOY, RETIRE)
+    assert any("the value written to customer_note is not kept: UPDATE" in f for f in flags), flags
+
+
+def test_a_lost_value_on_insert_is_flagged(monkeypatch):
+    fn, trigger = OLD_WINS
+    insert_only = (fn, trigger.replace("INSERT OR UPDATE", "INSERT"))
+    flags = _flags(monkeypatch, "rename-note", _sql("expand", *ADD_COPY, *insert_only),
+                   DEPLOY, RETIRE)
+    assert any("the value written to customer_note is not kept: INSERT" in f for f in flags), flags
+
+
+def test_the_new_column_may_ignore_writes_before_the_deploy(monkeypatch):
+    flags = _flags(monkeypatch, "rename-note", _sql("expand", *ADD_COPY, *OLD_WINS),
+                   DEPLOY, RETIRE)
+    assert not any(f.startswith("before deploy") for f in flags), flags

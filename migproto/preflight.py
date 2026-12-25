@@ -94,7 +94,7 @@ def probe(dbname: str, change: dict, point: str) -> dict:
         for i, col in enumerate(cols, 1):
             value = f"preflight probe {i}"
             stmt = f"UPDATE {table} SET {col} = '{value}' WHERE {pk} = <first row>"
-            entry = {"write": stmt, **({"column": col} if FACTS else {})}
+            entry = {"write": stmt, **({"column": col, "written": {col: value}} if FACTS else {})}
             try:
                 with conn.transaction(force_rollback=True):
                     before = dict(zip(cols, conn.execute(select, (row_id,)).fetchone()))
@@ -160,6 +160,9 @@ def probe_inserts(dbname: str, change: dict, point: str, start: list[dict],
                 exprs.append(pgsql.Identifier(source[c["name"]]))
         entry = {"write": f"INSERT INTO {table} listing {label}, copied from the first row"
                           + (f", with named text columns set to '{value}'" if names else "")}
+        if FACTS:
+            entry["written"] = {c["name"]: value for c in cols
+                                if c["name"] in names and c["category"] == "S"}
         try:
             with db.connect(dbname) as conn, conn.transaction(force_rollback=True):
                 conn.execute("SET LOCAL statement_timeout = '20s'")
@@ -265,13 +268,19 @@ class _Facts:
                               "which the table does not have")
 
     def after_probe(self, found: dict, point: str) -> None:
-        """`found` is one probe: failed writes, and named columns that disagree afterwards."""
+        """`found` is one probe: failed writes, written values that were not kept, and named
+        columns that disagree afterwards."""
         for w in found.get("writes") or []:
             if w.get("error"):
                 if self.deployed or w.get("column") != self.new:
                     self.flags.append(f"{point}, this write fails: {w['write']} ({w['error']})")
-            elif self.replaced and not self.retired:
-                after = w.get("after") or {}
+                continue
+            after = w.get("after") or {}
+            for col, value in (w.get("written") or {}).items():
+                if (self.deployed or col != self.new) and after.get(col) != value:
+                    self.flags.append(f"{point}, the value written to {col} is not kept: "
+                                      f"{w['write']}")
+            if self.replaced and not self.retired:
                 if {self.old, self.new} <= set(after) and after[self.old] != after[self.new]:
                     self.flags.append(f"{point}, {self.old} and {self.new} differ after: "
                                       f"{w['write']}")
