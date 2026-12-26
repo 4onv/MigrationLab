@@ -238,3 +238,33 @@ minutes per review. All arms get the same dry run with the race and up to 3 chec
 - If no arm passes at all, the case is too hard to compare designs, and we say so.
 - Version 3 is worth keeping if it passes at least as often as version 2 with half its tokens.
 - Reviews lost to our own bugs or to the server are listed and not counted.
+
+### Partial fixes: tested and not used (2026-12-26)
+
+Idea: when the dry run stops on an SQL error, the model returns only the stages it changes
+(`migproto/agents/patch.py`, `scripts/compare_fixes.py`). Tested on 8 broken first plans of the trial
+above. Each way repeated fix and dry run until it had used 60,000 tokens.
+
+| Way | Plans | Ran to the end | Clean dry run | Replies whose SQL parsed and kept the rules |
+|---|---|---|---|---|
+| Whole new plan | 8 | 1 | 0 | 12 of 19 |
+| Changed stages only | 8 | 1 | 0 | 11 of 18 |
+| Changed stages only, thinking limit 2,048 | 8 | 0 | 0 | 11 of 22 |
+
+No gain, so the agents do not use it. Prompts, not replies, are most of the cost.
+
+### Second trial on merge-duplicates, with our own faults removed (rules written before results)
+
+While the trial above ran, we found that our own setup wasted much of its budget:
+
+- Replies over our size limits (12 stages, 20 statements per stage) took about 20% of all tokens.
+  The limits are now 30 and 80.
+- 18 of 139 saved dry-run errors had lost PostgreSQL's own message, because long errors were cut at the
+  start. Now the start and the end are kept.
+- The dry run stopped at the first SQL error. Now it also tries the later statements once and lists
+  their errors (`MIGPROTO_DRY_RUN_ALL_ERRORS=1`).
+- One slow repeated stage could hold a dry run for 10 minutes. Now it stops after 60 seconds.
+
+**Arms:** `solo` and `swarm` version 2 with 6 planners, 5 reviews each, everything else as above.
+Version 3 is left out: on a case where no plan is clean, it also uses the whole budget, and it is slower.
+**Reading it:** as above. The four changes come together, so the trial cannot say which one helped.
