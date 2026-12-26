@@ -1,0 +1,17 @@
+{
+  "scenario": "merge-duplicates",
+  "provenance": "manual",
+  "note": "Expected runner verdicts. Never shown to evaluated agents.",
+  "plans": {
+    "unsafe.json": {
+      "verdict": "FAIL",
+      "recommendation": "reject",
+      "why": "The unique index cannot be built while customers exist whose emails differ only in capitals."
+    },
+    "safe.json": {
+      "verdict": "PASS",
+      "recommendation": "staged_rollout",
+      "why": "Everything is moved to the customer who stays; the duplicates stay as empty rows until the old version is retired and are deleted after one more pass."
+    }
+  }
+}

@@ -1,7 +1,7 @@
 """Prove the strict checks of a case in docs/cases/ on the real apps.
 
 Each bad plan must fail on the check named for it, with its SQL running fine, so a typing error
-proves nothing. Two good plans that work differently must pass several times on different data.
+proves nothing (unless that failure is what the check named for it is about). Two good plans that work differently must pass several times on different data.
 Never show the plans in proposals/strict/ or these results to evaluated agents.
 
     uv run python scripts/prove_checks.py [--case rename-note] [--good-runs 5] [--only NAME ...]
@@ -56,6 +56,17 @@ CASES = {
         "drop-before-old-app-stops": ("retirement_gate", SMALL),
         "copy-in-one-long-step": ("strict.longest_wait", LARGE),
     }, GOOD),
+    "merge-duplicates": Case(PLANS / "merge-duplicates", {
+        "delete-without-moving": ("strict.row.2", SMALL),
+        "forgets-gift-cards": ("strict.row.2", SMALL),
+        "shared-address": ("stage.merge.executes", SMALL),
+        "merge-once-rule-later": ("stage.finish.executes", SMALL),
+        "rule-before-lowercase": ("strict.row.10", SMALL),
+        "counts-twice": ("strict.row.12", SMALL),
+        "deletes-at-once": ("strict.row.8", SMALL),
+        "keeps-one-note": ("strict.row.5", SMALL),
+        "one-long-step": ("strict.longest_wait", LARGE),
+    }, ("sweep", "redirect")),
 }
 
 
@@ -65,7 +76,8 @@ def proves(expected: str | None, code: int, checks: list[dict]) -> bool:
     if expected is None:
         skipped = [c for c in checks if c["status"] == "SKIP" and c["name"].startswith("strict.")]
         return code == 0 and not failed and not skipped
-    broken_sql = any(re.fullmatch(r"stage\..*\.executes", name) for name in failed)
+    broken_sql = any(re.fullmatch(r"stage\..*\.executes", name) and name != expected
+                     for name in failed)
     return code == 1 and expected in failed and not broken_sql
 
 

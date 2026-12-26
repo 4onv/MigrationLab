@@ -87,6 +87,17 @@ def profile_db(dbname: str, change: dict) -> dict:
             "indexes": _indexes(dbname, table, present) if present else []}
 
 
+def links(dbname: str, table: str) -> list[dict]:
+    """Every column with a foreign key to `table`, and the unique rules it is part of."""
+    rows = db.query(dbname, """
+        SELECT c.conrelid::regclass::text, a.attname, a.attnotnull, ARRAY(
+            SELECT pg_get_constraintdef(u.oid) FROM pg_constraint u WHERE u.conrelid = c.conrelid
+            AND u.contype IN ('u', 'p') AND a.attnum = ANY(u.conkey) ORDER BY 1)
+        FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f' AND c.confrelid = %s::regclass ORDER BY 1, 2""", (table,))
+    return [dict(zip(("table", "column", "not_null", "unique"), r)) for r in rows]
+
+
 def scenario_profile(scenario_id: str, change: dict) -> dict:
     """Profile of the scenario's S0 on a throwaway clone (seed template + prepare_sql)."""
     sc = scenarios.get(scenario_id)
@@ -94,7 +105,10 @@ def scenario_profile(scenario_id: str, change: dict) -> dict:
     try:
         if sc.prepare_sql:
             db.run_guarded(dbname, list(sc.prepare_sql))
-        return profile_db(dbname, change)
+        found = profile_db(dbname, change)
+        if sc.merges:
+            found["links"] = links(dbname, change["table"])
+        return found
     finally:
         db.drop(dbname)
 
@@ -117,4 +131,8 @@ def render(profile: dict) -> str:
                      + ("; ".join(profile["constraints"]) or "none") + ".")
         lines.append("- Indexes on these columns: "
                      + ("; ".join(profile["indexes"]) or "none") + ".")
+    if profile.get("links"):
+        lines.append(f"- Columns with a foreign key to {profile['table']}: " + "; ".join(
+            f"{x['table']}.{x['column']}" + ("" if x["not_null"] else " (NULL allowed)")
+            + "".join(f" [{u}]" for u in x["unique"]) for x in profile["links"]) + ".")
     return "\n".join(lines) + "\n"

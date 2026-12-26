@@ -112,9 +112,9 @@ def _execute(log: RunLog, prov: str, attempt: int, plan: dict, tests: dict | Non
         extra_tests=tests, scenario=scenario_id, **extra).as_dict()
 
 
-def _compact_check(check: dict) -> dict:
+def _compact_check(check: dict, scenario: str | None = None) -> dict:
     if check["name"].startswith("strict."):
-        return strict_checks.feedback(check)
+        return strict_checks.for_scenario(scenarios.get(scenario)).feedback(check)
     out = {k: check[k] for k in _CHECK_FIELDS if check.get(k) not in (None, "", [], {})}
     schema = check.get("schema_state") or {}
     if "note_columns" in schema or "triggers" in schema:
@@ -131,7 +131,7 @@ def _evidence(result: dict, failed_checks: list[dict]) -> dict:
         "error": result.get("error"),
         "outcome_counts": result.get("outcome_counts"),
         "stages": result.get("stages"),
-        "failed_checks": [_compact_check(c) for c in failed_checks],
+        "failed_checks": [_compact_check(c, result.get("scenario")) for c in failed_checks],
     }
 
 

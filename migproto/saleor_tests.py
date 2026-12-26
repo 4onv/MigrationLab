@@ -185,13 +185,16 @@ def _apply(stage: dict, dbname: str, variant: scenarios.Variant, cache: int) -> 
         raise PlanFailed(f"stage {stage['id']}: {exc}") from exc
 
 
-def _compare(version: str, dbname: str, base: dict, cache: int) -> dict:
+def _compare(version: str, dbname: str, base: dict, cache: int, removed: tuple = ()) -> dict:
     got = run_tests(version, dbname, cache)
     if got["tests"] < base.get("tests", 0):
         raise JudgeError(f"{version}: only {got['tests']} of {base['tests']} tests ran")
     new = sorted(set(got["failed"]) - set(base["failed"]))
-    return {"version": version, "tests": got["tests"], "new_failures": len(new),
-            "failed": new[:SHOWN], "ignored_baseline_failures": len(base["failed"])}
+    exempt = [n for n in new if n.split("::")[-1].split("[")[0] in removed]
+    new = [n for n in new if n not in exempt]
+    out = {"version": version, "tests": got["tests"], "new_failures": len(new),
+           "failed": new[:SHOWN], "ignored_baseline_failures": len(base["failed"])}
+    return {**out, "exempt": {"tests": list(removed), "failed": len(exempt)}} if removed else out
 
 
 def judge(scenario_id: str, plan: dict, cache: int = 8) -> dict:
@@ -217,12 +220,13 @@ def judge(scenario_id: str, plan: dict, cache: int = 8) -> dict:
         for stage in plan["stages"][:cut]:
             _apply(stage, dbname, variant, cache)
         tested = _new_db("old", dbname)   # tests may leave rows behind
-        out["old"] = _compare(sc.old_version, tested, base["old"], cache)
+        out["old"] = _compare(sc.old_version, tested, base["old"], cache,
+                              sc.removed_tests)
         if out["old"]["new_failures"]:
             return {**out, "verdict": "fail", "reason": "old version breaks while both run"}
         for stage in plan["stages"][cut:]:
             _apply(stage, dbname, variant, cache)
-        out["new"] = _compare(variant.version, dbname, base["new"], cache)
+        out["new"] = _compare(variant.version, dbname, base["new"], cache, sc.removed_tests)
         failed = out["new"]["new_failures"]
         return {**out, "verdict": "fail" if failed else "pass",
                 "reason": "new version breaks at the end" if failed else None}

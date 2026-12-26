@@ -43,6 +43,8 @@ def search_terms(sc: scenarios.Scenario) -> tuple[str, ...]:
     """Schema identifiers named by the change: the columns, attribute and table under review."""
     if sc.id == scenarios.DEFAULT:
         return ("note",)
+    if sc.search:
+        return sc.search
     keys = ("old_column", "second_old_column", "indexed_column", "new_column", "new_attribute", "new_table")
     terms = [sc.change[k] for k in keys if sc.change.get(k)]
     return tuple(dict.fromkeys(terms))
@@ -84,6 +86,8 @@ def _check_lines(sc: scenarios.Scenario) -> list[str]:
                  "runner checks that every customer's note in column \"note\" still equals its "
                  "most recent value (seed notes plus every note written during the run), "
                  "whenever that column exists.")
+    if sc.merges:
+        first = first.replace("every customer's note", "the note of every customer without a duplicate")
     lines = [
         first,
         "- deploy_new: `manage.py migrate` of the new version must exit 0; each live version "

@@ -26,12 +26,14 @@ def rows(**status):
     ("strict.row.6", 1, rows(strict__row__7="FAIL"), False),  # failed for another reason
     ("strict.row.6", 2, rows(strict__row__6="FAIL"), False),  # the runner broke
     ("strict.row.6", 1, rows(strict__row__6="FAIL", stage__copy__executes="FAIL"), False),  # SQL error
+    ("stage.copy.executes", 1, rows(stage__copy__executes="FAIL"), True),   # the point of the plan
 ])
 def test_when_a_run_proves_a_check(expected, code, checks, proven):
     assert prove.proves(expected, code, checks) is proven
 
 
-@pytest.mark.parametrize("name, bad", [("rename-note", 7), ("move-columns", 9)])
+@pytest.mark.parametrize("name, bad", [("rename-note", 7), ("move-columns", 9),
+                                       ("merge-duplicates", 9)])
 def test_there_is_a_valid_plan_for_every_bad_plan_on_the_page(name, bad):
     case = prove.CASES[name]
     page = (ROOT / f"docs/cases/{name}.md").read_text().split("## Bad plans")[1].split("\n## ")[0]

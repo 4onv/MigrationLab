@@ -4,6 +4,7 @@ Used by the strict checks and by the dry run. The rules are the ones the agents 
 (docs/cases/merge-duplicates.md): this module holds no answers of its own.
 """
 
+import re
 from collections import Counter, defaultdict
 from typing import NamedTuple
 
@@ -100,6 +101,15 @@ def expected(before: State) -> State:
         {t: {(thing, to.get(u, u)): 1 for thing, u in have} for t, have in before.pairs.items()})
 
 
+def summary(texts: list[str], most: int = 8) -> list[str]:
+    """One example of each kind of problem, with how often it occurs."""
+    kinds = defaultdict(list)
+    for text in texts:
+        kinds[re.sub(r"\d+|None", "N", text)].append(text)
+    return [f"{same[0]} ({len(same)} like this)" if len(same) > 1 else same[0]
+            for same in sorted(kinds.values(), key=len, reverse=True)[:most]]
+
+
 def differences(want: State, got: State, touched: set[int] = frozenset()) -> list[tuple]:
     """(customer or None, what is wrong). `touched` customers were changed by an app on purpose:
     their own values and new rows are judged elsewhere. A new row is wrong only for a merged customer."""
@@ -122,7 +132,7 @@ def differences(want: State, got: State, touched: set[int] = frozenset()) -> lis
             if (now.note or None) != (c.note or None) if pk in merged else now.note != c.note:
                 out.append((pk, f"the note of customer {pk} is wrong"))
             if now.orders != c.orders:
-                out.append((pk, f"the order count of customer {pk} is {now.orders}, not {c.orders}"))
+                out.append((pk, f"the order count of customer {pk} is wrong"))
             if now.rest != c.rest:
                 out.append((pk, f"other details of customer {pk} changed"))
             if c.updated is not None and now.updated != c.updated:
@@ -135,7 +145,7 @@ def differences(want: State, got: State, touched: set[int] = frozenset()) -> lis
             if now is None:
                 out.append((who, f"a row of {table} is gone (customer {who})"))
             elif now[0] != cols:
-                bad = [f"{c} is {n}, not {u}" for (c, u), (_, n) in zip(cols, now[0]) if n != u]
+                bad = [f"{c} is {n}" for (c, u), (_, n) in zip(cols, now[0]) if n != u]
                 out.append((who, f"a row of {table} belongs to the wrong customer: " + ", ".join(bad)))
             elif now[1] != rest and who in merged:
                 out.append((who, f"other columns of a row of {table} changed"))

@@ -34,7 +34,7 @@ import subprocess
 
 from psycopg import sql as pgsql
 
-from . import db, dry_race, plans, scenarios
+from . import (db, dry_race, merge_data, merge_state, plans, scenarios, strict, strict_merge)
 from .config import SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
 from .saleor_app import manage
@@ -309,9 +309,16 @@ class _Facts:
         self.start = {c: self._values(c) for c in {*sc.preserve[:1], *sc.unchanged} if c in cols}
         texts = [v for v in self.start.get(self.old, {}).values() if isinstance(v, str)]
         self.longest = max(map(len, texts), default=0)
+        if sc.merges:
+            self.merge = merge_state.snapshot(dbname)
+            for pk in (pk for g in merge_state.groups(self.merge.customers) for pk in g):
+                self.start["note"].pop(pk)   # their notes change; `merged` looks at them
+            self.catalog = strict.catalog(dbname)
 
     def changed(self, race) -> None:
         """Customers changed on purpose no longer have their original value."""
+        if self.sc.merges:
+            return   # `merged` knows about them
         for values in self.start.values():
             values.pop(race.edited, None)
             values.pop(race.deleted, None)
@@ -358,6 +365,42 @@ class _Facts:
                 self.flags.append(f"after contract stage {sid}, columns {gone} are missing")
             if left:
                 self.flags.append(f"after contract stage {sid}, columns {left} still exist")
+
+    def sign_up(self, point: str) -> None:
+        """The old version, just before it stops: someone signs up with the email of an existing
+        customer in lowercase. It only finds an exact match, and otherwise saves a new customer."""
+        if not self.sc.merges:
+            return
+        email = next(c.email for pk, c in sorted(self.merge.customers.items())
+                     if c.email.startswith("Single"))
+        if not db.query(self.dbname, "SELECT 1 FROM account_user WHERE email = %s", (email.lower(),)):
+            try:
+                with db.connect(self.dbname) as conn:
+                    conn.execute(merge_data.customers([(email.lower(), None)]))
+                now = merge_state.snapshot(self.dbname).customers
+                self.merge.customers.update({pk: c for pk, c in now.items() if c.email == email.lower()})
+            except db.psycopg.Error as exc:
+                self.flags.append(f"{point}, the old version cannot sign up a customer whose email "
+                                  "differs from an existing one only in capitals: "
+                                  + str(exc).splitlines()[0])
+
+    def merged(self, race) -> None:
+        """After the last stage: every group merged as the change says, and nothing left over."""
+        if not self.sc.merges:
+            return
+        want = merge_state.expected(self.merge)
+        if race and race.placed:
+            c = want.customers[race.keeper]
+            want.customers[race.keeper] = c._replace(orders=c.orders + race.placed)
+        # The new orders are extra rows; the count says whether they are all there.
+        got = merge_state.snapshot(self.dbname)
+        found = [text for _, text in merge_state.differences(want, got)
+                 if not (race and text == f"order_order has an extra row for customer {race.keeper}")]
+        if found:
+            self.flags.append(f"after the last stage, {len(found)} things are not as the change "
+                              "asks: " + "; ".join(merge_state.summary(found, 24)))
+        self.flags += [f"after the last stage: {x}" for x in
+                       strict_merge.schema_differences(self.catalog, strict.catalog(self.dbname))]
 
     def _moved(self, sid: str, cols: set[str]) -> None:
         t = pgsql.Identifier(self.sc.moved_to)
@@ -483,7 +526,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             report["stages"].append(entry)
             if kind == "sql":
                 try:
-                    if race and sid == race.stage and not race.done:
+                    if race and race.wants(st):
                         batches = race.run(lambda st=st: _run_sql(dbname, st))
                         facts.changed(race)
                     else:
@@ -521,6 +564,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             else:
                 entry["result"] = "not simulated (application stage)"
                 if facts and kind == "retire_old":
+                    facts.sign_up(f"before {sid}")
                     facts.retired = True
             if entry.get("result") == "error":
                 report["first_error"] = {"stage": sid, "error": entry["error"]}
@@ -539,12 +583,13 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             facts.after_probe(found, "after the last stage")
             facts.moved_probe(found, "after the last stage")
             facts.models(variant.version, "after the last stage")
+            facts.merged(race)
             report["probes"].append(found)
         if facts:
             report["flags"] = facts.flags
         if race:
             report["race"] = {"stage": race.stage, "interrupted": race.interrupted,
-                              "msg": "one customer was edited and one deleted while this stage ran"}
+                              "msg": race.MSG}
     finally:
         db.drop(dbname)
     return report

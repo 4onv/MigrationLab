@@ -62,6 +62,11 @@ class Scenario:
     moved_to: str | None = None
     # The change merges customers whose emails differ only in capitals (see merge_state.py).
     merges: bool = False
+    # Identifiers the agents' code search looks for, when the changed columns would match too much.
+    search: tuple[str, ...] = ()
+    # Saleor tests that check behaviour the change removes on purpose. The second judge ignores
+    # them for both versions and says so.
+    removed_tests: tuple[str, ...] = ()
     # How the two versions write, for the agents, when the general sentence does not fit.
     writes: tuple[str, ...] = ()
 
@@ -275,6 +280,8 @@ SCENARIOS: dict[str, Scenario] = {s.id: s for s in [
                                         "0107_user_email_unique_ignoring_case")},
         cases=RENAME_CASES, present_after_contract=("email", "note"), merges=True,
         prepare_sql=seed_groups(),
+        search=("retrieve_user_by_email", "number_of_orders", "match_orders_with_new_user"),
+        removed_tests=("test_email_case_sensitivity",),
         writes=(
             "Both versions store the email of a new customer in lowercase. The OLD version first "
             "looks for a customer with exactly that lowercase text and otherwise INSERTs, so while "

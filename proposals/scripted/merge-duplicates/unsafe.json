@@ -1,0 +1,16 @@
+{
+ "plan_id": "merge-unsafe",
+ "provenance": "manual",
+ "summary": "Deploy directly; Django's migration adds the rule.",
+ "stages": [
+  {
+   "id": "deploy_new",
+   "kind": "deploy_new",
+   "migration": "apply"
+  },
+  {
+   "id": "retire_old",
+   "kind": "retire_old"
+  }
+ ]
+}

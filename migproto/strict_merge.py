@@ -279,7 +279,7 @@ class Observer(strict.Observer):
             self.log.check(f"strict.row.{row.number}", bool(same) and not problems,
                            app_version="database", expected=end._asdict(),
                            observed=got._asdict() if got else {"customer": "no customer"},
-                           error="; ".join(problems[:5]) or None)
+                           error="; ".join(merge_state.summary(problems)) or None)
 
     def _customer(self, pk: int | None, number: int) -> C | None:
         c = self.found.customers.get(pk)
@@ -308,4 +308,4 @@ class Observer(strict.Observer):
             or "is gone" in text)]
         self.log.check("strict.merged", not wrong, app_version="database",
                        expected={"differences": 0},
-                       observed={"differences": len(wrong), "examples": [t for _, t in wrong[:5]]})
+                       observed={"differences": len(wrong), "examples": merge_state.summary([t for _, t in wrong])})
