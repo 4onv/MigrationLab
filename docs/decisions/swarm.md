@@ -339,3 +339,112 @@ feedback fixed and sum the lengths of the message contents sent, including retri
 The combined reduction on merge-duplicates was 54.1% of prompt characters. The largest request
 fell from 494,840 to 103,615 characters. Live replies, token usage, prefix-cache reuse, elapsed
 time and pass rates under these settings remain unmeasured.
+
+## Phase 2.5 pilot protocol (2026-12-26, before the reviews)
+
+Run one strict Qwen `solo` review per cell on `move-columns` and `merge-duplicates`.
+A uses full history, B compacts solo history, C compacts both solo history and validation
+retries. Use the same model revision and vLLM settings on one shared RTX PRO 6000, one
+worker per cell, separate application ports and cache databases. Large runner executions
+take turns. Start the six cells in interleaved order. Keep all attempts and errors.
+
+Each review has 110,000 tokens, five model calls, one revision, up to two dry-run repairs
+per round and 2,100 seconds. Limit thinking to 8,192 tokens and completion to 16,384
+with advance reservation. Use schema profiles, repeat notices, the state goal, dry-run facts,
+races, all SQL errors and 100,000 synthetic customers in all cells. Run Saleor's independent
+judge on every project runner pass. Only a pass from both counts.
+
+Compare C with A on merge-duplicates against the proposed 25% reduction in total tokens.
+Report prompts, cache hits, generation, elapsed time, reply validity, dry runs, executed
+attempts and both judges. A review that stops before executing a plan cannot establish a
+saving at equivalent quality. One sample per cell and shared hardware make this a feasibility
+check. Record when a setting had no opportunity to change a prompt.
+
+### Phase 2.5 pilot results (2026-12-26)
+
+Batch `arc-batch-20261226-142710` ran on ARC job `367280` after prerequisite
+`367277`, with source recorded as `1085697bb89fdf0365883b4390c4ecc2690d463a`.
+All six reviews used Qwen3.8-27B-FP8 revision `c3a462cc3d38cf351f3b26cbd763469eeb74ef81`
+on the same RTX PRO 6000 and vLLM 0.27.1 server. The recorded opening messages
+were identical across arms within each scenario.
+
+| Scenario | Arm | Run ID | Calls | Prompt | Cached subset | Completion | Total | Model s | Wall s |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| move-columns | A | `20261226-142711-agent-loop-llm` | 1 | 3,780 | 0 | 9,502 | 13,282 | 189.1 | 260.3 |
+| move-columns | B | `20261226-142719-agent-loop-llm` | 4 | 25,762 | 9,792 | 43,437 | 69,199 | 848.9 | 1,102.7 |
+| move-columns | C | `20261226-142715-agent-loop-llm` | 4 | 30,338 | 13,872 | 43,550 | 73,888 | 876.9 | 961.9 |
+| merge-duplicates | A | `20261226-142717-agent-loop-llm` | 5 | 44,836 | 18,768 | 65,164 | 110,000 | 1,068.1 | 1,072.5 |
+| merge-duplicates | B | `20261226-142713-agent-loop-llm` | 4 | 40,509 | 13,872 | 59,839 | 100,348 | 1,058.5 | 1,063.1 |
+| merge-duplicates | C | `20261226-142721-agent-loop-llm` | 5 | 28,804 | 16,320 | 67,830 | 96,634 | 1,214.6 | 1,232.6 |
+
+Cached tokens are included in prompt and total tokens. Model seconds sum client
+call latencies, which include time waiting for the shared server. Wall seconds
+cover the full review. The shared allocation gives no per-cell GPU seconds.
+All 23 calls reported usage and totaled 463,351 tokens.
+The GPU job was cancelled after the reviews at 25 minutes 8 seconds (1,508 seconds)
+of its 50-minute allocation. Prerequisite jobs `367276` and `367277` completed in
+17 and 14 seconds. The per-review limits were 110,000 tokens, five model calls
+and 2,100 seconds.
+
+| Scenario | Arm | Schema-valid | Valid without error | SQL parses | Cut off | Clean dry runs | Project runner | Saleor judge |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| move-columns | A | 1/1 | 1/1 | 1/1 | 0 | 1/1 | PASS, one attempt | PASS |
+| move-columns | B | 4/4 | 4/4 | 4/4 | 0 | 2/4 | PASS, two attempts | PASS |
+| move-columns | C | 3/4 | 3/4 | 3/4 | 0 | 2/3 | FAIL, two attempts | Ineligible |
+| merge-duplicates | A | 2/5 | 2/5 | 2/5 | 1 | 0/2 | INCOMPLETE, no attempt | Ineligible |
+| merge-duplicates | B | 1/4 | 0/4 | 0/4 | 1 | 0/1 | INCOMPLETE, no attempt | Ineligible |
+| merge-duplicates | C | 1/5 | 1/5 | 1/5 | 2 | 0/1 | INCOMPLETE, no attempt | Ineligible |
+
+The project authors wrote the scenarios and runner checks. A pass requires both
+the project runner and Saleor's independent tests. Both move A attempt 1 and
+move B attempt 2 passed both judges. For each plan, Saleor ran 1,095 tests on
+the old app and 1,106 on the new move-columns/state-only app across `saleor/account`
+and `saleor/graphql/account`. Both plans had zero new failures and zero ignored
+baseline failures. The results are in the batch's `saleor.jsonl`.
+
+The SQL count includes any
+reply whose plan has SQL and whose statements parse. The final validation retry
+can record a schema-valid plan with an advisory pre-check error. This happened
+on merge B and its SQL failed to parse. A dry run is clean when it reports no
+first error or flags.
+
+- Move A passed 60 checks on its first attempt. Move B's first attempt recorded
+  66 passes, two failures, one refusal and one skip. The new version hit triggers
+  that still referenced the dropped columns and the runner refused the next
+  cleanup stage. B's revision passed all 70 checks.
+- Move C's first attempt recorded 14 passes, two failures, one error and five
+  skips. The backfill deadlocked, and one request waited 2 seconds against a
+  1-second limit. Its revision recorded 53 passes, one error and two skips.
+  The plan's contract guard found a mismatch between profiles and customer rows.
+  Both attempts followed clean dry runs.
+- Merge A filled the 110,000-token budget on call five. The shortened output
+  allowance cut off its second dry-run repair, and the call cap blocked the
+  validation retry. Merge B used 100,348 tokens. Its next prompt alone needed
+  19,345 tokens with 9,652 available. In both reviews, budget exhaustion during
+  preflight ended the review before the runner could execute the last draft.
+  Merge C's dry run found a missing contract helper and a concurrent order
+  foreign-key error. It exhausted its five calls during repair with 13,366
+  tokens left, before executing a plan.
+
+The one-call move A review had no later prompt for either compaction policy.
+Solo history compaction changed later prompts in both compact arms. The first
+retry in merge C followed an untruncated reply and would send the same messages
+with either retry policy.
+The next reply reached 16,384 completion tokens. The third prompt used 3,840
+tokens. Tokenizing ordinary retry messages with the same prior replies and
+chat template gave 14,592 prompt tokens, a reduction of 10,752 tokens (73.7%)
+for that prompt. Merge C also used a shorter retry after its second cutoff.
+Move C's only validation retry followed an untruncated reply and sent the
+same messages either way.
+
+From merge A to C, prompt tokens fell from 44,836 to 28,804 (35.8%), while
+completion tokens rose from 65,164 to 67,830, offsetting part of that reduction.
+Merge C used 13,366 fewer total tokens than A, a 12.2% reduction against the
+25% target. Neither review executed a plan, so the pilot could not establish
+savings at equivalent quality. One review per cell on shared hardware leaves
+the effects on pass rates, full-review costs and elapsed time unresolved.
+
+Both settings remain opt-in. Before another GPU trial, test whether an optional
+repair blocked by a call or token limit before dispatch can hand the last
+validated draft to the runner within the existing wall budget. Keep wall-time
+and server-overrun stops in force.
