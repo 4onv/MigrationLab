@@ -168,3 +168,16 @@ def test_a_crash_while_judging_still_leaves_a_row_per_plan(monkeypatch):
     saleor_judge.run(jobs, 1, 8, rows.append)
     assert [(r["review"], r["saleor"]["verdict"], r["both"]) for r in rows] == [
         (str(i), "error", "ERROR") for i in range(3)]
+
+
+def test_a_repeated_stage_with_alter_table_ends(world, monkeypatch):
+    """PostgreSQL reports -1 rows for ALTER TABLE; the runner treats that as nothing left."""
+    copied = iter([5, 0])
+    monkeypatch.setattr(st.db, "run_guarded", lambda name, sql: [
+        {"rowcount": -1}, {"rowcount": next(copied, 0)}] if len(sql) == 2 else [{"rowcount": -1}])
+    stages = [PLAN["stages"][0], {"id": "copy", "kind": "sql", "phase": "backfill",
+                                  "repeat_until_zero_rows": True,
+                                  "sql": ["ALTER TABLE t DISABLE TRIGGER x", "INSERT INTO t"]},
+              *PLAN["stages"][1:]]
+    result = st.judge("rename-note", {**PLAN, "stages": stages})
+    assert (result["verdict"], result["reason"]) == ("pass", None)

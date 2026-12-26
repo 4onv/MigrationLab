@@ -70,7 +70,7 @@ def limit_enforced(run_dir: Path, plan_id: str | None) -> bool | None:
         for st in stages:
             while st.get("sql"):
                 done = db.run_guarded(name, st["sql"])
-                if not st.get("repeat_until_zero_rows") or all(d["rowcount"] == 0 for d in done):
+                if not st.get("repeat_until_zero_rows") or db.no_rows_left(done):
                     break
         def accepts(length: int) -> bool:
             try:

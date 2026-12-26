@@ -161,7 +161,7 @@ def _apply(stage: dict, dbname: str, variant: scenarios.Variant, cache: int) -> 
         if kind == "sql":
             for _ in range(MAX_BATCHES if stage.get("repeat_until_zero_rows") else 1):
                 rows = db.run_guarded(dbname, stage["sql"])
-                if all(r["rowcount"] == 0 for r in rows):
+                if db.no_rows_left(rows):
                     break
             else:
                 if stage.get("repeat_until_zero_rows"):
