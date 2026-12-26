@@ -1,0 +1,9 @@
+{
+ "20261224-235632-agent-loop-llm": "Crashed on a bug in our code, not the model's.",
+ "20261225-170910-agent-loop-llm-2": "Crashed on a bug in our code, not the model's.",
+ "20261225-170914-agent-loop-llm": "Crashed on a bug in our code, not the model's.",
+ "20261225-173011-agent-loop-llm": "Crashed on a bug in our code, not the model's.",
+ "20261225-173524-agent-loop-llm": "Crashed on a bug in our code, not the model's.",
+ "20261225-225841-agent-loop-llm": "Stopped by hand: our server setting let the thinking run far past its limit.",
+ "20261225-225843-agent-loop-llm": "Stopped by hand: our server setting let the thinking run far past its limit."
+}
