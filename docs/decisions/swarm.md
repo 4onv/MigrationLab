@@ -193,6 +193,10 @@ A trial, not the comparison above. Same model, GPU type and settings as the rena
   could not read "no row" in a dry run, fixed in `3c2c820`) and a fifth that was stopped.
 - **Second judge:** it first failed solo review `20261225-175529`, wrongly. It never ended a
   repeated stage that contains `ALTER TABLE` (fixed in `e7a1fc4`). Judged again, the plan passes.
+- **Wrong wording in the feedback (found later):** when a strict check failed, the agents were told
+  the rule in the rename case's words ("note" instead of "note and language"). This touched 4
+  reviews: solo `20261225-173252`, swarm `-175942`, `-190528` and `-192754`. All four still passed.
+  Fixed in `4f7c69f`.
 - The runner's checks are ours. The second judge is Saleor's own account tests. Local records:
   `runs/arc-batch-20261225-170849` (solo), `-175925`, `-175928`, `-192736` (swarm), `-170852`,
   `-170855` (not counted), `runs/saleor-judge-20261225-move-columns-trial.jsonl` and

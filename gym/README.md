@@ -20,7 +20,7 @@ The server tests ran with nemo-gym 0.7.0 installed in a separate venv on **Pytho
 
 ```text
 gym/
-  tasks/migration_review.jsonl     frozen tasks, one per scenario in migproto/scenarios.py (14)
+  tasks/migration_review.jsonl     frozen tasks, one per scenario in migproto/scenarios.py (16)
   migration_review/                framework-independent core (runner venv, Python 3.12)
     tasks.py                       prompt and task builder (agent-side facts only)
     scoring.py                     extract plan -> facts.plan_validator -> runner -> reward
