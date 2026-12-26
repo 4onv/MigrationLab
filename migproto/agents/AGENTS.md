@@ -49,6 +49,7 @@ Main opt-in review settings, off unless set (`docs/decisions/swarm.md` and the t
 - `MIGPROTO_LLM_THINKING_BUDGET`: thinking tokens per call
 - `MIGPROTO_SCHEMA_PROFILE=1`, `MIGPROTO_STATE_GOAL=1`: give agents the table profile, and the stated goal
 - `MIGPROTO_PREFLIGHT=1`, `MIGPROTO_DRY_RUN_FACTS=1`: dry run for `roles` and `single`, and the dry-run version that tests the runner's stated rules
+- `MIGPROTO_DRY_RUN_ALL_ERRORS=1`: after the first SQL error, the dry run tries every later statement once and reports those errors too
 - `MIGPROTO_DRY_RUN_RACE=1` (needs the facts): the dry run also edits one customer, deletes one and drops the connection once while the copy stage runs (`migproto/dry_race.py`)
 - `MIGPROTO_DRY_RUN_FIXES` (default 1): how often per round `solo` and `swarm` version 2 fix a plan whose dry run has a known problem before anything is executed. Above 1 solo's fixes are dry-run again too; with 1 only the swarm's are
 - `MIGPROTO_STRICT=1`, `MIGPROTO_STRICT_ROWS` (default 100000): also judge plans by the strict checks of the case (the rename cases, `move-columns` and `merge-duplicates`; other scenarios are refused) and tell the agents those rules (`strict.for_scenario(...).rules`). Agents see which rule broke and what happened, never the expected answers (`strict.feedback`). `MIGPROTO_LARGE_RUNS=2` lets two such runs share the database

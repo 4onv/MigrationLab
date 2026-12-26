@@ -14,8 +14,10 @@ STAGE_KEYS = {"id", "kind", "phase", "description", "sql", "repeat_until_zero_ro
 DEPLOY_MIGRATIONS = {"state_only", "apply"}
 APPS = {"old", "new"}
 OPS = {"read", "write", "create", "clear"}
-MAX_STAGES = 12
-MAX_STATEMENTS = 20
+# Only against absurd plans. They were 12 and 20 until 2026-12-26; moving 24 linked columns needs more,
+# and a fifth of all tokens of the merge-duplicates trial went to replies over those limits.
+MAX_STAGES = 30
+MAX_STATEMENTS = 80
 MAX_CASES = 12
 MAX_STEPS = 12
 

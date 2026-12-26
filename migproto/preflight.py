@@ -31,6 +31,7 @@ import functools
 import json
 import os
 import subprocess
+import time
 
 from psycopg import sql as pgsql
 
@@ -45,12 +46,23 @@ MAX_BATCHES = 10_000
 FACTS = os.environ.get("MIGPROTO_DRY_RUN_FACTS", "") == "1"
 INSERTS = FACTS or os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
 RACE = os.environ.get("MIGPROTO_DRY_RUN_RACE", "") == "1"   # needs FACTS
+# After the first SQL error, also try every later statement once, so that one dry run can report
+# several mistakes instead of one per model call.
+ALL_ERRORS = os.environ.get("MIGPROTO_DRY_RUN_ALL_ERRORS", "") == "1"
+MORE_ERRORS, MORE_ERRORS_S = 6, 30
+REPEAT_LIMIT_S = 60   # for one repeated stage; the copy has a few hundred customers
 MIGRATE_TIMEOUT_S = 120   # a real migrate here takes seconds
 
 
 def _short(text: str) -> str:
+    """The part that says what is wrong: the start of a database error, the end of a traceback."""
     text = (text or "").strip()
-    return text if len(text) <= ERROR_CHARS else "..." + text[-ERROR_CHARS:]
+    if len(text) <= ERROR_CHARS:
+        return text
+    if "Traceback (most recent call last)" in text:
+        return "..." + text[-ERROR_CHARS:]
+    end = ERROR_CHARS // 3   # where in which function
+    return text[:ERROR_CHARS - end] + " [...] " + text[-end:]
 
 
 def _text_columns(dbname: str, table: str, names: list[str]) -> list[str]:
@@ -487,10 +499,39 @@ def _run_sql(dbname: str, stage: dict) -> int | None:
     if not stage.get("repeat_until_zero_rows"):
         db.run_guarded(dbname, stage["sql"])
         return None
+    end = time.monotonic() + REPEAT_LIMIT_S
     for i in range(MAX_BATCHES):
         if db.no_rows_left(db.run_guarded(dbname, stage["sql"])):
             return i + 1
+        if time.monotonic() > end:
+            raise RuntimeError(f"still changing rows after {REPEAT_LIMIT_S} s and {i + 1} batches, "
+                               "on a copy with only a few hundred customers")
     raise RuntimeError(f"did not converge in {MAX_BATCHES} batches")
+
+
+def _more_errors(dbname: str, plan: dict, failed: str, first: str) -> list[dict]:
+    """Statements of the failed stage and of the SQL stages after it that fail too. Each runs once,
+    on its own, so an error can also be a consequence of an earlier one."""
+    out, seen, on, end = [], {first}, False, time.monotonic() + MORE_ERRORS_S
+    for st in plan["stages"]:
+        on = on or st["id"] == failed
+        if on and st["kind"] == "deploy_new" and st.get("migration", "state_only") != "state_only":
+            break   # later statements need columns that this deployment would have made
+        for n, sql in enumerate(st.get("sql") or [] if on else [], 1):
+            if len(out) == MORE_ERRORS or time.monotonic() > end:
+                return out
+            try:
+                db.run_guarded(dbname, [sql], timeout_s=5)
+            except Exception as exc:
+                text = _short(str(exc))
+                again = isinstance(exc, (db.psycopg.errors.DuplicateObject,
+                                         db.psycopg.errors.DuplicateTable,
+                                         db.psycopg.errors.DuplicateColumn,
+                                         db.psycopg.errors.DuplicateFunction))
+                if not again and text not in seen:
+                    seen.add(text)
+                    out.append({"stage": st["id"], "statement": n, "error": text})
+    return out
 
 
 def dry_run(scenario_id: str, plan: dict) -> dict:
@@ -568,6 +609,8 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                     facts.retired = True
             if entry.get("result") == "error":
                 report["first_error"] = {"stage": sid, "error": entry["error"]}
+                if ALL_ERRORS and kind == "sql":
+                    report["more_errors"] = _more_errors(dbname, plan, sid, entry["error"])
                 break
             if facts and kind in ("sql", "deploy_new"):
                 facts.after_stage(sid, st.get("phase") or "deploy")

@@ -404,6 +404,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "strict_rows": STRICT_ROWS if STRICT else None,
             "dry_run_facts": runner_api.DRY_RUN_FACTS if llm else None,
             "dry_run_race": runner_api.DRY_RUN_RACE if llm else None,
+            "dry_run_all_errors": runner_api.DRY_RUN_ALL_ERRORS if llm else None,
             "dry_run_fixes": DRY_RUN_FIXES if topology in {"solo", "swarm"} else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,

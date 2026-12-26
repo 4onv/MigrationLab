@@ -115,7 +115,10 @@ EVIDENCE_CHARS = 24000
 def dry_run_text(report: dict) -> str:
     """A dry run as every topology shows it: the error and the broken rules come first, so a long
     report loses details and never those."""
-    first = {k: report[k] for k in ("first_error", "flags") if k in report}
+    first = {k: report[k] for k in ("first_error", "more_errors", "flags") if k in report}
+    if report.get("more_errors"):
+        first["more_errors_note"] = ("after the first error, every later statement was tried once "
+                                     "on its own; some of these can be consequences of the first")
     text = json.dumps({**first, **report}, indent=1, ensure_ascii=False)
     return text if len(text) <= EVIDENCE_CHARS else text[:EVIDENCE_CHARS] + "\n[details cut]"
 

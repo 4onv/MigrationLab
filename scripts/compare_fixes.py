@@ -81,18 +81,18 @@ def main() -> None:
         llm.thinking_budget = WAYS[way]
         plan, t0 = case["plan"], time.time()
         report = dry_run(plan)
-        start, trail, steps = place(plan, report), [], 0
+        start, trail, steps, replies = place(plan, report), [], 0, []
         while report.get("first_error") and llm.budget.total_tokens < a.tokens:
             steps += 1
             try:
                 if way == "whole plan":
-                    new = roles.plan("llm", llm, {}, [], preflight=report, previous=plan,
+                    new = roles.plan("llm", llm, {}, replies, preflight=report, previous=plan,
                                      scenario=case["scenario"], contract=about.contract,
                                      validator=rules, schema=roles.plan_schema(about.variants),
                                      code=[])
                 else:
                     new = llm.chat_json(patch.SYSTEM, patch.prompt(
-                        case["scenario"], about.contract, plan, report), [],
+                        case["scenario"], about.contract, plan, report), replies,
                         validator=patch.validator(plan, rules), response_schema=patch.schema(plan))
             except LLMError as exc:
                 trail.append({"unusable": str(exc)[:200]})
@@ -109,7 +109,11 @@ def main() -> None:
                "runs_through": not report.get("first_error"),
                "clean": not evals.dry_run_problems(report), "tokens": llm.budget.total_tokens,
                "calls": llm.budget.model_calls, "seconds": round(time.time() - t0),
-               "problems_left": evals.dry_run_problems(report)[:3], "trail": trail, "plan": plan}
+               "problems_left": evals.dry_run_problems(report)[:3], "trail": trail, "plan": plan,
+               "replies": [{"in": (r["usage"] or {}).get("prompt_tokens"),
+                            "out": (r["usage"] or {}).get("completion_tokens"),
+                            "outcome": evals.outcome(r), "error": (r["error"] or "")[:200]}
+                           for r in replies]}
         with lock, a.out.open("a") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
