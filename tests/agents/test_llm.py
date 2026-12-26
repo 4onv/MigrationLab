@@ -3,7 +3,7 @@ import json
 import pytest
 import requests
 
-from migproto.agents.budget import BudgetExceeded, ReviewBudget
+from migproto.agents.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
 from migproto.agents.llm import LLM, LLMError
 
 
@@ -48,8 +48,9 @@ def test_recount_retry_and_cap_output_to_remaining_tokens(monkeypatch):
     assert llm.serving_metadata()["max_completion_tokens"] == 15
     assert llm.chat_json("system", "user") == {}
     assert budget.total_tokens == 40 and budget.reserved_tokens == 0
-    with pytest.raises(BudgetExceeded, match="token budget"):
+    with pytest.raises(PreDispatchBudgetRefusal, match="token budget") as refusal:
         llm.chat_json("system", "more")
+    assert refusal.value.limit == "tokens"
     assert len(calls) == 4 and budget.model_calls == 2
     for i, cap in [(0, 15), (2, 2)]:
         url, query = calls[i]
@@ -63,7 +64,7 @@ def test_recount_retry_and_cap_output_to_remaining_tokens(monkeypatch):
 
 
 @pytest.mark.parametrize("status,count,error", [
-    (404, None, LLMError), (200, -1, LLMError), (200, 40, BudgetExceeded),
+    (404, None, LLMError), (200, -1, LLMError), (200, 40, PreDispatchBudgetRefusal),
 ])
 def test_no_generation_without_a_prompt_that_fits(monkeypatch, status, count, error):
     monkeypatch.setenv("MIGPROTO_LLM_MAX_COMPLETION_TOKENS", "10")
@@ -76,12 +77,15 @@ def test_no_generation_without_a_prompt_that_fits(monkeypatch, status, count, er
 
     monkeypatch.setattr(requests, "post", post)
     budget = ReviewBudget(max_total_tokens=40)
-    with pytest.raises(error):
+    with pytest.raises(error) as refusal:
         LLM(model="test", budget=budget).chat_json("system", "user")
+    if error is PreDispatchBudgetRefusal:
+        assert refusal.value.limit == "tokens"
     assert budget.model_calls == budget.reserved_tokens == 0
 
 
-def test_timed_out_generation_keeps_its_allowance(monkeypatch):
+@pytest.mark.parametrize("transport", ["timeout", "http_error"])
+def test_failed_generation_keeps_its_allowance(monkeypatch, transport):
     monkeypatch.setenv("MIGPROTO_LLM_MAX_COMPLETION_TOKENS", "10")
 
     def post(url, **kwargs):
@@ -89,12 +93,15 @@ def test_timed_out_generation_keeps_its_allowance(monkeypatch):
             response = Response()
             response._body = {"count": 5}
             return response
-        raise requests.Timeout("late")
+        if transport == "timeout":
+            raise requests.Timeout("late")
+        return Response(status=503)
 
     monkeypatch.setattr(requests, "post", post)
     budget = ReviewBudget(max_total_tokens=15)
-    with pytest.raises(BudgetExceeded, match="token budget"):
+    with pytest.raises(BudgetExceeded, match="token budget") as exhausted:
         LLM(model="test", budget=budget).chat_json("system", "user")
+    assert type(exhausted.value) is BudgetExceeded
     assert budget.unmetered_calls == budget.model_calls == 1
     assert budget.total_tokens == budget.reserved_tokens == 0
     assert budget.unmetered_reserved_tokens == 15

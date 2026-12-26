@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass, field
 import threading
 import time
+from typing import Literal
 
 # Parallel calls share a review budget and can reuse unused reservations.
 _CALLS = threading.Condition()
@@ -22,6 +23,14 @@ def usage_details(usage: dict) -> tuple[int | None, int | None]:
 
 class BudgetExceeded(RuntimeError):
     """Raised before an over-budget model result can influence a review."""
+
+
+class PreDispatchBudgetRefusal(BudgetExceeded):
+    """A call or token limit refused a request before generation started."""
+
+    def __init__(self, reason: str, limit: Literal["model_calls", "tokens"]):
+        super().__init__(reason)
+        self.limit = limit
 
 
 @dataclass
@@ -72,8 +81,10 @@ class ReviewBudget:
     def elapsed(self) -> float:
         return time.monotonic() - self.started
 
-    def _exhaust(self, reason: str) -> None:
+    def _exhaust(self, reason: str, *, before_dispatch: Literal["model_calls", "tokens"] | None = None) -> None:
         self.exhausted_reason = reason
+        if before_dispatch:
+            raise PreDispatchBudgetRefusal(reason, before_dispatch)
         raise BudgetExceeded(reason)
 
     def remaining_wall(self) -> float:
@@ -93,9 +104,11 @@ class ReviewBudget:
             if self.exhausted_reason:
                 raise BudgetExceeded(self.exhausted_reason)
             if self.model_calls >= self.max_model_calls:
-                self._exhaust(f"model-call budget exhausted ({self.max_model_calls})")
+                self._exhaust(f"model-call budget exhausted ({self.max_model_calls})",
+                              before_dispatch="model_calls")
             if self.total_tokens + self.unmetered_reserved_tokens >= self.max_total_tokens:
-                self._exhaust(f"token budget exhausted (limit {self.max_total_tokens})")
+                self._exhaust(f"token budget exhausted (limit {self.max_total_tokens})",
+                              before_dispatch="tokens")
 
     def begin_call(self, prompt: int = 0, max_completion: int | None = None) -> int:
         """Reserve the entire prompt plus an output allowance before dispatch."""
@@ -110,7 +123,7 @@ class ReviewBudget:
                 reserved = min(prompt + max_completion, self.remaining_tokens())
                 if reserved <= prompt:
                     self._exhaust(f"token budget exhausted ({prompt} prompt tokens, "
-                                  f"{self.remaining_tokens()} remaining)")
+                                  f"{self.remaining_tokens()} remaining)", before_dispatch="tokens")
                 self.reserved_tokens += reserved
             self.model_calls += 1
             return reserved

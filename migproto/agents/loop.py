@@ -13,7 +13,7 @@ from ..config import PROPOSALS, WORKTREES
 from ..runlog import SCRIPTED, RunLog, agent
 from . import facts as scenario_facts
 from . import roles, single, solo, swarm, tracing
-from .budget import BudgetExceeded, ReviewBudget
+from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
 from .llm import LLM, LLMError
 from .request import load_review_request, scenario_text
 
@@ -34,6 +34,7 @@ SCHEMA_PROFILE = os.environ.get("MIGPROTO_SCHEMA_PROFILE", "") == "1"
 # repeated from the attempt before it.
 REPEAT_NOTICE = os.environ.get("MIGPROTO_REPEAT_NOTICE", "") == "1"
 SOLO_COMPACT = os.environ.get("MIGPROTO_SOLO_COMPACT", "") == "1"
+SOLO_REPAIR_FALLBACK = os.environ.get("MIGPROTO_SOLO_REPAIR_FALLBACK", "") == "1"
 # Configuration K: before each runner execution, dry-run the plan on a throwaway S0 copy (SQL
 # stages, deploy migration, scripted-write probe) and give the planner one chance to fix it.
 PREFLIGHT = os.environ.get("MIGPROTO_PREFLIGHT", "") == "1"
@@ -399,6 +400,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "solution_origin": solution_origin,
             "scenario": scenario_id,
             "history_compaction": history_policy.get(topology) if llm else None,
+            "solo_repair_fallback": SOLO_REPAIR_FALLBACK if topology == "solo" else None,
             "parallel_planners": PARALLEL_PLANNERS if topology == "parallel" else None,
             "swarm_size": SWARM_SIZE if topology == "swarm" else None,
             "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
@@ -409,6 +411,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "dry_run_facts": runner_api.DRY_RUN_FACTS if llm else None,
             "dry_run_race": runner_api.DRY_RUN_RACE if llm else None,
             "dry_run_all_errors": runner_api.DRY_RUN_ALL_ERRORS if llm else None,
+            "dry_run_contract_writes": runner_api.DRY_RUN_CONTRACT_WRITES if llm else None,
             "dry_run_fixes": DRY_RUN_FIXES if topology in {"solo", "swarm"} else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,
@@ -867,35 +870,40 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
     history: list[dict] = []
     best = None
 
-    def ask(name: str, attempt: int, message: str, draft: dict | None = None) -> dict:
+    def ask(name: str, attempt: int, message: str, draft: dict | None = None) -> tuple[dict, bool]:
         prefix, compaction = messages, None
         if SOLO_COMPACT:
             prefix, compaction = solo.compact(initial, history, best, draft)
         obj = _tag(call(name, roles.solo_plan, message, solo.SYSTEM, history=prefix,
                         compaction=compaction, validator=plan_kwargs["validator"],
                         schema=plan_kwargs["schema"]), attempt)
-        _validate_plan(obj, sfacts, log, prov, attempt)
-        return obj
+        return obj, _validate_plan(obj, sfacts, log, prov, attempt)
 
     message = initial
     parent = result = None
     preflight_checks = DRY_RUN_FIXES + 1 if DRY_RUN_FIXES > 0 else 0
     for attempt in range(1, budget.max_revisions + 2):
+        draft_role = f"planner-{attempt}"
         try:
-            plan_obj = ask(f"planner-{attempt}", attempt, message)
+            plan_obj, prechecks_passed = ask(draft_role, attempt, message)
         except (LLMError, plans.PlanError) as exc:
             if not history:
                 raise
             log.event("revision_invalid", provenance=prov, attempt=attempt,
                       parent_plan_id=parent, error=str(exc)[:500])
             return result, f"revision invalid: {exc}"
+        retained = None
+        fell_back = False
         for check in range(1, preflight_checks + 1):
             again = f"-{check}" if check > 1 else ""
             report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj))
-            log.write_json(f"agents/preflight-{attempt}{again}.json", report)
+            dry_run_path = f"agents/preflight-{attempt}{again}.json"
+            log.write_json(dry_run_path, report)
             log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
                       first_error=report["first_error"], problems=swarm.problems(report),
                       msg="dry run of the plan (not a verdict)")
+            if SOLO_REPAIR_FALLBACK and prechecks_passed:
+                retained = plan_obj, f"agents/{draft_role}.json", dry_run_path
             if check == preflight_checks:
                 break
             # With MIGPROTO_DRY_RUN_FACTS the report names its problems, so a clean one needs no
@@ -903,9 +911,21 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
             if not (swarm.problems(report) if "flags" in report else
                     report["first_error"] or any(p.get("writes") for p in report["probes"])):
                 break
+            draft_role = f"planner-{attempt}-preflight{again}"
             try:
-                plan_obj = ask(f"planner-{attempt}-preflight{again}", attempt,
-                               solo.after_dry_run(report), draft=plan_obj)
+                plan_obj, prechecks_passed = ask(draft_role, attempt,
+                                                solo.after_dry_run(report), draft=plan_obj)
+            except PreDispatchBudgetRefusal as exc:
+                if retained is None:
+                    raise
+                budget.check_wall()
+                plan_obj, draft_path, dry_run_path = retained
+                log.event("solo_repair_fallback", provenance=prov, attempt=attempt,
+                          plan_id=plan_obj["plan_id"], draft_path=draft_path,
+                          dry_run_path=dry_run_path, limit=exc.limit, reason=str(exc),
+                          remaining=budget.snapshot()["remaining"])
+                fell_back = True
+                break
             except (LLMError, plans.PlanError) as exc:
                 log.event("preflight_fix_invalid", provenance=prov, attempt=attempt,
                           plan_id=plan_obj["plan_id"], error=str(exc)[:500])
@@ -916,6 +936,8 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         log.event("attempt", provenance=prov, name=f"attempt {attempt}",
                   plan_id=plan_obj["plan_id"])
         check_start = len(log.checks)
+        if fell_back:
+            budget.check_wall()
         result = _execute(log, prov, attempt, plan_obj, None, scenario_id)
         failures = _failure_records(log, check_start)
         attempts.append({
@@ -929,7 +951,7 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         log.event("attempt_result", provenance="runner", name=f"attempt {attempt}",
                   status="PASS" if result["ok"] else "FAIL",
                   failed=attempts[-1]["failed_checks"])
-        if result["ok"]:
+        if result["ok"] or fell_back:
             return result, None
         if (plan_obj.get("recommendation") == "reject"
                 and result.get("recommendation") == "reject"):
@@ -1206,7 +1228,8 @@ def _affordable(lineages: list[dict], budget: ReviewBudget, log: RunLog, prov: s
 
 
 def _validate_plan(plan_obj: dict, sfacts, log: RunLog | None = None,
-                   prov: str | None = None, attempt: int | None = None) -> None:
+                   prov: str | None = None, attempt: int | None = None) -> bool:
+    """Validate hard requirements and report whether the advisory prechecks also passed."""
     try:
         scenario_facts.plan_validator(sfacts)(plan_obj)
     except scenario_facts.PreCheckError as exc:
@@ -1215,6 +1238,8 @@ def _validate_plan(plan_obj: dict, sfacts, log: RunLog | None = None,
         if log is not None:
             log.event("precheck_not_met", provenance=prov, attempt=attempt,
                       plan_id=plan_obj.get("plan_id"), msg=str(exc)[:500])
+        return False
+    return True
 
 
 def _finish(ok: bool, verdict: str, source: str, topology: str, model: str | None,

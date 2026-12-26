@@ -61,3 +61,71 @@ def test_hanging_migration_is_a_plan_error_and_never_ends_the_review(monkeypatch
     assert report["first_error"] == {"stage": "deploy_new", "error":
                                      "django migrate did not finish within 8 s and was stopped"}
     assert len(made) == 1 and not db.exists(made[0])   # the stuck session did not block cleanup
+
+
+@pytest.mark.parametrize("contract_writes", [False, True])
+def test_move_probes_between_column_drop_and_trigger_cleanup(monkeypatch, contract_writes):
+    monkeypatch.setattr(preflight, "FACTS", True)
+    monkeypatch.setattr(preflight, "RACE", False)
+    monkeypatch.setattr(preflight, "CONTRACT_WRITES", contract_writes)
+    plan = {"plan_id": "split-contract", "stages": [
+        {"id": "expand", "kind": "sql", "phase": "expand", "sql": [
+            "CREATE TABLE account_customerprofile (user_id integer PRIMARY KEY, "
+            "note text, language_code varchar(35) NOT NULL)",
+            "INSERT INTO account_customerprofile SELECT id, note, language_code FROM account_user",
+            "CREATE FUNCTION check_old_note() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "PERFORM NEW.note; RETURN NEW; END; $$",
+            "CREATE TRIGGER check_old_note BEFORE UPDATE ON account_user "
+            "FOR EACH ROW EXECUTE FUNCTION check_old_note()"]},
+        {"id": "deploy", "kind": "deploy_new", "migration": "state_only"},
+        {"id": "retire", "kind": "retire_old"},
+        {"id": "drop-columns", "kind": "sql", "phase": "contract", "sql": [
+            "ALTER TABLE account_user DROP COLUMN note, DROP COLUMN language_code"]},
+        {"id": "drop-trigger", "kind": "sql", "phase": "contract", "sql": [
+            "DROP TRIGGER check_old_note ON account_user", "DROP FUNCTION check_old_note()"]},
+    ]}
+
+    report = preflight.dry_run("move-columns", plan)
+
+    assert report["first_error"] is None
+    intermediate = [p for p in report["probes"] if p["point"] == "after drop-columns"]
+    if contract_writes:
+        assert len(intermediate) == 1
+        writes = intermediate[0]["writes"]
+        assert len(writes) == 1
+        assert 'record "new" has no field "note"' in writes[0]["error"]
+    else:
+        assert not intermediate
+    assert any("after drop-columns, this fails:" in flag for flag in report["flags"]) == contract_writes
+    final_writes = _writes(report, "after the last stage")
+    profile_update = next(w for w in final_writes if "changes note and language_code" in w["write"])
+    assert profile_update["after"] == {"note": "preflight moved", "language_code": "fr"}
+
+
+@pytest.mark.parametrize("contract_writes", [False, True])
+def test_move_probe_finds_a_stale_trigger_left_after_the_last_contract_stage(
+        monkeypatch, contract_writes):
+    monkeypatch.setattr(preflight, "FACTS", True)
+    monkeypatch.setattr(preflight, "RACE", False)
+    monkeypatch.setattr(preflight, "CONTRACT_WRITES", contract_writes)
+    plan = {"plan_id": "stale-trigger", "stages": [
+        {"id": "expand", "kind": "sql", "phase": "expand", "sql": [
+            "CREATE TABLE account_customerprofile (user_id integer PRIMARY KEY, "
+            "note text, language_code varchar(35) NOT NULL)",
+            "INSERT INTO account_customerprofile SELECT id, note, language_code FROM account_user",
+            "CREATE FUNCTION check_old_note() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "PERFORM NEW.note; RETURN NEW; END; $$",
+            "CREATE TRIGGER check_old_note BEFORE UPDATE ON account_user "
+            "FOR EACH ROW EXECUTE FUNCTION check_old_note()"]},
+        {"id": "deploy", "kind": "deploy_new", "migration": "state_only"},
+        {"id": "retire", "kind": "retire_old"},
+        {"id": "drop-columns", "kind": "sql", "phase": "contract", "sql": [
+            "ALTER TABLE account_user DROP COLUMN note, DROP COLUMN language_code"]},
+    ]}
+
+    report = preflight.dry_run("move-columns", plan)
+
+    assert report["first_error"] is None
+    stale = [f for f in report["flags"] if 'record "new" has no field "note"' in f]
+    assert len(stale) == contract_writes
+    assert all(f.startswith("after the last stage, this fails:") for f in stale)

@@ -9,7 +9,7 @@ from collections.abc import Callable
 import requests
 
 from . import tracing
-from .budget import BudgetExceeded, ReviewBudget
+from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
 
 
 class LLMError(RuntimeError):
@@ -93,6 +93,7 @@ class LLM:
             messages = history
         original = messages
         last_err = None
+        transport_failed = False
         for attempt in range(retries + 1):
             chat = {
                 "model": self.model,
@@ -102,8 +103,14 @@ class LLM:
                     "enable_thinking": self.reasoning_enabled,
                 },
             }
-            prompt = self._prompt_tokens(chat) if self.max_completion else 0
-            reserved = self.budget.begin_call(prompt, self.max_completion)
+            try:
+                prompt = self._prompt_tokens(chat) if self.max_completion else 0
+                reserved = self.budget.begin_call(prompt, self.max_completion)
+            except PreDispatchBudgetRefusal as exc:
+                if transport_failed:
+                    # Running an earlier draft would hide a failed generation request.
+                    raise BudgetExceeded(str(exc)) from exc
+                raise
             t0 = time.monotonic()
             usage = None
             content = ""
@@ -140,6 +147,7 @@ class LLM:
                 )
                 elapsed = round(time.monotonic() - t0, 3)
                 if resp.status_code != 200:
+                    transport_failed = True
                     last_err = call_err = f"HTTP {resp.status_code}: {resp.text[:500]}"
                     _record(transcript, attempt, messages, None, None, elapsed, last_err, False)
                     continue
@@ -160,6 +168,7 @@ class LLM:
                         reasoning, finish_reason)
                 valid = True
             except requests.RequestException as exc:
+                transport_failed = True
                 elapsed = round(time.monotonic() - t0, 3)
                 last_err = call_err = f"request failed: {exc}"
                 _record(transcript, attempt, messages, None, None, elapsed, last_err, False)

@@ -1,6 +1,6 @@
 # Phase 3 — Execute an eligible solo draft when an optional repair cannot start
 
-Status: Proposed
+Status: Implemented, off by default. Results are in the last section.
 
 Date: 2026-12-26
 
@@ -84,3 +84,54 @@ the relevant setup is comparable. Verify the probe on both controls before
 another live trial. Investigate C's deadlock and contract mismatch separately.
 Consider localized stage repair after replay evidence supports it. Defer
 specialists, training, GPU spending and new benchmarks.
+
+## Results (2026-12-26)
+
+No Qwen calls, no ARC jobs and no Saleor judge runs. Evidence is in
+`runs/phase3-repair-budget-VJHlIdnB/` (local). The replayed controller files have the same hashes
+as the committed ones.
+
+**Recovery works.** The replay reproduced all 14 recorded requests and their token counts. The runner
+was mocked, so this shows only what the controller does.
+
+| Arm | Tokens | Setting off | Setting on |
+|---|---:|---|---|
+| A | 110,000 | INCOMPLETE, 0 runner calls | the repaired draft reaches the runner once |
+| B | 100,348 | INCOMPLETE, 0 runner calls | INCOMPLETE, 0 runner calls: its SQL does not parse |
+| C | 96,634 | INCOMPLETE, 0 runner calls | the opening draft reaches the runner once |
+
+**The recovered plans are wrong.** Both failed the project's strict runner on 100,000 synthetic
+customers, so neither went to Saleor's tests. Recovery turned two INCOMPLETE reviews into two known
+failures. It did not produce a pass.
+
+| Arm | Run | Why it failed |
+|---|---|---|
+| A | `20261226-151407-staged` | The backfill was cut off on purpose and its rerun hit the 60 s limit. All 160 failed requests were customer creations in the old app (below). |
+| C | `20261226-151540-staged` | The first stage merges customers and hit the 60 s limit. It blocked a commit for 40 s; the limit is 1 s. |
+
+A's 160 errors come from the plan, not from the runner. Its trigger handles a new row only if
+`NEW IS NOT NULL`, which PostgreSQL makes true only when every column has a value. An event with an
+empty column gets `RETURN NULL`, so PostgreSQL drops it without an error. The old app then crashes on
+the missing result, always in `customer_account_created_event`. With that condition removed, the
+same insert succeeds on a throwaway database.
+
+**The stale-trigger check works on both controls.** With `MIGPROTO_DRY_RUN_CONTRACT_WRITES=1` the dry
+run flags move-columns B attempt 1 (`record "new" has no field "note"`) and stays clean on B attempt
+2, which passed. With the setting off, both look clean. One bad and one good plan is a small sample,
+and the check was designed on the bad one.
+
+**Move-columns C.** Two small database tests show how its failures can happen. The original timing is
+unknown.
+
+- Deadlock: an app edit holds the customer row while the backfill writes the profile first, and the
+  plan's trigger then updates the same customer. Each waits for the other.
+- Mismatch at the cutover: an app write that lands between the final copy and the final check makes
+  the plan's own check fail.
+
+**Tests.** All 755 pass, and so does the scripted agent loop. In a run split into parallel parts,
+`test_the_profile_describes_both_columns` lost its connection once and passed when its group ran
+alone: `db.create` closes every connection to the template it clones, and that test reads the template.
+Reviews running side by side read it the same way, so the same error is possible there.
+
+**Open.** Whether recovery helps the pass rate needs new reviews with and without the setting. The dry
+run does not look for triggers that drop inserts, as in arm A, or for lock order, as in move-columns C.

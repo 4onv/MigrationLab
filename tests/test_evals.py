@@ -1,6 +1,8 @@
 """Reading saved reviews and scoring them. Synthetic run folders only."""
 import json
 
+import pytest
+
 from migproto import evals
 
 PLAN = {"plan_id": "p1", "stages": []}
@@ -32,6 +34,19 @@ def write(tmp_path, files, events, summary=None, run_id="20261225-000000-agent-l
 def result(n, ok, failed=(), halted=None):
     return {"attempt": n, "plan_id": f"p{n}", "ok": ok, "halted": halted,
             "failed_checks": list(failed)}
+
+
+@pytest.mark.parametrize("enabled", [None, False, True])
+def test_review_preserves_opt_in_settings(tmp_path, enabled):
+    run = write(tmp_path, {}, [])
+    config_path = run / "events.jsonl"
+    config = json.loads(config_path.read_text())
+    keys = ("solo_repair_fallback", "dry_run_contract_writes")
+    if enabled is not None:
+        config.update(dict.fromkeys(keys, enabled))
+        config_path.write_text(json.dumps(config) + "\n")
+    settings = evals.read_review(run)["settings"]
+    assert {key: settings[key] for key in keys} == dict.fromkeys(keys, enabled)
 
 
 def solo_run(tmp_path):

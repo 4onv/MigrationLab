@@ -23,6 +23,9 @@ the last stage. The runner still decides; a clean dry run is not a pass.
 With MIGPROTO_DRY_RUN_RACE=1 as well, one customer is edited and one deleted while the copy stage
 runs, and the connection drops once (see dry_race.py).
 
+With MIGPROTO_DRY_RUN_CONTRACT_WRITES=1 and the facts enabled, each move-columns contract boundary
+after old-version retirement also exercises the new version's customer update.
+
 Not covered: application servers and their ORM writes, other concurrency, the retirement
 gate, and every runner check. The clone is dropped afterwards.
 """
@@ -46,6 +49,7 @@ MAX_BATCHES = 10_000
 FACTS = os.environ.get("MIGPROTO_DRY_RUN_FACTS", "") == "1"
 INSERTS = FACTS or os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
 RACE = os.environ.get("MIGPROTO_DRY_RUN_RACE", "") == "1"   # needs FACTS
+CONTRACT_WRITES = os.environ.get("MIGPROTO_DRY_RUN_CONTRACT_WRITES", "") == "1"   # needs FACTS
 # After the first SQL error, also try every later statement once, so that one dry run can report
 # several mistakes instead of one per model call.
 ALL_ERRORS = os.environ.get("MIGPROTO_DRY_RUN_ALL_ERRORS", "") == "1"
@@ -225,7 +229,8 @@ def _copy_customer(dbname: str) -> pgsql.Composed:
                      "RETURNING id").format(comma(names), comma(exprs))
 
 
-def probe_moved(dbname: str, table: str, point: str, old_runs: bool) -> tuple[list, list[str]]:
+def probe_moved(dbname: str, table: str, point: str, old_runs: bool, *,
+                touch_user: bool = False, update_only: bool = False) -> tuple[list, list[str]]:
     """One customer changed, created and deleted the way each version does it, when `note` and
     `language_code` move to `table`. Each write is rolled back. Returns the writes and the flags."""
     t = pgsql.Identifier(table)
@@ -240,6 +245,13 @@ def probe_moved(dbname: str, table: str, point: str, old_runs: bool) -> tuple[li
     def save(conn, args):   # the new version: UPDATE its row, or INSERT if there is none
         if not conn.execute(change, args).rowcount:
             conn.execute(upsert, args)
+
+    def new_change(conn, args):
+        if touch_user:
+            # A customer save updates the base row before writing its profile.
+            conn.execute("UPDATE account_user SET updated_at = clock_timestamp() WHERE id = %(id)s",
+                         args)
+        save(conn, args)
 
     def old_change(conn, args):
         conn.execute("UPDATE account_user SET note = %(note)s WHERE id = %(id)s", args)
@@ -256,9 +268,10 @@ def probe_moved(dbname: str, table: str, point: str, old_runs: bool) -> tuple[li
         conn.execute(pgsql.SQL("DELETE FROM {} WHERE user_id = %(id)s").format(t), args)
         old_delete(conn, args)
 
-    todo = [("the new version changes note and language_code", save, new_values, values),
-            ("the new version creates a customer", new_create, new_values, values),
-            ("the new version deletes a customer", new_delete, new_values, None)]
+    todo = [("the new version changes note and language_code", new_change, new_values, values)]
+    if not update_only:
+        todo += [("the new version creates a customer", new_create, new_values, values),
+                 ("the new version deletes a customer", new_delete, new_values, None)]
     if old_runs:
         todo += [("the new version changes note and language_code", save, old_values, values),
                  ("the new version creates a customer", new_create, old_values, values),
@@ -435,11 +448,13 @@ class _Facts:
             self.flags.append(f"after stage {sid}, {extra} rows in {self.sc.moved_to} belong to "
                               "no customer")
 
-    def moved_probe(self, found: dict, point: str) -> None:
+    def moved_probe(self, found: dict, point: str, *, touch_user: bool = False,
+                    update_only: bool = False) -> None:
         if self.sc.moved_to and self.pk and self.deployed:
             if not table_columns(self.dbname, self.sc.moved_to):
                 return   # `models` says so
-            writes, flags = probe_moved(self.dbname, self.sc.moved_to, point, not self.retired)
+            writes, flags = probe_moved(self.dbname, self.sc.moved_to, point, not self.retired,
+                                        touch_user=touch_user, update_only=update_only)
             found["writes"] += writes
             self.flags += flags
 
@@ -561,7 +576,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                 facts.moved_probe(found, point)
             return found
 
-        for st in plan["stages"]:
+        for index, st in enumerate(plan["stages"]):
             sid, kind = st["id"], st["kind"]
             entry = {"stage": sid, "kind": kind, "phase": st.get("phase")}
             report["stages"].append(entry)
@@ -616,6 +631,14 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                 facts.after_stage(sid, st.get("phase") or "deploy")
                 if race and sid == race.stage:
                     facts.flags += race.problems()
+                if (CONTRACT_WRITES and sc.moved_to and facts.deployed and facts.retired and
+                        kind == "sql" and st["phase"] == "contract" and
+                        index < len(plan["stages"]) - 1):
+                    point = f"after {sid}"
+                    found = {"point": point, "writes": []}
+                    facts.moved_probe(found, point, touch_user=True, update_only=True)
+                    if found["writes"]:
+                        report["probes"].append(found)
         if facts and facts.retired and not report["first_error"]:
             # The new version keeps writing after the last stage, with the table as it is now.
             found = probe(dbname, sc.change, "after the last stage")
@@ -624,7 +647,10 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                                              "every column the table has now")
             found.pop("skipped", None)
             facts.after_probe(found, "after the last stage")
-            facts.moved_probe(found, "after the last stage")
+            last_stage = plan["stages"][-1]
+            facts.moved_probe(found, "after the last stage",
+                              touch_user=(CONTRACT_WRITES and facts.deployed and
+                                          last_stage.get("phase") == "contract"))
             facts.models(variant.version, "after the last stage")
             facts.merged(race)
             report["probes"].append(found)

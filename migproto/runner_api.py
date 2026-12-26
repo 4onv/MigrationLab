@@ -18,7 +18,14 @@ from typing import Callable
 
 from . import lock, staged
 from .profile import render as render_profile, scenario_profile  # noqa: F401  (read-only S0 profile)
-from .preflight import FACTS as DRY_RUN_FACTS, INSERTS as DRY_RUN_INSERTS, RACE as DRY_RUN_RACE, ALL_ERRORS as DRY_RUN_ALL_ERRORS, dry_run  # noqa: F401  (pre-execution dry run and write probe, no verdict)
+from .preflight import (  # noqa: F401  (pre-execution dry run and write probe, no verdict)
+    ALL_ERRORS as DRY_RUN_ALL_ERRORS,
+    CONTRACT_WRITES as DRY_RUN_CONTRACT_WRITES,
+    FACTS as DRY_RUN_FACTS,
+    INSERTS as DRY_RUN_INSERTS,
+    RACE as DRY_RUN_RACE,
+    dry_run,
+)
 from .config import SEED_DB
 from .runlog import CONTRACT_VERSION, OUTCOMES, RunLog
 

@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from migproto.agents.budget import BudgetExceeded, ReviewBudget
+from migproto.agents.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
 from migproto.agents.request import load_review_request
 
 
@@ -27,11 +27,13 @@ def test_parallel_calls_share_allowances_and_reuse_unused_tokens():
 def test_server_ignoring_limit_stops_further_calls():
     budget = ReviewBudget(max_total_tokens=100)
     reserved = budget.begin_call(prompt=10, max_completion=20)
-    with pytest.raises(BudgetExceeded, match="server exceeded"):
+    with pytest.raises(BudgetExceeded, match="server exceeded") as overrun:
         budget.finish_call({"total_tokens": 31}, 0.1, reserved=reserved)
     assert budget.total_tokens == 31 and budget.reserved_tokens == 0
-    with pytest.raises(BudgetExceeded, match="server exceeded"):
+    assert type(overrun.value) is BudgetExceeded
+    with pytest.raises(BudgetExceeded, match="server exceeded") as next_call:
         budget.begin_call(prompt=10, max_completion=20)
+    assert type(next_call.value) is BudgetExceeded
 
 
 def test_default_request_is_backward_compatible():
@@ -63,16 +65,26 @@ def test_combined_call_and_token_budget():
     budget = ReviewBudget(max_model_calls=1, max_total_tokens=3)
     budget.begin_call()
     budget.finish_call({"prompt_tokens": 1, "completion_tokens": 2}, 0.5, valid=True)
-    with pytest.raises(BudgetExceeded, match="model-call budget"):
+    with pytest.raises(PreDispatchBudgetRefusal, match="model-call budget") as refusal:
         budget.begin_call()
+    assert refusal.value.limit == "model_calls"
     assert budget.snapshot()["valid_proposal_rate"] == 1.0
 
 
 def test_token_overrun_is_incomplete_condition():
     budget = ReviewBudget(max_total_tokens=2)
     budget.begin_call()
-    with pytest.raises(BudgetExceeded, match="token budget"):
+    with pytest.raises(BudgetExceeded, match="token budget") as overrun:
         budget.finish_call({"total_tokens": 3}, 0.1)
+    assert type(overrun.value) is BudgetExceeded
+
+
+def test_wall_time_takes_precedence_over_pre_dispatch_refusals():
+    budget = ReviewBudget(max_model_calls=0, max_total_tokens=0)
+    budget.started -= budget.max_wall_seconds
+    with pytest.raises(BudgetExceeded, match="wall-time budget") as expired:
+        budget.begin_call()
+    assert type(expired.value) is BudgetExceeded
 
 
 def test_scenario_request_uses_the_catalogue_change():
