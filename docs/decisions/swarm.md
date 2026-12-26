@@ -147,3 +147,23 @@ runner (`scripts/replay_candidates.py`).
   scenarios, no repair step. At 24,576, 22 of 24 calls hit the 30-minute timeout. Verdicts:
   `runs/sweep-20261225-thinking/replay.jsonl` (local only). The sweep measured planning calls, not
   whole reviews, and Saleor's tests were not run on these plans.
+
+## Trial on the rename case with the strict checks (2026-12-25)
+
+A trial, not the comparison above. Qwen3.8-27B-FP8 on one RTX 6000 (ARC), `rename-note` only,
+`MIGPROTO_STRICT=1` with 100,000 synthetic customers, thinking limit 8,192, 5 reviews each.
+
+| | Both judges passed | Passed on the first executed plan | Minutes (median) | Tokens (mean) |
+|---|---|---|---|---|
+| `solo` | 5 of 5 | 5 of 5 | 5.1 | 17,319 |
+| `swarm` version 2, 6 planners | 5 of 5 | 4 of 5 | 15.6 | 131,519 |
+
+- **The case is too easy to compare designs.** Both always pass, so it says nothing about quality.
+  Harder cases are needed; `docs/cases/move-columns.md` is the first.
+- The minutes are rough: solo and swarm reviews shared the GPU and the laptop for part of the time.
+- **Why rounds are slow:** in 5 of 30 first-round calls the server did not hold the thinking limit
+  (16,875 to 52,234 tokens instead of about 9,300), and a round waits for its slowest planner. The
+  cause is not known yet.
+- The runner's checks are ours. The second judge is Saleor's own account tests. Local records:
+  `runs/arc-batch-20261225-150344` (solo), `-150601`, `-150635`, `-152351` (swarm),
+  `runs/saleor-judge-20261225-strict-trials.jsonl`.
