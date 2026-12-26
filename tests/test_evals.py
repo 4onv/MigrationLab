@@ -38,7 +38,9 @@ def solo_run(tmp_path):
     error = {"first_error": {"stage": "s", "error": 'column "x" does not exist'}, "flags": []}
     return write(tmp_path, {
         "transcript-planner-1.json": [
-            call(False, "stage 's', sql[0]: PostgreSQL syntax error: near LIMIT"), call()],
+            call(False, "stage 's', sql[0]: PostgreSQL syntax error: near LIMIT"),
+            call() | {"messages": [{"role": "assistant", "content": "{}"}, {
+                "role": "user", "content": "The response was invalid (near LIMIT)."}]}],
         "planner-1.json": PLAN,
         "preflight-1.json": error,
         "transcript-planner-1-preflight.json": [call()],
