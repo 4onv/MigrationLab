@@ -1,6 +1,6 @@
 # Test case: merge duplicate customers
 
-**Status: rules approved by the owner on 2026-12-25; not built yet.** An AI proposed the 12 answers
+**Status: rules approved by the owner on 2026-12-25; being built.** An AI proposed the 12 answers
 and the suggestions for decisions A to F, and the owner approved them. All customers are synthetic. Never show this page to agents.
 
 ## The change
@@ -114,3 +114,22 @@ cannot write them, a rule is impossible and has to change before any model sees 
 - Agents also get the list of tables that link to customers, the same for solo and swarm. Today's
   facts do not include it, and without it the case would test guessing.
 - The checks, scripted sign-ups and orders, the bad plans above, and the proof runs.
+
+## Checked so far (2026-12-25)
+
+- **The new app version** (`patches/merge-duplicates/`): 1,087 of 1,098 Saleor account tests pass.
+  The 11 failures are all `test_email_case_sensitivity`, which first creates customers whose
+  emails differ only in capitals. The change removes that on purpose, so the second judge has to
+  skip this one test for this case, for both app versions, and say so next to the results.
+- **Row 8 is possible, but not with the obvious plan.** Two designs were tried on a throwaway
+  copy (245 customers, one duplicate pair) while another session saved an order for the removed
+  customer, before and during the merge:
+
+  | Design | The order |
+  |---|---|
+  | Lock both customers, move the links, delete the duplicate | fails with a foreign key error, both times |
+  | Triggers send new links to the customer who stays; the duplicate is only marked, and deleted at the end | saved for the right customer, both times |
+
+  Not tested yet: 100,000 customers, real app requests, sign-ups, an interrupted merge, and a
+  second good design.
+- **Risk:** the case may be too hard for the small model, which would not separate the designs either.
