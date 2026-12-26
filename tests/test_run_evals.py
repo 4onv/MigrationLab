@@ -70,3 +70,10 @@ def test_sql_that_does_not_parse_is_named_so_even_without_a_retry():
              "stage 's', sql[0]: PostgreSQL syntax error: syntax error at or near \";\""}
     row = run_evals.grade({"id": "a", "kind": "k", "scenario": "s"}, reply, {}, None)
     assert row["result"] == "sql_does_not_parse"
+
+
+def test_the_reply_is_saved_so_a_clean_plan_can_be_run_later():
+    reply = {"schema_valid": True, "response": '{"plan_id": "p"}'}
+    row = run_evals.grade({"id": "a", "kind": "k", "scenario": "s"}, reply, {"plan_id": "p"},
+                          lambda *_: {"first_error": None, "flags": []})
+    assert row["result"] == "clean" and row["response"] == '{"plan_id": "p"}'

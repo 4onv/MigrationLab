@@ -51,3 +51,20 @@ checks, so clean does not mean PASS.
 Limits: these are development cases, cut from the cases we tune on. The prompts are frozen, so they
 compare models, serving and sampling, not new prompt wording. Whether they predict the result of a
 whole review is not known yet.
+
+## First baseline (2026-12-26)
+
+Every case once, `qwen3.8-27b`, thinking limit 8,192, with the race and all SQL errors in the dry run.
+7 of 33 replies gave a plan with a clean dry run. One reply per case is a rough starting point: repeat
+the cases before calling a small change an improvement.
+
+| Case kind | merge-duplicates | move-columns | rename-note |
+|---|---|---|---|
+| First plan | 0 of 1 | 0 of 1 | 0 of 1 |
+| Unusable reply | 0 of 4 | 0 of 4 | 3 of 4 |
+| Dry run problem | 0 of 4 | 2 of 4 | 1 of 1 |
+| Failed run | 1 of 3 | 0 of 4 | 0 of 2 |
+
+The grades are in `runs/evals/20261226-baseline.jsonl` (local, not in git). This run did not save the
+replies, so the one clean merge-duplicates plan could not be run through the full checks. The tool
+saves them now.

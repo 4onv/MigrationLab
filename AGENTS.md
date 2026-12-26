@@ -6,7 +6,7 @@ Instructions for humans and coding agents working in this repository. Saleor's o
 
 A migration reviewer that generates and revises staged migration plans, executes them against old and new Saleor application versions running side by side, and records evidence scoped to each application version and database state. Saleor already tests migration compatibility upstream (`.github/workflows/test-migrations-compatibility.yml` applies a PR's migrations, then runs the base branch's tests). Our contribution is generating and revising staged plans from execution evidence gathered while old and new versions coexist.
 
-## Current direction (2026-12-25)
+## Current direction (2026-12-26)
 
 Read this first. Where an older section disagrees, this one wins.
 
@@ -16,7 +16,7 @@ Read this first. Where an older section disagrees, this one wins.
 - **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. The Brev sections are kept as a record only. Keep the files in `scripts/brev/`: `scripts/arc/run_batch.py` reuses the batch logic in `supervise.py` (local mode, which never contacts Brev), and the scoring and export scripts import `score_scenarios.py`.
 - **Ask first** before using meaningful compute, storage or credits. Commit locally at good checkpoints; do not push unless asked.
 - **Do not overwrite** earlier results, or delete environments, caches or model weights to free space.
-- **Results so far:** 20 Qwen pilot reviews (`docs/results-qwen-pilots.md`), too few to rank designs. The comparison rules in `docs/decisions/swarm.md` were written before the runs. No large reference model has been run.
+- **Results so far:** on rename and move-columns, `solo` and `swarm` both pass 5 of 5 and `solo` uses far fewer tokens. On merge-duplicates none of 25 reviews passed. Rules (written before the runs) and results are in `docs/decisions/swarm.md`; `solo` stays the default. The first 20 pilots are in `docs/results-qwen-pilots.md`. No large reference model has been run.
 - **The judge is ours.** The checks that decide PASS or FAIL, and the scenarios, were written in this project. They are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`docs/saleor-judge.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner. Never show their results to agents.
 
 ## Current verified scope
@@ -36,7 +36,7 @@ Read this first. Where an older section disagrees, this one wins.
   - K: `roles` 11/18 vs `single` 11/18, p = 1.0. K includes the schema/data profile, the repeated-failure notice and the pre-execution dry run.
 
   Descriptively, in K `roles` used about half the tokens per matched review (156k vs 291k). A comparison with one big model has not been measured (KB was not run). See `docs/results.md`. Local 4B stand-in runs are separate and measure nothing about Lightning (`docs/local-standin-runs.md`).
-- **Tests:** `uv run pytest` collects 677 tests (2026-12-25): 208 in `tests/agents`, 124 in `tests/memory`, 68 in `tests/gym`, and 277 runner and script tests directly in `tests/`.
+- **Tests:** `uv run pytest` collects 721 tests (2026-12-26): 224 in `tests/agents`, 124 in `tests/memory`, 68 in `tests/gym`, and 305 runner and script tests directly in `tests/`.
 - **Evidence store and review UI (Avritti, merged through `integrate/memory-ui`):**
   - **Fixtures:** ingesting the four `examples/` fixtures reproduces their `summary.json` facts. For `scripted-sync-failure` at `deploy_new`, every old-writer/new-reader case fails and every new-writer/old-reader case passes.
   - **v1 records and Mahek's controller output** (structured claims, plan lineage, review request, budgets): unit tests use synthetic fixtures in `tests/memory/fixtures/`. Real local runs were also ingested by hand: in scripted run `20261017-165715` all 64 checks carry v1 scope across attempts `a1` and `a2`, and the tester claim's 9 evidence IDs all resolve.
@@ -80,6 +80,7 @@ Read this first. Where an older section disagrees, this one wins.
 | `migproto/memory/retrieval.py` | `prior_evidence(change, model=, scenario=)` for the controller: earlier agent runs of the same model and change only, never `examples/` or scripted runs | Avritti (Mahek wires the call) |
 | `migproto/ui/server.py`, `review.py`, `chat.py`, `tools.py`, `static/` | `migproto ui`: read-only Replay pages, evidence chat, and Run Review jobs through `agents.controller.run_review` under `migproto.lock`. The Batches page lists `runs/brev-batch-*` only, not `runs/arc-batch-*`. See `docs/ui.md` | Avritti |
 | `gym/` | NeMo Gym resources server wrapping the runner (`gym/resources_server/`, nemo-gym 0.7.0), frozen tasks (`gym/tasks/`), runner-backed verify (`gym/migration_review/`). Implemented, not run against a NeMo Gym trainer; see `gym/README.md` | Harsha |
+| `migproto/evals.py`, `scripts/export_traces.py`, `scripts/run_evals.py`, `docs/evals/` | scores and eval cases from saved reviews, a local traces page, and the upload to Langfuse. Never show the scores or cases to agents | Harsha |
 | `docs/serving-arc.md`, `docs/results-qwen-pilots.md`, `docs/rescored-2/` | current: serving Qwen on ARC, pilot results, scores on separate axes | Harsha |
 | `docs/serving.md`, `docs/results.md`, `docs/model-inventory.md` | Nemotron serving record, its measured results, model and parameter inventory (no Qwen entry yet) | Mahek |
 | `dataset/`, `demo/`, `render.yaml` | published Lightning reviews and scenarios (`scripts/export_dataset.py`), and the hosted read-only UI with its bundled runs (`scripts/export_demo_runs.py`) | Harsha |
@@ -118,7 +119,7 @@ uv run migproto staged --plan proposals/scripted/plan_v2.json   # about 31 s, an
 uv run migproto agent-loop --proposals scripted # no model needed, about 55 s
 uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]   # live model, see configuration
 uv run migproto all [--skip-pytest]             # setup + baseline + unsafe + scripted loop
-uv run pytest                                   # 677 tests, needs local Postgres for trigger tests
+uv run pytest                                   # 721 tests, needs local Postgres for trigger tests
 uv run pytest -q tests/memory                   # 124 memory/UI tests, no Docker or Postgres needed
 uv run migproto ui [--port 8765] [--db PATH] [--host H --read-only]   # Replay UI at http://127.0.0.1:8765/ (reads examples/ and runs/); render.yaml hosts it read-only
 ```

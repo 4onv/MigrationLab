@@ -268,3 +268,40 @@ While the trial above ran, we found that our own setup wasted much of its budget
 **Arms:** `solo` and `swarm` version 2 with 6 planners, 5 reviews each, everything else as above.
 Version 3 is left out: on a case where no plan is clean, it also uses the whole budget, and it is slower.
 **Reading it:** as above. The four changes come together, so the trial cannot say which one helped.
+
+### Results of both merge-duplicates trials (2026-12-26)
+
+**No design solved the case: 0 of 25 counted reviews passed.** By the rules above, the case is too hard
+for this model to compare the designs, and it says nothing about which one is better.
+
+| Trial | Design | Passed | Plans executed | Ran to the end | Minutes per review | Usable replies |
+|---|---|---|---|---|---|---|
+| First | `solo` | 0 of 5 | 6 | 1 | 14 to 75 | 36 of 58 (62%) |
+| First | `swarm` version 2 | 0 of 5 | 5 | 1 | 25 to 56 | 59 of 115 (51%) |
+| First | `swarm` version 3 | 0 of 5 | 8 | 0 | 59 to 100 | 54 of 90 (60%) |
+| Second | `solo` | 0 of 5 | 9 | 3 | 47 to 65 | 47 of 57 (82%) |
+| Second | `swarm` version 2 | 0 of 5 | 5 | 1 | 30 to 60 | 59 of 111 (53%) |
+
+A reply is usable when it keeps the plan rules and its SQL parses. 23 reviews stopped because their
+450,000 tokens were used up, one (version 3) because of the 90 minutes, and one (`solo`) after three
+unusable replies in a row. One more `solo` review crashed on our own bug; it is not counted and was replaced.
+The first and last columns of the two trials cannot be compared as a clean experiment: four things
+changed together. The judge is ours. Saleor's own tests were not run, because no plan passed.
+
+**What goes wrong:**
+
+- 216 plans were dry-run in these reviews and none was clean. (One of 12 eval replies was, see
+  `docs/evals/README.md`; it was not run through the full checks.) Our two known good plans are clean in the same dry run,
+  so a clean result is possible.
+- 5 reviews had a plan that ran to the end and broke a single rule: 3 `solo`, 2 `swarm` version 2.
+  In 4 of the 5 it was the same rule: the old app saves an order for a customer while the merge deletes
+  that customer.
+- The dry run does find that problem. In `20261226-050002` it said so in 6 dry runs over two
+  plans, and the model did not solve it. More feedback of the same kind is unlikely to help.
+- After our faults were removed, `solo` wrote more usable replies. The swarm did not: 40 of its 111
+  replies had SQL that does not parse.
+- The swarm spends most of its budget on the first round, so it executed one plan per review.
+  `solo` executed up to two.
+
+**Decision:** `solo` stays the default. Version 3 stays available and is off by default: it was slower
+and did not pass here. Do not repeat this case with these designs and this model.
