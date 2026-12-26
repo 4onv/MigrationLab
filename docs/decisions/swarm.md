@@ -197,6 +197,10 @@ A trial, not the comparison above. Same model, GPU type and settings as the rena
   the rule in the rename case's words ("note" instead of "note and language"). This touched 4
   reviews: solo `20261225-173252`, swarm `-175942`, `-190528` and `-192754`. All four still passed.
   Fixed in `4f7c69f`.
+- **Two more flaws found later.** The server's closing sentence sometimes switched the thinking limit
+  off (`docs/serving-arc.md`), which costs a swarm round more, because it waits for its slowest
+  planner. And solo ran its fixes after a dry run unchecked, while the swarm's fixes were dry-run
+  again. Both designs still passed 5 of 5; the minutes and tokens above include these effects.
 - The runner's checks are ours. The second judge is Saleor's own account tests. Local records:
   `runs/arc-batch-20261225-170849` (solo), `-175925`, `-175928`, `-192736` (swarm), `-170852`,
   `-170855` (not counted), `runs/saleor-judge-20261225-move-columns-trial.jsonl` and

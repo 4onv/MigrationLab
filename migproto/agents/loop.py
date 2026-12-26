@@ -54,6 +54,9 @@ SWARM_SHARE = os.environ.get("MIGPROTO_SWARM_SHARE", "1") == "1"
 # look for a working plan before giving up. Needs MIGPROTO_DRY_RUN_FACTS=1 to be useful.
 SWARM_V2 = os.environ.get("MIGPROTO_SWARM_V2", "") == "1"
 DRY_RUNS_AT_ONCE = 3
+# How often per round a plan with a known problem is fixed before anything is executed, in `solo`
+# and `swarm` version 2 alike. Every fix but solo's last one is dry-run again.
+DRY_RUN_FIXES = int(os.environ.get("MIGPROTO_DRY_RUN_FIXES", "1"))
 # Say in every topology's prompt that the change must take effect. The runner does not check it.
 STATE_GOAL = os.environ.get("MIGPROTO_STATE_GOAL", "") == "1"
 GOAL = ("Goal: after your last stage the change under review is really in effect for data written "
@@ -396,6 +399,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "strict_rows": STRICT_ROWS if STRICT else None,
             "dry_run_facts": runner_api.DRY_RUN_FACTS if llm else None,
             "dry_run_race": runner_api.DRY_RUN_RACE if llm else None,
+            "dry_run_fixes": DRY_RUN_FIXES if topology in {"solo", "swarm"} else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,
             "repeat_notice": REPEAT_NOTICE if llm else None,
@@ -871,19 +875,25 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
             log.event("revision_invalid", provenance=prov, attempt=attempt,
                       parent_plan_id=parent, error=str(exc)[:500])
             return result, f"revision invalid: {exc}"
-        report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj))
-        log.write_json(f"agents/preflight-{attempt}.json", report)
-        log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
-                  first_error=report["first_error"], msg="dry run of the plan (not a verdict)")
-        # With MIGPROTO_DRY_RUN_FACTS the report names its problems, so a clean one needs no call.
-        if (swarm.problems(report) if "flags" in report else
-                report["first_error"] or any(p.get("writes") for p in report["probes"])):
+        for fix in range(1, DRY_RUN_FIXES + 1):
+            again = f"-{fix}" if fix > 1 else ""
+            report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj))
+            log.write_json(f"agents/preflight-{attempt}{again}.json", report)
+            log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
+                      first_error=report["first_error"], problems=swarm.problems(report),
+                      msg="dry run of the plan (not a verdict)")
+            # With MIGPROTO_DRY_RUN_FACTS the report names its problems, so a clean one needs no
+            # call.
+            if not (swarm.problems(report) if "flags" in report else
+                    report["first_error"] or any(p.get("writes") for p in report["probes"])):
+                break
             try:
-                plan_obj = ask(f"planner-{attempt}-preflight", attempt,
+                plan_obj = ask(f"planner-{attempt}-preflight{again}", attempt,
                                solo.after_dry_run(report))
             except (LLMError, plans.PlanError) as exc:
                 log.event("preflight_fix_invalid", provenance=prov, attempt=attempt,
                           plan_id=plan_obj["plan_id"], error=str(exc)[:500])
+                break
         log.event("proposal", provenance=prov, role="planner", attempt=attempt,
                   plan_id=plan_obj["plan_id"], solution_origin=solution_origin,
                   parent_plan_id=parent, recommendation=plan_obj.get("recommendation"))
@@ -959,9 +969,9 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                 "planners": c["planners"], "plan": c["plan"], "dry_run": c["report"]})
         return candidates
 
-    def repair_job(c: dict, rnd: int):
+    def repair_job(c: dict, rnd: int, again: str):
         client, i = copy.copy(llm), c["planners"][0] - 1
-        return lambda: call(f"planner-{rnd}-{i + 1}-repair", roles.plan, investigation,
+        return lambda: call(f"planner-{rnd}-{i + 1}-repair{again}", roles.plan, investigation,
                             client=client, focus=swarm.focus(i, persist=True),
                             preflight=c["report"], previous=c["plan"], **plan_kwargs)
 
@@ -1011,13 +1021,24 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                 if agreed:
                     size = len(wave)
                     break
-        if SWARM_V2 and not spent and options and swarm.problems(options[0]["report"]):
+        for fix in range(1, DRY_RUN_FIXES + 1):
+            if not (SWARM_V2 and not spent and options and swarm.problems(options[0]["report"])):
+                break
             # Every plan has a known problem: each planner sees its own dry run and fixes it
-            # before anything is executed (one wave per round).
+            # before anything is executed. Later waves fix the better half of the newest plans.
+            again = f"-{fix}" if fix > 1 else ""
             broken = [c for c in options if swarm.problems(c["report"])]
+            if fix > 1:
+                newest = {swarm.fingerprint(p["plan"]) for p in
+                          {p["planner"]: p for p in proposed}.values()}
+                broken = [c for c in broken if c["key"] in newest]
+                broken = broken[:(len(broken) + 1) // 2]
+                if not broken:
+                    break
             log.event("swarm_repair", provenance=prov, round=rnd, plans=len(broken),
                       msg="no plan had a clean dry run; its planner fixes each one first")
-            for c, (obj, exc) in zip(broken, _parallel([repair_job(c, rnd) for c in broken], True)):
+            for c, (obj, exc) in zip(broken, _parallel([
+                    repair_job(c, rnd, again) for c in broken], True)):
                 if exc is None:
                     proposed.append({"planner": c["planners"][0], "plan": obj})
                 elif isinstance(exc, BudgetExceeded):

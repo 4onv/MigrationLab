@@ -91,3 +91,21 @@ def test_solo_sees_as_much_evidence_as_the_swarm():
     assert "note lost" in solo.after_dry_run(long)
     evidence = {"stages": "s" * 20_000, "failed_checks": ["the last fact"]}
     assert "the last fact" in solo.after_failure(evidence, 1, 1, None)
+
+
+def test_solo_checks_its_fixes_as_often_as_allowed(monkeypatch, tmp_path):
+    monkeypatch.setattr(loop, "DRY_RUN_FIXES", 3)
+    monkeypatch.setattr(roles, "gather_hits", lambda *a, **k: [])
+    todo = [{**report(), "flags": ["one"]}, {**report(), "flags": ["two"]}, {**report(), "flags": []}]
+    monkeypatch.setattr(runner_api, "dry_run", lambda *a: todo.pop(0))
+    runs, fake = _runner([0])
+    monkeypatch.setattr(staged, "run", fake)
+    llm = SoloLLM()
+    log = RunLog("t", root=tmp_path)
+    loop.run_review(log, "llm", llm=llm, request={
+        "change": {"description": "rename note"}, "agent_topology": "solo"})
+    assert [name for name, _ in llm.calls] == ["planner-1", "planner-1-preflight",
+                                               "planner-1-preflight-2"]
+    assert todo == [] and len(runs) == 1      # the plan that runs has a clean dry run
+    assert {"preflight-1.json", "preflight-1-2.json", "preflight-1-3.json"} <= {
+        p.name for p in (log.dir / "agents").iterdir()}

@@ -42,6 +42,28 @@ The Python is self-contained because ARC nodes do not all have the same system P
    runner machine. Never commit the key.
 5. Run reviews with `scripts/arc/run_batch.py` (see its `--help`).
 
+## The thinking limit (found 2026-12-25)
+
+Until this date the server closed the thinking with a sentence ("I have to give the answer based on
+the thinking so far." plus `</think>` and a blank line). In vLLM 0.27.1 that breaks in two ways:
+
+- The limit ends the thinking only when the **whole** text was produced. Draft tokens (MTP) garble a
+  word of it, and then there is no limit any more. One call ran to 53,869 tokens and returned nothing.
+- Our JSON grammar starts at `</think>` and refuses the blank line after it: HTTP 500.
+
+Now it closes with `</think>` alone, one token. Test with real prompts of the merge-duplicates case,
+limit 1,024 tokens:
+
+| Closing text | Draft tokens | Requests | Limit held and JSON came back |
+|---|---|---|---|
+| Sentence | off | 12 | 0 (12 times HTTP 500) |
+| `</think>` | on | 24 | 24 |
+| `</think>` | off | 24 | 24 |
+
+With the sentence and draft tokens on, a test of 12 requests did not finish within 110 s. In the
+earlier rename trial 5 of 30 first-round calls missed the limit. That trial and the move-columns
+trial used the sentence, so their minutes and tokens include such calls.
+
 ## Remove everything
 
 Stop the job first, then run this from a compute node, not the login node:

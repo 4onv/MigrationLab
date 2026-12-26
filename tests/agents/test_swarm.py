@@ -344,3 +344,38 @@ def test_broken_rules_survive_a_long_dry_run_report(v2):
     llm = SwarmLLM(lambda rnd, n: add("a"))
     v2(llm, [1, 1, 1], dry=lambda p: {**flagged("note lost"), "stages": [{"id": "s" * 40_000}]})
     assert "note lost" in llm.prompts["planner-1-1-repair"]
+
+
+def test_v2_repairs_again_while_allowed_and_only_the_better_half(v2, monkeypatch):
+    monkeypatch.setattr(loop, "DRY_RUN_FIXES", 3)
+
+    class LLM(SwarmLLM):
+        def __copy__(self):
+            new = object.__new__(LLM)
+            new.__dict__.update(self.__dict__)
+            return new
+
+        def chat_json(self, system, user, transcript, validator=None, **k):
+            if "-repair" not in self.trace_name:
+                return super().chat_json(system, user, transcript, validator)
+            with self.lock:
+                self.prompts[self.trace_name] = user
+            planner = self.trace_name.split("-")[2]
+            fixed = "done" if self.trace_name.endswith("repair-2") else "half"
+            return validator(copy.deepcopy(plan(add(f"{fixed}{planner}"))))
+
+    llm = LLM(lambda rnd, n: add(f"c{n}"))
+    _, executed, _, events = v2(llm, [0], dry=lambda p: flagged(
+        *([] if "done" in p["stages"][0]["sql"][0] else ["note lost"])))
+    assert "done" in executed[0][0] and len(executed) == 1
+    waves = [e["plans"] for e in events if e["kind"] == "swarm_repair"]
+    assert waves == [4, 2]                     # each planner's newest plan, then the better half
+    again = next(u for k, u in llm.prompts.items() if k.endswith("repair-2"))
+    assert "half" in again                     # it repairs its own last fix
+
+
+def test_agents_are_told_the_size_limits():
+    from migproto import plans
+    from migproto.agents import facts
+    assert f"at most {plans.MAX_STAGES} stages" in facts.PLAN_SCHEMA_TEXT
+    assert f"at most {plans.MAX_STATEMENTS} strings" in facts.PLAN_SCHEMA_TEXT

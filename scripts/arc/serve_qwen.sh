@@ -30,7 +30,7 @@ VLLM_API_KEY=$(cat "$KEY_FILE"); export VLLM_API_KEY
 FLAGS=(
   --served-model-name "$SERVED_NAME"
   --host 127.0.0.1 --port "$PORT"
-  --max-model-len "${MAX_MODEL_LEN:-65536}" --max-num-seqs "${MAX_NUM_SEQS:-32}"
+  --max-model-len "${MAX_MODEL_LEN:-131072}" --max-num-seqs "${MAX_NUM_SEQS:-32}"
   --gpu-memory-utilization 0.90
   --reasoning-parser qwen3
   --enable-prefix-caching --enable-prompt-tokens-details
@@ -42,9 +42,9 @@ FLAGS=(
 MTP_TOKENS=${MTP_TOKENS:-5}
 [ "$MTP_TOKENS" -gt 0 ] && FLAGS+=(
   --speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":$MTP_TOKENS}")
-# At the thinking limit, close the thought with a sentence instead of cutting it off mid-word.
-[ "${SOFT_STOP:-1}" = 1 ] && FLAGS+=(--reasoning-config
-  '{"reasoning_start_str":"<think>","reasoning_end_str":"\n\nI have to give the answer based on the thinking so far.\n</think>\n\n"}')
+# The thinking limit closes with the parser's own "</think>", one token. A closing sentence broke it
+# (docs/serving-arc.md): vLLM 0.27.1 ends the thinking only on the whole text, which draft tokens
+# garble, and the JSON grammar refuses anything after "</think>".
 [ -n "${EXTRA_FLAGS:-}" ] && FLAGS+=($EXTRA_FLAGS)
 
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)

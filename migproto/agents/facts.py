@@ -143,7 +143,9 @@ def _check_lines(sc: scenarios.Scenario) -> list[str]:
     return lines
 
 
-PLAN_SCHEMA_TEXT = """\
+PLAN_SCHEMA_TEXT = f"""\
+Limits: at most {plans.MAX_STAGES} stages, and at most {plans.MAX_STATEMENTS} strings in one "sql" list.
+""" + """\
 Plan JSON schema (unknown keys are rejected):
 {
   "plan_id": "short-id",
