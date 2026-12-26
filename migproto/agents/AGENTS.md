@@ -49,7 +49,7 @@ Main opt-in review settings, off unless set (`docs/decisions/swarm.md` and the t
 - `MIGPROTO_LLM_THINKING_BUDGET`: thinking tokens per call
 - `MIGPROTO_SCHEMA_PROFILE=1`, `MIGPROTO_STATE_GOAL=1`: give agents the table profile, and the stated goal
 - `MIGPROTO_PREFLIGHT=1`, `MIGPROTO_DRY_RUN_FACTS=1`: dry run for `roles` and `single`, and the dry-run version that tests the runner's stated rules
-- `MIGPROTO_STRICT=1`, `MIGPROTO_STRICT_ROWS` (default 100000): also judge plans by the strict checks of the rename case and tell the agents those rules (`strict.rules`). Agents see which rule broke and what happened, never the expected answers (`strict.feedback`). `MIGPROTO_LARGE_RUNS=2` lets two such runs share the database
+- `MIGPROTO_STRICT=1`, `MIGPROTO_STRICT_ROWS` (default 100000): also judge plans by the strict checks of the case (the rename cases and `move-columns`; other scenarios are refused) and tell the agents those rules (`strict.for_scenario(...).rules`). Agents see which rule broke and what happened, never the expected answers (`strict.feedback`). `MIGPROTO_LARGE_RUNS=2` lets two such runs share the database
 - `MIGPROTO_SWARM_V2=1`, `MIGPROTO_SWARM_SIZE`: swarm version 2, and the number of planners (default 6)
 
 ## Tests

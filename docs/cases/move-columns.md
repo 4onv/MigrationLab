@@ -1,6 +1,7 @@
 # Test case: move columns to a new table
 
-**Status: approved by the owner on 2026-12-25.** The checks are not built yet. An AI proposed the 12
+**Status: approved by the owner on 2026-12-25.** The checks are built and proven
+(`move-columns-proof.md`). An AI proposed the 12
 answers and the suggestions for decisions A to D, and the owner approved them. All customers are synthetic.
 
 ## The change
@@ -87,8 +88,9 @@ column is what the new table should hold for that customer once everything is fi
 
 At least two good plans that work differently must pass, five times each on different data.
 
-## Still to be built
+## Where it is
 
-- A new version of the app that uses the new table, and a plan runner that also checks the
-  language and deletions. Today it only follows notes.
-- Checks for the rows above, then the same proof as for the rename.
+- The new app version: `patches/move-columns/`. It passes Saleor's own account tests.
+- The checks: `migproto/strict_move.py`. Run one plan with
+  `uv run migproto staged --scenario move-columns --strict --plan FILE`.
+- The proof: [move-columns-proof.md](move-columns-proof.md). Never show it, or this page, to agents.
