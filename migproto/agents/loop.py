@@ -33,6 +33,7 @@ SCHEMA_PROFILE = os.environ.get("MIGPROTO_SCHEMA_PROFILE", "") == "1"
 # Configuration J: say which failures (check name or identical error text) the latest attempt
 # repeated from the attempt before it.
 REPEAT_NOTICE = os.environ.get("MIGPROTO_REPEAT_NOTICE", "") == "1"
+SOLO_COMPACT = os.environ.get("MIGPROTO_SOLO_COMPACT", "") == "1"
 # Configuration K: before each runner execution, dry-run the plan on a throwaway S0 copy (SQL
 # stages, deploy migration, scripted-write probe) and give the planner one chance to fix it.
 PREFLIGHT = os.environ.get("MIGPROTO_PREFLIGHT", "") == "1"
@@ -384,6 +385,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
         solution_origin = "generated" if llm else "scripted"
         preflight = {"solo": DRY_RUN_FIXES > 0, "swarm": True, "parallel": None}.get(
             topology, PREFLIGHT)
+        history_policy = {"single": single.POLICY, "solo": solo.POLICY if SOLO_COMPACT else None}
         config = {
             "source": source,
             "topology": topology,
@@ -396,7 +398,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "budget": budget.snapshot(),
             "solution_origin": solution_origin,
             "scenario": scenario_id,
-            "history_compaction": single.POLICY if topology == "single" and llm else None,
+            "history_compaction": history_policy.get(topology) if llm else None,
             "parallel_planners": PARALLEL_PLANNERS if topology == "parallel" else None,
             "swarm_size": SWARM_SIZE if topology == "swarm" else None,
             "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
@@ -480,13 +482,12 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
                 STRICT_ROWS)
         plan_kwargs["scenario"] = test_kwargs["scenario"] = scenario
 
-        def call(role: str, fn, *args, client: LLM | None = None, **kwargs):
+        def call(role: str, fn, *args, client: LLM | None = None, compaction=None, **kwargs):
             client = client or llm
             if client:
                 client.trace_name = role
             transcript_role = "single" if memory is not None else role
             tx = transcripts.setdefault(transcript_role, [])
-            compaction = None
             if memory is not None:
                 history, compaction = memory.begin()
                 kwargs.update(history=history, system=single.SYSTEM)
@@ -496,7 +497,8 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             finally:
                 if memory is not None:
                     memory.end(role)
-                    for record in tx[first:]:   # auditable: which turns this call replaced
+                if compaction is not None:
+                    for record in tx[first:]:
                         record["history_compaction"] = compaction
                 log.write_json(f"agents/transcript-{transcript_role}.json", tx)
             log.write_json(f"agents/{role}.json", out)
@@ -860,17 +862,22 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
     if llm is None:
         raise ValueError("topology solo needs a live model")
     messages: list[dict] = []
-    args = {"history": messages, "validator": plan_kwargs["validator"],
-            "schema": plan_kwargs["schema"]}
+    initial = solo.first(plan_kwargs["scenario"],
+                         plan_kwargs.get("contract", roles.PLAN_CONTRACT), hits)
+    history: list[dict] = []
+    best = None
 
-    def ask(name: str, attempt: int, message: str) -> dict:
-        obj = _tag(call(name, roles.solo_plan, message, solo.SYSTEM, **args), attempt)
+    def ask(name: str, attempt: int, message: str, draft: dict | None = None) -> dict:
+        prefix, compaction = messages, None
+        if SOLO_COMPACT:
+            prefix, compaction = solo.compact(initial, history, best, draft)
+        obj = _tag(call(name, roles.solo_plan, message, solo.SYSTEM, history=prefix,
+                        compaction=compaction, validator=plan_kwargs["validator"],
+                        schema=plan_kwargs["schema"]), attempt)
         _validate_plan(obj, sfacts, log, prov, attempt)
         return obj
 
-    message = solo.first(plan_kwargs["scenario"],
-                         plan_kwargs.get("contract", roles.PLAN_CONTRACT), hits)
-    history: list[dict] = []
+    message = initial
     parent = result = None
     preflight_checks = DRY_RUN_FIXES + 1 if DRY_RUN_FIXES > 0 else 0
     for attempt in range(1, budget.max_revisions + 2):
@@ -898,7 +905,7 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
                 break
             try:
                 plan_obj = ask(f"planner-{attempt}-preflight{again}", attempt,
-                               solo.after_dry_run(report))
+                               solo.after_dry_run(report), draft=plan_obj)
             except (LLMError, plans.PlanError) as exc:
                 log.event("preflight_fix_invalid", provenance=prov, attempt=attempt,
                           plan_id=plan_obj["plan_id"], error=str(exc)[:500])
@@ -939,6 +946,7 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         message = solo.after_failure(
             _evidence(result, failures), best["record"]["attempt"], attempt,
             _repeated(history[-1], history[-2]) if REPEAT_NOTICE and len(history) > 1 else None)
+        history[-1]["feedback"] = message
     return result, None
 
 

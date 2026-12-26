@@ -316,3 +316,26 @@ The 25 reviews used 11,750,609 reported tokens across 430 calls, with four calls
 data. The 23 reviews that exceeded 450,000 reported tokens used 1,039,892 tokens above their
 individual limits in total. The dry run is advisory. The project's runner passed 0 of 25 reviews,
 so none advanced to Saleor's own tests.
+
+## Compact solo history and retries (2026-12-26)
+
+Two independent settings default to off. `MIGPROTO_SOLO_COMPACT=1` keeps the original request
+and code hits, the best and latest executions with their runner feedback, and the current draft
+with its dry-run feedback. A tie for best goes to the latest attempt. Plans use the controller's
+validated JSON with the actual stage and plan IDs. `MIGPROTO_LLM_COMPACT_RETRIES=1` keeps only
+the latest invalid reply and correction within a request. A reply cut off at the output limit
+becomes a request for a shorter complete answer. Full transcripts stay on disk.
+
+Offline replay used the 20 counted strict Qwen `solo` reviews above, excluding the runs in
+`docs/evals/not-counted.json`. For each saved planner request, keep the recorded replies and
+feedback fixed and sum the lengths of the message contents sent, including retries.
+
+| Scenario | Calls | Original characters | Compact history only | Compact retries only | Both |
+|---|---:|---:|---:|---:|---:|
+| rename-note | 7 | 78,434 | 78,067 | 78,434 | 78,067 |
+| move-columns | 13 | 359,917 | 334,852 | 359,917 | 334,852 |
+| merge-duplicates | 110 | 11,989,210 | 5,973,160 | 11,515,598 | 5,499,548 |
+
+The combined reduction on merge-duplicates was 54.1% of prompt characters. The largest request
+fell from 494,840 to 103,615 characters. Live replies, token usage, prefix-cache reuse, elapsed
+time and pass rates under these settings remain unmeasured.

@@ -6,6 +6,8 @@ from migproto.agents import tracing
 @pytest.fixture(autouse=True)
 def _default_token_policy(monkeypatch):
     monkeypatch.delenv("MIGPROTO_LLM_MAX_COMPLETION_TOKENS", raising=False)
+    monkeypatch.delenv("MIGPROTO_LLM_COMPACT_RETRIES", raising=False)
+    monkeypatch.setattr("migproto.agents.loop.SOLO_COMPACT", False)
 
 
 @pytest.fixture(autouse=True)

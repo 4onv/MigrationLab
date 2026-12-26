@@ -32,6 +32,7 @@ class LLM:
         self.top_p = float(os.environ.get("MIGPROTO_LLM_TOP_P", "0.95"))
         self.reasoning_enabled = _env_bool("MIGPROTO_LLM_REASONING", True)
         self.force_nonempty_content = _env_bool("MIGPROTO_LLM_FORCE_NONEMPTY", True)
+        self.compact_retries = _env_bool("MIGPROTO_LLM_COMPACT_RETRIES", False)
         # vLLM's per-request cap on reasoning tokens; unset sends nothing (uncapped).
         budget_env = os.environ.get("MIGPROTO_LLM_THINKING_BUDGET")
         self.thinking_budget = int(budget_env) if budget_env else None
@@ -48,6 +49,7 @@ class LLM:
             "request_timeout_s": self.timeout,
             "thinking_token_budget": self.thinking_budget,
             "max_completion_tokens": self.max_completion,
+            "compact_retries": self.compact_retries,
             "serving_backend": env.get("MIGPROTO_SERVING_BACKEND", "vllm"),
             "serving_version": env.get("MIGPROTO_SERVING_VERSION"),
             "serving_flags": env.get("MIGPROTO_SERVING_FLAGS"),
@@ -89,6 +91,7 @@ class LLM:
                 history.append({"role": "system", "content": system})
             history.append({"role": "user", "content": user})
             messages = history
+        original = messages
         last_err = None
         for attempt in range(retries + 1):
             chat = {
@@ -197,13 +200,24 @@ class LLM:
                     history.append({"role": "assistant", "content": content})
                 return obj
             if attempt < retries:
-                messages = messages + [
-                    {"role": "assistant", "content": content},
-                    {"role": "user", "content": f"The response was invalid ({last_err}). "
-                                                "Reply with one valid JSON object matching "
-                                                "the requested schema."},
-                ]
+                messages = _retry_messages(original if self.compact_retries else messages,
+                                           content, last_err,
+                                           truncated=self.compact_retries and finish_reason == "length")
         raise LLMError(last_err or "no response")
+
+
+def _retry_messages(messages: list[dict], content: str, error: str, *, truncated: bool) -> list[dict]:
+    if truncated:
+        # A partial response can fill the remaining context. Reissue the task
+        # without modifying the history or the recorded failed request.
+        instruction = ("Your previous reply reached the output limit. Return a shorter, "
+                       "complete JSON object matching the requested schema.")
+        return messages[:-1] + [{"role": "user", "content": messages[-1]["content"] + "\n\n" + instruction}]
+    return messages + [
+        {"role": "assistant", "content": content},
+        {"role": "user", "content": f"The response was invalid ({error}). "
+                                    "Reply with one valid JSON object matching the requested schema."},
+    ]
 
 
 def _record(transcript: list | None, attempt: int, messages: list, response: str | None,

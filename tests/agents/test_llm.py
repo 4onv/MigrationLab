@@ -139,6 +139,32 @@ def test_structured_output_is_validated_and_retried(monkeypatch):
     assert payloads[0]["response_format"]["type"] == "json_schema"
 
 
+@pytest.mark.parametrize("compact", [False, True])
+def test_retry_context_preserves_transcript_and_completed_history(monkeypatch, compact):
+    monkeypatch.setenv("MIGPROTO_LLM_COMPACT_RETRIES", str(compact))
+    partial = Response("partial" * 1000, usage={"total_tokens": 10})
+    partial.json()["choices"][0]["finish_reason"] = "length"
+    replies = iter([partial, Response("invalid", usage={"total_tokens": 7}),
+                    Response("{}", usage={"total_tokens": 5})])
+    monkeypatch.setattr(requests, "post", lambda *a, **k: next(replies))
+    llm = LLM(model="test")
+    transcript, history = [], []
+    assert llm.chat_json("system", "original", transcript, history=history) == {}
+    assert llm.serving_metadata()["compact_retries"] is compact
+    assert llm.budget.total_tokens == 22
+    assert [m["content"] for m in history] == ["system", "original", "{}"]
+    assert transcript[0]["response"] == partial.text
+    assert transcript[0]["messages"] == history[:2]
+    retry, final = [record["messages"] for record in transcript[1:]]
+    assert final[-2]["content"] == "invalid" and "invalid" in final[-1]["content"]
+    if compact:
+        assert len(retry) == 2 and retry[-1]["content"].startswith("original\n\n")
+        assert "output limit" in retry[-1]["content"]
+        assert final[:-2] == history[:2]
+    else:
+        assert retry[-2]["content"] == partial.text and final[:-2] == retry
+
+
 def test_reasoning_without_content_is_not_accepted(monkeypatch):
     monkeypatch.setattr(requests, "post", lambda *a, **k: Response(
         "", usage={"total_tokens": 1}, reasoning="private reasoning"

@@ -3,13 +3,16 @@
 import json
 
 import pytest
+import requests
 
 from migproto import runner_api, staged
 from migproto.agents import loop, roles, solo
 from migproto.agents.budget import ReviewBudget
+from migproto.agents.llm import LLM
 from migproto.runlog import RunLog
 
 from test_config_i import _plan, _runner  # noqa: E402
+from test_llm import Response  # noqa: E402
 from test_swarm import SwarmLLM, add, report, setup  # noqa: E402, F401
 
 
@@ -60,6 +63,53 @@ def test_solo_is_one_growing_conversation(monkeypatch, tmp_path, probes, calls):
     config = next(e for e in map(json.loads, (log.dir / "events.jsonl").open())
                   if e["kind"] == "agent_config")
     assert config["topology"] == "solo" and config["preflight"] is True
+    assert config["history_compaction"] is None
+
+
+def test_compact_solo_keeps_referenced_plans_and_feedback(monkeypatch, tmp_path):
+    monkeypatch.setattr(loop, "SOLO_COMPACT", True)
+    monkeypatch.setattr(loop, "DRY_RUN_FIXES", 2)
+    monkeypatch.setattr(loop, "REPEAT_NOTICE", True)
+    monkeypatch.setattr(roles, "gather_hits", lambda: [{"ref": "models.py:1", "line": "note"}])
+    monkeypatch.setattr(runner_api, "dry_run", lambda *_: report("missing column"))
+    runs, fake = _runner([1, 2, 0])
+    monkeypatch.setattr(staged, "run", fake)
+    sent = []
+
+    def post(url, **kwargs):
+        sent.append(list(kwargs["json"]["messages"]))
+        content = "bad JSON" if len(sent) == 2 else json.dumps(_plan(f"p{len(sent)}"))
+        return Response(content, usage={"total_tokens": 10})
+
+    monkeypatch.setattr(requests, "post", post)
+    llm = LLM(model="test", budget=ReviewBudget(max_revisions=2))
+    log = RunLog("t", root=tmp_path)
+    result = loop.run_review(log, "llm", llm=llm, topology="solo")
+    assert result["verdict"] == "PASS" and runs == ["a1-p4", "a2-p7", "a3-p10"]
+    assert len(sent) == 10 and llm.budget.total_tokens == 100
+    assert "models.py:1" in sent[0][1]["content"]
+    for messages in sent:
+        assert messages[:2] == sent[0]
+        assert [m["role"] for m in messages[2:]] == ["assistant", "user"] * ((len(messages)-2)//2)
+    assert sent[2][-2]["content"] == "bad JSON"
+    assert all(m["content"] != "bad JSON" for messages in sent[3:] for m in messages)
+    # The third attempt must see the earlier best plan and the latest failure.
+    revision = sent[7]
+    assert "case.0" in revision[3]["content"] and "case.1" in revision[5]["content"]
+    assert "attempt 1 got further" in revision[5]["content"]
+    assert "repeated failures" in revision[5]["content"]
+    # The last repair replaces the previous draft while retaining runner evidence.
+    assert sent[-1][:6] == revision
+    assert [json.loads(m["content"])["plan_id"] for m in sent[-1][2::2]] == [
+        "a1-p4", "a2-p7", "a3-p9"]
+    assert "missing column" in sent[-1][-1]["content"]
+    config = json.loads((log.dir / "events.jsonl").read_text().splitlines()[0])
+    assert config["history_compaction"] == solo.POLICY
+    path = log.dir / "agents" / "transcript-planner-3-preflight-2.json"
+    record = json.loads(path.read_text())[0]
+    assert record["messages"] == sent[-1]
+    assert record["history_compaction"] == {
+        "policy": solo.POLICY, "kept_attempts": [1, 2], "draft_plan_id": "a3-p9"}
 
 
 def test_agreeing_scouts_save_the_rest_of_the_round(setup, monkeypatch):  # noqa: F811

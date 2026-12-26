@@ -3,7 +3,7 @@
 `single` replays the multi-agent call sequence (investigate, plan, propose tests, summarise) with
 one memory. `solo` is the baseline a careful engineer would build instead: the model sees the
 change and the code search hits once, writes a plan, sees its dry run, sees what the runner found,
-and repairs. Every model call is spent on the plan, and earlier plans and facts stay in context.
+and repairs. Optional compaction keeps the best and latest executions and the current draft.
 """
 
 import json
@@ -16,6 +16,34 @@ in one conversation: you propose a plan, see facts from a dry run and from the r
 the plan. Each reply is one complete plan as one JSON object, nothing else."""
 
 HITS_CHARS = 6000
+POLICY = "solo-best-latest-draft/v1"
+
+
+def compact(initial: str, executions: list[dict], best: dict | None,
+            draft: dict | None) -> tuple[list[dict], dict]:
+    """Rebuild the prefix from validated plans. The caller appends the current feedback."""
+    messages = [{"role": "system", "content": SYSTEM}]
+    if executions or draft is not None:
+        messages.append({"role": "user", "content": initial})
+    kept = []
+
+    def add_plan(plan: dict) -> None:
+        messages.append({"role": "assistant",
+                         "content": json.dumps(plan, ensure_ascii=False, separators=(",", ":"))})
+
+    for entry in executions:
+        if entry is not best and entry is not executions[-1]:
+            continue
+        kept.append(entry["record"]["attempt"])
+        add_plan(entry["plan"])
+        # On a revision the latest feedback is the new user message. During
+        # a dry-run repair it belongs before the draft it helped produce.
+        if entry is not executions[-1] or draft is not None:
+            messages.append({"role": "user", "content": entry["feedback"]})
+    if draft is not None:
+        add_plan(draft)
+    return messages, {"policy": POLICY, "kept_attempts": kept,
+                      "draft_plan_id": draft["plan_id"] if draft is not None else None}
 
 
 def first(scenario: str, contract: str, hits: list[dict]) -> str:

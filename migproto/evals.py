@@ -152,7 +152,8 @@ def read_review(run: Path) -> dict:
         "start": _time(events[0]["timestamp"]), "end": _time(events[-1]["timestamp"]),
         "total_tokens": totals.get("total_tokens"), "elapsed_s": summary.get("elapsed_s"),
         "settings": {k: config.get(k) for k in (
-            "thinking_token_budget", "swarm_version", "swarm_size", "strict_rows",
+            "thinking_token_budget", "max_completion_tokens", "compact_retries", "history_compaction",
+            "swarm_version", "swarm_size", "strict_rows",
             "dry_run_facts", "dry_run_fixes", "schema_profile", "state_goal", "repeat_notice",
             "temperature", "serving_version", "serving_flags")},
         "attempts": attempts, "calls": _calls(run),
