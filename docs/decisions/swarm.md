@@ -305,3 +305,14 @@ changed together. The judge is ours. Saleor's own tests were not run, because no
 
 **Decision:** `solo` stays the default. Version 3 stays available and is off by default: it was slower
 and did not pass here. Do not repeat this case with these designs and this model.
+
+**Correction (2026-12-26).** A recount of the 25 saved `merge-duplicates` reviews from December
+25–26, after applying `docs/evals/not-counted.json`, found 213 dry-run reports
+(`preflight-*.json` and `swarm-*.json`). Of these, 192 recorded a first error and zero were clean
+(no first error or flags). First-trial `solo` had 32 of 53 schema-valid replies (60%). The earlier
+totals included the excluded `20261226-010901-agent-loop-llm` review.
+
+The 25 reviews used 11,750,609 reported tokens across 430 calls, with four calls lacking usage
+data. The 23 reviews that exceeded 450,000 reported tokens used 1,039,892 tokens above their
+individual limits in total. The dry run is advisory. The project's runner passed 0 of 25 reviews,
+so none advanced to Saleor's own tests.

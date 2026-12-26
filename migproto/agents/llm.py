@@ -35,6 +35,10 @@ class LLM:
         # vLLM's per-request cap on reasoning tokens; unset sends nothing (uncapped).
         budget_env = os.environ.get("MIGPROTO_LLM_THINKING_BUDGET")
         self.thinking_budget = int(budget_env) if budget_env else None
+        limit = os.environ.get("MIGPROTO_LLM_MAX_COMPLETION_TOKENS")
+        self.max_completion = int(limit) if limit else None
+        if self.max_completion is not None and self.max_completion <= 0:
+            raise ValueError("MIGPROTO_LLM_MAX_COMPLETION_TOKENS must be positive")
         self.trace_name = "llm"  # set by the controller to the current role
 
     def serving_metadata(self) -> dict:
@@ -43,6 +47,7 @@ class LLM:
             "revision": env.get("MIGPROTO_LLM_REVISION"),
             "request_timeout_s": self.timeout,
             "thinking_token_budget": self.thinking_budget,
+            "max_completion_tokens": self.max_completion,
             "serving_backend": env.get("MIGPROTO_SERVING_BACKEND", "vllm"),
             "serving_version": env.get("MIGPROTO_SERVING_VERSION"),
             "serving_flags": env.get("MIGPROTO_SERVING_FLAGS"),
@@ -53,6 +58,24 @@ class LLM:
             "prefix_caching": _env_optional_bool("MIGPROTO_PREFIX_CACHING"),
             "reasoning_parser": env.get("MIGPROTO_REASONING_PARSER", "nemotron_v3"),
         }
+
+    def _prompt_tokens(self, chat: dict) -> int:
+        """Count the same templated conversation that vLLM will generate from."""
+        self.budget.check_call()
+        try:
+            response = requests.post(
+                self.base_url.removesuffix("/v1") + "/tokenize",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={**chat, "add_generation_prompt": True},
+                timeout=min(self.timeout, self.budget.remaining_wall()),
+            )
+            response.raise_for_status()
+            count = response.json()["count"]
+        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+            raise LLMError(f"vLLM prompt token count failed: {exc}") from exc
+        if type(count) is not int or count <= 0:
+            raise LLMError("vLLM returned an invalid prompt token count")
+        return count
 
     def chat_json(self, system: str, user: str, transcript: list | None = None,
                   retries: int = 2, validator: Callable[[dict], dict] | None = None,
@@ -68,7 +91,16 @@ class LLM:
             messages = history
         last_err = None
         for attempt in range(retries + 1):
-            self.budget.begin_call()
+            chat = {
+                "model": self.model,
+                "messages": messages,
+                "chat_template_kwargs": {
+                    "force_nonempty_content": self.force_nonempty_content,
+                    "enable_thinking": self.reasoning_enabled,
+                },
+            }
+            prompt = self._prompt_tokens(chat) if self.max_completion else 0
+            reserved = self.budget.begin_call(prompt, self.max_completion)
             t0 = time.monotonic()
             usage = None
             content = ""
@@ -76,6 +108,7 @@ class LLM:
             finish_reason = None
             call_err = None  # why this request failed; None once the reply validated
             budget_err = None
+            valid = False
             trace_cm = tracing.generation(
                 self.trace_name, self.model,
                 {"temperature": self.temperature, "top_p": self.top_p,
@@ -84,19 +117,16 @@ class LLM:
             trace = trace_cm.__enter__()
             try:
                 payload = {
-                    "model": self.model,
-                    "messages": messages,
+                    **chat,
                     "temperature": self.temperature,
                     "top_p": self.top_p,
-                    "chat_template_kwargs": {
-                        "force_nonempty_content": self.force_nonempty_content,
-                        "enable_thinking": self.reasoning_enabled,
-                    },
                     "response_format": (
                         {"type": "json_schema", "json_schema": response_schema}
                         if response_schema else {"type": "json_object"}
                     ),
                 }
+                if reserved:
+                    payload["max_completion_tokens"] = reserved - prompt
                 if self.reasoning_enabled and self.thinking_budget is not None:
                     payload["thinking_token_budget"] = self.thinking_budget
                 resp = requests.post(
@@ -109,7 +139,6 @@ class LLM:
                 if resp.status_code != 200:
                     last_err = call_err = f"HTTP {resp.status_code}: {resp.text[:500]}"
                     _record(transcript, attempt, messages, None, None, elapsed, last_err, False)
-                    self.budget.finish_call(None, elapsed)
                     continue
                 call_err = "invalid reply"
                 body = resp.json()
@@ -126,18 +155,11 @@ class LLM:
                 call_err = None
                 _record(transcript, attempt, messages, content, usage, elapsed, None, True,
                         reasoning, finish_reason)
-                self.budget.finish_call(usage, elapsed, valid=True)
-                if history is not None:
-                    history.append({"role": "assistant", "content": content})
-                return obj
-            except BudgetExceeded as exc:
-                budget_err = str(exc)
-                raise
+                valid = True
             except requests.RequestException as exc:
                 elapsed = round(time.monotonic() - t0, 3)
                 last_err = call_err = f"request failed: {exc}"
                 _record(transcript, attempt, messages, None, None, elapsed, last_err, False)
-                self.budget.finish_call(None, elapsed)
                 # No reply to correct: retry the same request without an extra turn.
                 continue
             except (KeyError, TypeError, ValueError) as exc:
@@ -149,24 +171,31 @@ class LLM:
                     call_err, budget_err = None, note
                     _record(transcript, attempt, messages, content, usage, elapsed, note, True,
                             reasoning, finish_reason)
-                    self.budget.finish_call(usage, elapsed, valid=True)
-                    if history is not None:
-                        history.append({"role": "assistant", "content": content})
-                    return obj
-                last_err = call_err = str(exc)
-                _record(transcript, attempt, messages, content, usage, elapsed, last_err, False,
-                        reasoning, finish_reason)
-                self.budget.finish_call(usage, elapsed)
+                    valid = True
+                else:
+                    last_err = call_err = str(exc)
+                    _record(transcript, attempt, messages, content, usage, elapsed, last_err, False,
+                            reasoning, finish_reason)
             finally:
-                usage_details = ({"input": usage.get("prompt_tokens") or 0,
-                                  "output": usage.get("completion_tokens") or 0}
-                                 if isinstance(usage, dict) else None)
-                level = "ERROR" if call_err else "WARNING" if budget_err else "DEFAULT"
-                tracing.update(trace, output=content or None, usage_details=usage_details,
-                               metadata={"reasoning": reasoning,
-                                         "seconds": round(time.monotonic() - t0, 3)},
-                               level=level, status_message=call_err or budget_err)
-                trace_cm.__exit__(None, None, None)
+                elapsed = round(time.monotonic() - t0, 3)
+                try:
+                    self.budget.finish_call(usage, elapsed, valid, reserved)
+                except BudgetExceeded as exc:
+                    budget_err = str(exc)
+                    raise
+                finally:
+                    usage_details = ({"input": usage.get("prompt_tokens") or 0,
+                                      "output": usage.get("completion_tokens") or 0}
+                                     if isinstance(usage, dict) else None)
+                    level = "ERROR" if call_err else "WARNING" if budget_err else "DEFAULT"
+                    tracing.update(trace, output=content or None, usage_details=usage_details,
+                                   metadata={"reasoning": reasoning, "seconds": elapsed},
+                                   level=level, status_message=call_err or budget_err)
+                    trace_cm.__exit__(None, None, None)
+            if valid:
+                if history is not None:
+                    history.append({"role": "assistant", "content": content})
+                return obj
             if attempt < retries:
                 messages = messages + [
                     {"role": "assistant", "content": content},

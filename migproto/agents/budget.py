@@ -4,8 +4,8 @@ from dataclasses import asdict, dataclass, field
 import threading
 import time
 
-# Parallel planners (topology `parallel`) share one budget across threads.
-_LOCK = threading.RLock()
+# Parallel calls share a review budget and can reuse unused reservations.
+_CALLS = threading.Condition()
 
 
 def usage_details(usage: dict) -> tuple[int | None, int | None]:
@@ -35,6 +35,8 @@ class ReviewBudget:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
+    reserved_tokens: int = 0
+    unmetered_reserved_tokens: int = 0
     # Parts of the totals above, summed over calls whose server reported them.
     cached_prompt_tokens: int = 0
     reasoning_tokens: int = 0
@@ -81,20 +83,55 @@ class ReviewBudget:
         if self.elapsed >= self.max_wall_seconds:
             self._exhaust(f"wall-time budget exhausted ({self.max_wall_seconds}s)")
 
-    def begin_call(self) -> None:
-        with _LOCK:
+    def remaining_tokens(self) -> int:
+        return max(0, self.max_total_tokens - self.total_tokens
+                   - self.reserved_tokens - self.unmetered_reserved_tokens)
+
+    def check_call(self) -> None:
+        with _CALLS:
             self.check_wall()
+            if self.exhausted_reason:
+                raise BudgetExceeded(self.exhausted_reason)
             if self.model_calls >= self.max_model_calls:
                 self._exhaust(f"model-call budget exhausted ({self.max_model_calls})")
+            if self.total_tokens + self.unmetered_reserved_tokens >= self.max_total_tokens:
+                self._exhaust(f"token budget exhausted (limit {self.max_total_tokens})")
+
+    def begin_call(self, prompt: int = 0, max_completion: int | None = None) -> int:
+        """Reserve the entire prompt plus an output allowance before dispatch."""
+        with _CALLS:
+            self.check_call()
+            reserved = 0
+            if max_completion is not None:
+                # Wait for actual usage before shortening a concurrent request.
+                while self.reserved_tokens and self.remaining_tokens() < prompt + max_completion:
+                    _CALLS.wait(self.remaining_wall())
+                    self.check_call()
+                reserved = min(prompt + max_completion, self.remaining_tokens())
+                if reserved <= prompt:
+                    self._exhaust(f"token budget exhausted ({prompt} prompt tokens, "
+                                  f"{self.remaining_tokens()} remaining)")
+                self.reserved_tokens += reserved
             self.model_calls += 1
+            return reserved
 
-    def finish_call(self, usage: dict | None, seconds: float, valid: bool = False) -> None:
-        with _LOCK:
-            self._finish_call(usage, seconds, valid)
+    def finish_call(self, usage: dict | None, seconds: float, valid: bool = False,
+                    reserved: int = 0) -> None:
+        with _CALLS:
+            self.reserved_tokens -= reserved
+            if reserved:
+                _CALLS.notify_all()
+            self._finish_call(usage, seconds, valid, reserved)
 
-    def _finish_call(self, usage: dict | None, seconds: float, valid: bool) -> None:
+    def _finish_call(self, usage: dict | None, seconds: float, valid: bool, reserved: int) -> None:
         self.model_seconds += seconds
+        if reserved and usage and not usage.get("total_tokens"):
+            if not usage.get("prompt_tokens") or usage.get("completion_tokens") is None:
+                usage = None
         if not usage:
+            # A timeout can leave generation running. Keep its worst-case cost
+            # separate from measured usage and unavailable for retries.
+            self.unmetered_reserved_tokens += reserved
             self.unmetered_calls += 1
             self.unmetered_seconds += seconds
         usage = usage or {}
@@ -113,7 +150,9 @@ class ReviewBudget:
         self.total_tokens += total
         if valid:
             self.valid_proposals += 1
-        if self.total_tokens > self.max_total_tokens:
+        if reserved and total > reserved:
+            self._exhaust(f"server exceeded token reservation ({total}/{reserved})")
+        if self.total_tokens + self.unmetered_reserved_tokens > self.max_total_tokens:
             self._exhaust(
                 f"token budget exhausted ({self.total_tokens}/{self.max_total_tokens})"
             )
@@ -130,7 +169,7 @@ class ReviewBudget:
         )
         data["remaining"] = {
             "model_calls": max(0, self.max_model_calls - self.model_calls),
-            "tokens": max(0, self.max_total_tokens - self.total_tokens),
+            "tokens": self.remaining_tokens(),
             "wall_seconds": max(0, round(self.max_wall_seconds - self.elapsed, 3)),
         }
         return data

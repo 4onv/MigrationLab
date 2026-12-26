@@ -60,7 +60,7 @@ SWARM_GROW = os.environ.get("MIGPROTO_SWARM_GROW", "") == "1"
 GROW_TO = 3
 DRY_RUNS_AT_ONCE = 3
 # How often per round a plan with a known problem is fixed before anything is executed, in `solo`
-# and `swarm` version 2 alike. Every fix but solo's last one is dry-run again.
+# and `swarm` version 2 alike. Every accepted fix is dry-run again.
 DRY_RUN_FIXES = int(os.environ.get("MIGPROTO_DRY_RUN_FIXES", "1"))
 # Say in every topology's prompt that the change must take effect. The runner does not check it.
 STATE_GOAL = os.environ.get("MIGPROTO_STATE_GOAL", "") == "1"
@@ -382,6 +382,8 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             model = llm.model
         prov = agent(model) if llm else SCRIPTED
         solution_origin = "generated" if llm else "scripted"
+        preflight = {"solo": DRY_RUN_FIXES > 0, "swarm": True, "parallel": None}.get(
+            topology, PREFLIGHT)
         config = {
             "source": source,
             "topology": topology,
@@ -409,9 +411,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,
             "repeat_notice": REPEAT_NOTICE if llm else None,
-            # solo and swarm are built around the dry run, so it is always on for them.
-            "preflight": ((PREFLIGHT or topology in {"solo", "swarm"})
-                          if llm and topology != "parallel" else None),
+            "preflight": preflight if llm else None,
             "dry_run_inserts": runner_api.DRY_RUN_INSERTS if llm else None,
             "tester_cases": (TESTER_CASES if topology in {"roles", "single"} else None)
             if llm else None,
@@ -855,7 +855,7 @@ def _run_parallel(log: RunLog, prov: str, solution_origin: str, call, llm: LLM |
 def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | None,
               hits: list[dict], plan_kwargs: dict, sfacts, scenario_id: str,
               budget: ReviewBudget, attempts: list[dict]) -> tuple[dict | None, str | None]:
-    """Topology `solo` (see solo.py): plan, dry run, one fix, execute, repair, in one
+    """Topology `solo` (see solo.py): plan, dry run, fix, execute, repair, in one
     conversation. Same runner executions and budget as `single`."""
     if llm is None:
         raise ValueError("topology solo needs a live model")
@@ -872,6 +872,7 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
                          plan_kwargs.get("contract", roles.PLAN_CONTRACT), hits)
     history: list[dict] = []
     parent = result = None
+    preflight_checks = DRY_RUN_FIXES + 1 if DRY_RUN_FIXES > 0 else 0
     for attempt in range(1, budget.max_revisions + 2):
         try:
             plan_obj = ask(f"planner-{attempt}", attempt, message)
@@ -881,13 +882,15 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
             log.event("revision_invalid", provenance=prov, attempt=attempt,
                       parent_plan_id=parent, error=str(exc)[:500])
             return result, f"revision invalid: {exc}"
-        for fix in range(1, DRY_RUN_FIXES + 1):
-            again = f"-{fix}" if fix > 1 else ""
+        for check in range(1, preflight_checks + 1):
+            again = f"-{check}" if check > 1 else ""
             report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj))
             log.write_json(f"agents/preflight-{attempt}{again}.json", report)
             log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
                       first_error=report["first_error"], problems=swarm.problems(report),
                       msg="dry run of the plan (not a verdict)")
+            if check == preflight_checks:
+                break
             # With MIGPROTO_DRY_RUN_FACTS the report names its problems, so a clean one needs no
             # call.
             if not (swarm.problems(report) if "flags" in report else

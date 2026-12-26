@@ -31,7 +31,7 @@ class SoloLLM:
         history += [{"role": "user", "content": user}]
         self.calls.append((self.trace_name, [m["content"] for m in history]))
         history += [{"role": "assistant", "content": f"reply {len(self.calls)}"}]
-        return validator(_plan())
+        return validator(_plan(f"p{len(self.calls)}"))
 
 
 @pytest.mark.parametrize("probes,calls", [
@@ -93,19 +93,34 @@ def test_solo_sees_as_much_evidence_as_the_swarm():
     assert "the last fact" in solo.after_failure(evidence, 1, 1, None)
 
 
-def test_solo_checks_its_fixes_as_often_as_allowed(monkeypatch, tmp_path):
-    monkeypatch.setattr(loop, "DRY_RUN_FIXES", 3)
+@pytest.mark.parametrize("fix_limit, flags", [
+    (0, []),
+    (1, [["one"], ["still broken"]]),
+    (2, [["one"], ["two"], []]),
+    (3, [["one"], ["two"], []]),
+], ids=["disabled", "last-fix-still-broken", "last-fix-clean", "stops-early"])
+def test_solo_checks_its_fixes_as_often_as_allowed(monkeypatch, tmp_path, fix_limit, flags):
+    monkeypatch.setattr(loop, "DRY_RUN_FIXES", fix_limit)
     monkeypatch.setattr(roles, "gather_hits", lambda *a, **k: [])
-    todo = [{**report(), "flags": ["one"]}, {**report(), "flags": ["two"]}, {**report(), "flags": []}]
-    monkeypatch.setattr(runner_api, "dry_run", lambda *a: todo.pop(0))
+    todo = [{**report(), "flags": issues} for issues in flags]
     runs, fake = _runner([0])
+    preflighted = []
+
+    def dry_run(scenario, plan):
+        assert not runs
+        preflighted.append(plan["plan_id"])
+        return todo.pop(0)
+
+    monkeypatch.setattr(runner_api, "dry_run", dry_run)
     monkeypatch.setattr(staged, "run", fake)
     llm = SoloLLM()
     log = RunLog("t", root=tmp_path)
-    loop.run_review(log, "llm", llm=llm, request={
+    result = loop.run_review(log, "llm", llm=llm, request={
         "change": {"description": "rename note"}, "agent_topology": "solo"})
-    assert [name for name, _ in llm.calls] == ["planner-1", "planner-1-preflight",
-                                               "planner-1-preflight-2"]
-    assert todo == [] and len(runs) == 1      # the plan that runs has a clean dry run
-    assert {"preflight-1.json", "preflight-1-2.json", "preflight-1-3.json"} <= {
-        p.name for p in (log.dir / "agents").iterdir()}
+    expected_calls = ["planner-1", "planner-1-preflight", "planner-1-preflight-2"]
+    assert [name for name, _ in llm.calls] == expected_calls[:max(1, len(flags))]
+    assert preflighted == [f"a1-p{i}" for i in range(1, len(flags) + 1)]
+    assert runs == [f"a1-p{len(llm.calls)}"] and result["verdict"] == "PASS"
+    expected_logs = ["preflight-1.json", "preflight-1-2.json", "preflight-1-3.json"]
+    assert {p.name for p in (log.dir / "agents").glob("preflight-*.json")} == set(
+        expected_logs[:len(flags)])

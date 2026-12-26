@@ -3,7 +3,7 @@ import json
 import pytest
 import requests
 
-from migproto.agents.budget import ReviewBudget
+from migproto.agents.budget import BudgetExceeded, ReviewBudget
 from migproto.agents.llm import LLM, LLMError
 
 
@@ -21,6 +21,84 @@ class Response:
 
     def json(self):
         return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code))
+
+
+def test_recount_retry_and_cap_output_to_remaining_tokens(monkeypatch):
+    monkeypatch.setenv("MIGPROTO_LLM_MAX_COMPLETION_TOKENS", "15")
+    calls = []
+    counts = iter([10, 25])
+    replies = iter([Response("bad", usage={"total_tokens": 13}),
+                    Response("{}", usage={"prompt_tokens": 25, "completion_tokens": 2})])
+
+    def post(url, **kwargs):
+        calls.append((url, kwargs["json"]))
+        if url.endswith("/tokenize"):
+            response = Response()
+            response._body = {"count": next(counts)}
+            return response
+        return next(replies)
+
+    monkeypatch.setattr(requests, "post", post)
+    budget = ReviewBudget(max_total_tokens=40)
+    llm = LLM("http://localhost:8000/v1", model="test", budget=budget)
+    assert llm.serving_metadata()["max_completion_tokens"] == 15
+    assert llm.chat_json("system", "user") == {}
+    assert budget.total_tokens == 40 and budget.reserved_tokens == 0
+    with pytest.raises(BudgetExceeded, match="token budget"):
+        llm.chat_json("system", "more")
+    assert len(calls) == 4 and budget.model_calls == 2
+    for i, cap in [(0, 15), (2, 2)]:
+        url, query = calls[i]
+        _, payload = calls[i + 1]
+        assert url == "http://localhost:8000/tokenize"
+        assert query["add_generation_prompt"] is True
+        for key in ("model", "messages", "chat_template_kwargs"):
+            assert query[key] == payload[key]
+        assert len(query["messages"]) == i + 2
+        assert payload["max_completion_tokens"] == cap
+
+
+@pytest.mark.parametrize("status,count,error", [
+    (404, None, LLMError), (200, -1, LLMError), (200, 40, BudgetExceeded),
+])
+def test_no_generation_without_a_prompt_that_fits(monkeypatch, status, count, error):
+    monkeypatch.setenv("MIGPROTO_LLM_MAX_COMPLETION_TOKENS", "10")
+
+    def post(url, **kwargs):
+        assert url.endswith("/tokenize")
+        response = Response(status=status)
+        response._body = {"count": count}
+        return response
+
+    monkeypatch.setattr(requests, "post", post)
+    budget = ReviewBudget(max_total_tokens=40)
+    with pytest.raises(error):
+        LLM(model="test", budget=budget).chat_json("system", "user")
+    assert budget.model_calls == budget.reserved_tokens == 0
+
+
+def test_timed_out_generation_keeps_its_allowance(monkeypatch):
+    monkeypatch.setenv("MIGPROTO_LLM_MAX_COMPLETION_TOKENS", "10")
+
+    def post(url, **kwargs):
+        if url.endswith("/tokenize"):
+            response = Response()
+            response._body = {"count": 5}
+            return response
+        raise requests.Timeout("late")
+
+    monkeypatch.setattr(requests, "post", post)
+    budget = ReviewBudget(max_total_tokens=15)
+    with pytest.raises(BudgetExceeded, match="token budget"):
+        LLM(model="test", budget=budget).chat_json("system", "user")
+    assert budget.unmetered_calls == budget.model_calls == 1
+    assert budget.total_tokens == budget.reserved_tokens == 0
+    assert budget.unmetered_reserved_tokens == 15
+    assert budget.snapshot()["remaining"]["tokens"] == 0
 
 
 def test_live_model_must_be_explicit(monkeypatch):

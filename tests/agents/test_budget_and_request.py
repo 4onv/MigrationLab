@@ -1,9 +1,37 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from migproto.agents.budget import BudgetExceeded, ReviewBudget
 from migproto.agents.request import load_review_request
+
+
+def test_parallel_calls_share_allowances_and_reuse_unused_tokens():
+    budget = ReviewBudget(max_total_tokens=50, max_wall_seconds=5)
+    first = budget.begin_call(prompt=10, max_completion=20)
+    second = budget.begin_call(prompt=5, max_completion=15)
+    assert budget.snapshot()["remaining"]["tokens"] == 0
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(budget.begin_call, prompt=10, max_completion=20)
+        budget.finish_call({"total_tokens": 15}, 0.1, reserved=first)
+        budget.finish_call({"total_tokens": 10}, 0.1, reserved=second)
+        third = pending.result(timeout=2)
+    assert third == 25
+    budget.finish_call({"total_tokens": 25}, 0.1, reserved=third)
+    assert budget.total_tokens == 50 and budget.reserved_tokens == 0
+    with pytest.raises(BudgetExceeded, match="token budget"):
+        budget.begin_call()
+
+
+def test_server_ignoring_limit_stops_further_calls():
+    budget = ReviewBudget(max_total_tokens=100)
+    reserved = budget.begin_call(prompt=10, max_completion=20)
+    with pytest.raises(BudgetExceeded, match="server exceeded"):
+        budget.finish_call({"total_tokens": 31}, 0.1, reserved=reserved)
+    assert budget.total_tokens == 31 and budget.reserved_tokens == 0
+    with pytest.raises(BudgetExceeded, match="server exceeded"):
+        budget.begin_call(prompt=10, max_completion=20)
 
 
 def test_default_request_is_backward_compatible():
