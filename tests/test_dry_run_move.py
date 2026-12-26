@@ -37,6 +37,15 @@ def test_the_good_plan_raises_no_flag(flags):
                for w in p["writes"])
 
 
+def test_the_swarm_can_rank_and_remember_a_real_dry_run(flags):
+    """The two halves together: what the dry run writes is what the swarm reads."""
+    from migproto.agents import swarm
+    _, report = flags(GOOD)
+    entry = {"key": "k", "plan": GOOD, "report": report, "votes": 1, "planners": [1]}
+    assert [c["key"] for c in swarm.rank([entry], set())] == ["k"]
+    assert swarm.shortlist([entry], set()) and swarm.render_trail([swarm.trail_entry(entry)])
+
+
 @pytest.mark.parametrize("name, word", [
     ("copy-once-no-sync", "old version"),
     ("sync-one-way", "new version"),

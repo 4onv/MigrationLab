@@ -257,6 +257,19 @@ def test_v2_rank_prefers_clean_then_not_giving_up_then_support():
     assert [x["key"] for x in swarm.rank([works, bad], {"works"})] == ["bad"]
 
 
+def test_v2_rank_reads_a_dry_run_where_the_customer_is_gone():
+    """The move-columns dry run reports "no row" after a deletion instead of column values."""
+    def c(name, *after, flags=()):
+        probe = {"point": "p", "writes": [{"write": "the old version deletes a customer",
+                                           "after": a} for a in after]}
+        return {"plan": plan(add(name)), "key": name, "votes": 1, "planners": [1],
+                "report": {**flagged(*flags), "probes": [probe]}}
+    kept = {"note": "old", "language_code": "en"}
+    ranked = swarm.rank([c("keeps", kept, flags=["row kept"]), c("a", "no row"), c("b", "no row")],
+                        set())
+    assert [(x["key"], x["support"]) for x in ranked] == [("a", 2), ("b", 2), ("keeps", 1)]
+
+
 def test_v2_one_reject_round_does_not_end_the_review(monkeypatch, tmp_path):
     monkeypatch.setattr(loop, "SWARM_V2", True)
 

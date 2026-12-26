@@ -85,6 +85,9 @@ def behaviour(plan: dict, report: dict) -> str:
     for probe in report.get("probes") or []:
         for w in probe.get("writes") or []:
             before, after = w.get("before") or {}, w.get("after") or {}
+            if not isinstance(after, dict):   # "no row": the customer was deleted
+                writes.append([after, bool(w.get("error"))])
+                continue
             writes.append([sorted(c for c in after if after[c] != before.get(c)),
                            len(set(after.values())) == 1, bool(w.get("error"))])
     return json.dumps([[[st.get("kind"), st.get("phase"), st.get("migration"),
