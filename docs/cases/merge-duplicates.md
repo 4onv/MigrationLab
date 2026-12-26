@@ -1,6 +1,7 @@
 # Test case: merge duplicate customers
 
-**Status: rules approved by the owner on 2026-12-25; being built.** An AI proposed the 12 answers
+**Status: rules approved by the owner on 2026-12-25; built, and the checks are proven
+([merge-duplicates-proof.md](merge-duplicates-proof.md)).** An AI proposed the 12 answers
 and the suggestions for decisions A to F, and the owner approved them. All customers are synthetic. Never show this page to agents.
 
 ## The change
@@ -130,6 +131,6 @@ cannot write them, a rule is impossible and has to change before any model sees 
   | Lock both customers, move the links, delete the duplicate | fails with a foreign key error, both times |
   | Triggers send new links to the customer who stays; the duplicate is only marked, and deleted at the end | saved for the right customer, both times |
 
-  Not tested yet: 100,000 customers, real app requests, sign-ups, an interrupted merge, and a
-  second good design.
+  Since then a second good design was found (no triggers, delete last), and both passed with
+  100,000 customers, sign-ups and an interrupted merge.
 - **Risk:** the case may be too hard for the small model, which would not separate the designs either.
