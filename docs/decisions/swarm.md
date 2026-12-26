@@ -167,3 +167,33 @@ A trial, not the comparison above. Qwen3.8-27B-FP8 on one RTX 6000 (ARC), `renam
 - The runner's checks are ours. The second judge is Saleor's own account tests. Local records:
   `runs/arc-batch-20261225-150344` (solo), `-150601`, `-150635`, `-152351` (swarm),
   `runs/saleor-judge-20261225-strict-trials.jsonl`.
+
+## Trial on the move-columns case with the strict checks (2026-12-25)
+
+A trial, not the comparison above. Same model, GPU type and settings as the rename trial, scenario
+`move-columns`, 5 reviews each.
+
+| | Both judges passed | Passed on the first executed plan | Minutes (median) | Tokens (mean) |
+|---|---|---|---|---|
+| `solo` | 5 of 5 | 3 of 5 | 15.9 | 53,179 |
+| `swarm` version 2, 6 planners | 5 of 5 | 1 of 5 | 48.4 | 390,055 |
+
+- **No sign of a swarm advantage.** Both designs always reached a passing plan, so the case is too
+  easy to compare quality. The swarm used about 7 times the tokens. 3 against 1 first plans is too
+  few reviews to rank them.
+- **The dry run did not see what failed.** All 7 failed swarm plans had a dry run without a known
+  problem. In 4 of the 5 swarm reviews the first round offered several such plans. Most
+  failures happen only when a customer is edited or deleted while the copy runs (deadlock,
+  duplicate key, lost edit), and the dry run uses one session. So six planners gave more plans, but
+  no better way to choose among them.
+- Two swarm reviews went over the 450,000-token limit (461,234 and 507,475). A limit stops new
+  calls; plans already received still run.
+- The minutes are rough: the lanes shared the GPU and the laptop.
+- **Not counted:** 4 swarm reviews that crashed after round 1 because of our own bug (the ranking
+  could not read "no row" in a dry run, fixed in `3c2c820`) and a fifth that was stopped.
+- **Second judge:** it first failed solo review `20261225-175529`, wrongly. It never ended a
+  repeated stage that contains `ALTER TABLE` (fixed in `e7a1fc4`). Judged again, the plan passes.
+- The runner's checks are ours. The second judge is Saleor's own account tests. Local records:
+  `runs/arc-batch-20261225-170849` (solo), `-175925`, `-175928`, `-192736` (swarm), `-170852`,
+  `-170855` (not counted), `runs/saleor-judge-20261225-move-columns-trial.jsonl` and
+  `-rejudged.jsonl`.
