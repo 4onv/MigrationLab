@@ -37,7 +37,7 @@ def customers(rows: list[tuple[str, str | None]]) -> str:
 # One order, the way the app saves it: first the order, which does not lock the customer; the
 # customer's count in a second step, after the order is stored. One parameter: the customer.
 NEW_ORDER = (f"INSERT INTO order_order (id, number, user_id, user_email, {_ORDER}) SELECT "
-             "gen_random_uuid(), 1000000 + (random() * 1000000000)::int, u.id, u.email, "
+             "gen_random_uuid(), nextval('order_order_number_seq'), u.id, u.email, "
              + ", ".join("o." + c for c in _ORDER.split(", "))
              + " FROM account_user u, (SELECT * FROM order_order ORDER BY number LIMIT 1) o "
              "WHERE u.id = %s")

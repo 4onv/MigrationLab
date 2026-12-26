@@ -48,3 +48,12 @@ def test_order_counts_match_the_orders(seeded):
         LEFT JOIN order_order o ON o.user_id = u.id WHERE u.email LIKE %s
         GROUP BY u.id HAVING u.number_of_orders <> count(o.id)""",
         ("%@" + merge_data.DOMAIN,)) == []
+
+
+def test_two_orders_never_get_the_same_number(seeded):
+    # A random number clashed once and ended a review. The same seed repeats the clash.
+    with db.connect(seeded) as conn:
+        user = conn.execute("SELECT id FROM account_user ORDER BY id LIMIT 1").fetchone()[0]
+        for _ in range(2):
+            conn.execute("SELECT setseed(0.5)")
+            conn.execute(merge_data.NEW_ORDER, (user,))
