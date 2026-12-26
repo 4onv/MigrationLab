@@ -58,12 +58,13 @@ class _Race:
 
 
 @contextmanager
-def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False):
+def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False,
+                 hold_s: float | None = None):
     """Make each edit land while the SQL in the block runs, in a fixed order: the edit holds its
     row lock, and commits only once another session waits for it (or when the block ends).
     With `cut`, the plan's connection is closed the first time it waits. The caller then runs the
     SQL again (and sets `rerun`), and the edits still land during that second run.
-    A copy may also give up at once instead of waiting. After HOLD_S it is cut off all the same,
+    A copy may also give up at once instead of waiting. After `hold_s` (HOLD_S) it is cut off all the same,
     and the edits commit.
     An edit that the plan made impossible is recorded in `refused`: the plan's fault, not ours."""
     race, stop, failed = _Race(), threading.Event(), []
@@ -92,7 +93,7 @@ def edits_during(dbname: str, edits: list[tuple[str, int]], cut: bool = False):
 
     def release() -> None:
         closed = 0   # the session that was cut off can still be listed for a moment
-        until = time.monotonic() + HOLD_S
+        until = time.monotonic() + (HOLD_S if hold_s is None else hold_s)
         try:
             with db.connect(dbname) as look:
                 while held and not stop.is_set():

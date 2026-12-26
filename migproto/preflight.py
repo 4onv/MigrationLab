@@ -20,7 +20,10 @@ leftover columns, columns the new version's models use, an old-version write as 
 longest existing value, and writes after
 the last stage. The runner still decides; a clean dry run is not a pass.
 
-Not covered: application servers and their ORM writes, concurrency, the retirement
+With MIGPROTO_DRY_RUN_RACE=1 as well, one customer is edited and one deleted while the copy stage
+runs, and the connection drops once (see dry_race.py).
+
+Not covered: application servers and their ORM writes, other concurrency, the retirement
 gate, and every runner check. The clone is dropped afterwards.
 """
 
@@ -31,7 +34,7 @@ import subprocess
 
 from psycopg import sql as pgsql
 
-from . import db, plans, scenarios
+from . import db, dry_race, plans, scenarios
 from .config import SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
 from .saleor_app import manage
@@ -41,6 +44,7 @@ ERROR_CHARS = 600
 MAX_BATCHES = 10_000
 FACTS = os.environ.get("MIGPROTO_DRY_RUN_FACTS", "") == "1"
 INSERTS = FACTS or os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
+RACE = os.environ.get("MIGPROTO_DRY_RUN_RACE", "") == "1"   # needs FACTS
 MIGRATE_TIMEOUT_S = 120   # a real migrate here takes seconds
 
 
@@ -306,6 +310,12 @@ class _Facts:
         texts = [v for v in self.start.get(self.old, {}).values() if isinstance(v, str)]
         self.longest = max(map(len, texts), default=0)
 
+    def changed(self, race) -> None:
+        """Customers changed on purpose no longer have their original value."""
+        for values in self.start.values():
+            values.pop(race.edited, None)
+            values.pop(race.deleted, None)
+
     def _columns(self) -> set[str]:
         return {c["name"] for c in table_columns(self.dbname, self.table)} if self.pk else set()
 
@@ -429,6 +439,17 @@ class _Facts:
                               + _short(getattr(diag, "message_primary", None) or str(exc)))
 
 
+def _run_sql(dbname: str, stage: dict) -> int | None:
+    """Runs one SQL stage; returns the number of batches of a repeated one."""
+    if not stage.get("repeat_until_zero_rows"):
+        db.run_guarded(dbname, stage["sql"])
+        return None
+    for i in range(MAX_BATCHES):
+        if db.no_rows_left(db.run_guarded(dbname, stage["sql"])):
+            return i + 1
+    raise RuntimeError(f"did not converge in {MAX_BATCHES} batches")
+
+
 def dry_run(scenario_id: str, plan: dict) -> dict:
     """Dry run of `plan` on a throwaway S0 clone. Never raises for plan problems."""
     sc = scenarios.get(scenario_id)
@@ -445,6 +466,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             db.run_guarded(dbname, list(sc.prepare_sql))
         start = table_columns(dbname, sc.change.get("table")) if INSERTS else []
         facts = _Facts(dbname, sc) if FACTS else None
+        race = dry_race.for_plan(dbname, sc, plan) if FACTS and RACE else None
 
         def probes(point: str) -> dict:
             found = probe(dbname, sc.change, point)
@@ -461,16 +483,13 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             report["stages"].append(entry)
             if kind == "sql":
                 try:
-                    if st.get("repeat_until_zero_rows"):
-                        for i in range(MAX_BATCHES):
-                            batch = db.run_guarded(dbname, st["sql"])
-                            if db.no_rows_left(batch):
-                                break
-                        else:
-                            raise RuntimeError(f"did not converge in {MAX_BATCHES} batches")
-                        entry["batches"] = i + 1
+                    if race and sid == race.stage and not race.done:
+                        batches = race.run(lambda st=st: _run_sql(dbname, st))
+                        facts.changed(race)
                     else:
-                        db.run_guarded(dbname, st["sql"])
+                        batches = _run_sql(dbname, st)
+                    if batches:
+                        entry["batches"] = batches
                     entry["result"] = "executed"
                 except Exception as exc:
                     entry.update(result="error", error=_short(str(exc)))
@@ -508,6 +527,8 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                 break
             if facts and kind in ("sql", "deploy_new"):
                 facts.after_stage(sid, st.get("phase") or "deploy")
+                if race and sid == race.stage:
+                    facts.flags += race.problems()
         if facts and facts.retired and not report["first_error"]:
             # The new version keeps writing after the last stage, with the table as it is now.
             found = probe(dbname, sc.change, "after the last stage")
@@ -521,6 +542,9 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             report["probes"].append(found)
         if facts:
             report["flags"] = facts.flags
+        if race:
+            report["race"] = {"stage": race.stage, "interrupted": race.interrupted,
+                              "msg": "one customer was edited and one deleted while this stage ran"}
     finally:
         db.drop(dbname)
     return report
