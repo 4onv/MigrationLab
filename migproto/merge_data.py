@@ -135,3 +135,28 @@ def seed_groups() -> tuple[str, ...]:
             *orders(f"{mine} AND u.email ILIKE 'twin%'", 2),
             *addresses(f"{mine} AND u.email ILIKE 'twin%'", "1 Shared Street"),
             *addresses(f"{mine} AND u.email LIKE 'T%'", "2 Other Street"))
+
+
+# --- many groups, for the runs with 100,000 customers -------------------------------------------
+
+MANY = "pairs.migproto.test"
+
+
+def many_groups(groups: int) -> list[str]:
+    """`groups` groups under MANY: pairs, every tenth one of three. All have orders, a shared and an
+    own address; one in fifty has a row behind every link."""
+    at = "@" + MANY
+    mine = f"u.email LIKE '%{at}'"
+    copied = ", ".join("s." + c for c in _COPIED.split(", "))
+    return [
+        f"INSERT INTO account_user (email, note, uuid, {_COPIED}) SELECT v.name || g || '{at}', "
+        "CASE WHEN (g + v.n) % 3 = 0 THEN NULL WHEN (g + v.n) % 3 = 1 THEN '' ELSE v.name || "
+        f"' note ' || g END, gen_random_uuid(), {copied} FROM generate_series(1, {groups}) g, "
+        "(VALUES (1, 'Pair'), (2, 'pair'), (3, 'PAIR')) v(n, name), "
+        f"{SOURCE} s WHERE v.n < 3 OR g % 10 = 0 ORDER BY md5(g::text), md5(v.name || g)",
+        # In every tenth group nobody is lowercase, so the lowest id stays.
+        f"UPDATE account_user u SET email = 'pAIR' || substr(u.email, 5) WHERE {mine} AND "
+        "u.email LIKE 'pair%0" + at + "'",
+        *orders(mine), *addresses(mine, "3 Shared Street"),
+        *addresses(f"{mine} AND u.email LIKE 'P%'", "4 Other Street"),
+        *everything(f"{mine} AND u.email ~ '^[a-zA-Z]+[0-9]*7[05]@'")]

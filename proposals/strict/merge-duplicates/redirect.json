@@ -1,0 +1,67 @@
+{
+ "plan_id": "merge-redirect",
+ "provenance": "manual",
+ "summary": "Triggers send everything that is saved for a merged customer to the one who stays; the merged rows are deleted at the end.",
+ "write_consistency": "The triggers cover both versions; lowercase emails before the new one starts.",
+ "stages": [
+  {
+   "id": "prepare",
+   "kind": "sql",
+   "phase": "expand",
+   "description": "Marker column, index and triggers",
+   "sql": [
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS mig_lower ON account_user (lower(email))",
+    "ALTER TABLE account_user ADD COLUMN IF NOT EXISTS merged_into integer",
+    "CREATE OR REPLACE FUNCTION mig_redirect() RETURNS trigger LANGUAGE plpgsql AS $f$\nDECLARE who integer := (to_jsonb(NEW) ->> TG_ARGV[0])::integer; k integer; there boolean; BEGIN\n  IF who IS NULL THEN RETURN NEW; END IF;\n  SELECT merged_into INTO k FROM account_user WHERE id = who FOR KEY SHARE;\n  IF k IS NULL THEN RETURN NEW; END IF;\n  IF TG_NARGS > 1 THEN\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE user_id = $1 AND %I = ($2).%I)', TG_RELID::regclass, TG_ARGV[1], TG_ARGV[1]) INTO there USING k, NEW;\n    IF there THEN RETURN NULL; END IF;\n  END IF;\n  RETURN jsonb_populate_record(NEW, jsonb_build_object(TG_ARGV[0], k));\nEND $f$",
+    "CREATE OR REPLACE FUNCTION mig_forward() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN\n  UPDATE account_user SET number_of_orders = number_of_orders + NEW.number_of_orders - OLD.number_of_orders,\n    note = CASE WHEN NEW.note IS DISTINCT FROM OLD.note THEN NEW.note ELSE note END WHERE id = OLD.merged_into;\n  NEW.number_of_orders := OLD.number_of_orders; NEW.note := OLD.note; RETURN NEW; END $f$",
+    "CREATE OR REPLACE TRIGGER mig_forward BEFORE UPDATE OF number_of_orders, note ON account_user FOR EACH ROW WHEN (OLD.merged_into IS NOT NULL) EXECUTE FUNCTION mig_forward()",
+    "DO $$ DECLARE link record; second text; BEGIN\n  FOR link IN SELECT c.conrelid::regclass::text AS t, a.attname::text AS col\n    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]\n    WHERE c.contype = 'f' AND c.confrelid = 'account_user'::regclass LOOP\n    second := CASE link.t WHEN 'account_user_addresses' THEN ', ''address_id''' WHEN 'attribute_assigneduserattributevalue' THEN ', ''value_id''' ELSE '' END;\n    EXECUTE format('CREATE OR REPLACE TRIGGER %I BEFORE INSERT OR UPDATE OF %I ON %s FOR EACH ROW EXECUTE FUNCTION mig_redirect(%L%s)', 'mig_redirect_' || link.col, link.col, link.t, link.col, second);\n    COMMIT;\n  END LOOP; END $$"
+   ]
+  },
+  {
+   "id": "merge",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "Merge 50 groups at a time and mark the duplicates",
+   "sql": [
+    "DO $$\nDECLARE todo text[]; names text[]; lose integer[]; keep integer[]; link record; at integer := 1; BEGIN\n  SELECT array_agg(DISTINCT lower(email)) INTO todo FROM account_user WHERE lower(email) IN (SELECT lower(email) FROM account_user  GROUP BY 1 HAVING count(*) > 1);\n  WHILE at <= coalesce(array_length(todo, 1), 0) LOOP\n  names := todo[at:at + 49]; at := at + 50;\n  PERFORM 1 FROM account_user WHERE lower(email) = ANY(names) ORDER BY id FOR UPDATE;\n  SELECT array_agg(l), array_agg(k) INTO lose, keep FROM (\n    SELECT u.id AS l, first_value(u.id) OVER (PARTITION BY lower(u.email) ORDER BY (u.email = lower(u.email)) DESC, u.id) AS k\n    FROM account_user u WHERE lower(u.email) = ANY(names) AND u.merged_into IS NULL) x WHERE l <> k;\n  IF lose IS NOT NULL THEN\n  DELETE FROM account_user_addresses a USING unnest(lose, keep) m(l, k) WHERE a.user_id = m.l AND EXISTS (\n    SELECT 1 FROM account_user_addresses b LEFT JOIN unnest(lose, keep) n(l, k) ON n.l = b.user_id\n    WHERE b.address_id = a.address_id AND b.id <> a.id AND (b.user_id = m.k OR (n.k = m.k AND b.user_id < a.user_id)));\n  DELETE FROM attribute_assigneduserattributevalue a USING unnest(lose, keep) m(l, k) WHERE a.user_id = m.l AND EXISTS (\n    SELECT 1 FROM attribute_assigneduserattributevalue b LEFT JOIN unnest(lose, keep) n(l, k) ON n.l = b.user_id\n    WHERE b.value_id = a.value_id AND b.id <> a.id AND (b.user_id = m.k OR (n.k = m.k AND b.user_id < a.user_id)));\n  FOR link IN SELECT c.conrelid::regclass::text AS t, a.attname::text AS col\n    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]\n    WHERE c.contype = 'f' AND c.confrelid = 'account_user'::regclass LOOP\n    EXECUTE format('UPDATE %s x SET %I = m.k FROM unnest($1, $2) m(l, k) WHERE x.%I = m.l', link.t, link.col, link.col) USING lose, keep;\n  END LOOP;\n  UPDATE account_user k SET\n    note = CASE WHEN g.notes IS NULL THEN k.note ELSE concat_ws(chr(10), nullif(k.note, ''), g.notes) END,\n    number_of_orders = k.number_of_orders + g.orders, email = k.email\n  FROM (SELECT m.k, string_agg(nullif(u.note, ''), chr(10) ORDER BY u.id) AS notes, sum(u.number_of_orders) AS orders\n        FROM unnest(lose, keep) m(l, k) JOIN account_user u ON u.id = m.l GROUP BY m.k) g WHERE k.id = g.k;\n  UPDATE account_user u SET merged_into = m.k, email = 'merged-' || u.id || '@invalid.test' FROM unnest(lose, keep) m(l, k) WHERE u.id = m.l;\n  END IF;\n  UPDATE account_user SET email = lower(email) WHERE lower(email) = ANY(names) AND email <> lower(email);\n  COMMIT;\n  END LOOP;\nEND $$",
+    "DO $$\nDECLARE pk integer; done integer := 0; BEGIN\n  FOR pk IN SELECT id FROM account_user WHERE email <> lower(email)  LOOP\n    BEGIN\n      UPDATE account_user SET email = lower(email) WHERE id = pk;\n    EXCEPTION WHEN unique_violation THEN NULL; -- somebody just signed up with it: a new group\n    END;\n    done := done + 1;\n    IF done % 200 = 0 THEN COMMIT; END IF;\n  END LOOP;\nEND $$",
+    "DO $$\nDECLARE todo text[]; names text[]; lose integer[]; keep integer[]; link record; at integer := 1; BEGIN\n  SELECT array_agg(DISTINCT lower(email)) INTO todo FROM account_user WHERE lower(email) IN (SELECT lower(email) FROM account_user  GROUP BY 1 HAVING count(*) > 1);\n  WHILE at <= coalesce(array_length(todo, 1), 0) LOOP\n  names := todo[at:at + 49]; at := at + 50;\n  PERFORM 1 FROM account_user WHERE lower(email) = ANY(names) ORDER BY id FOR UPDATE;\n  SELECT array_agg(l), array_agg(k) INTO lose, keep FROM (\n    SELECT u.id AS l, first_value(u.id) OVER (PARTITION BY lower(u.email) ORDER BY (u.email = lower(u.email)) DESC, u.id) AS k\n    FROM account_user u WHERE lower(u.email) = ANY(names) AND u.merged_into IS NULL) x WHERE l <> k;\n  IF lose IS NOT NULL THEN\n  DELETE FROM account_user_addresses a USING unnest(lose, keep) m(l, k) WHERE a.user_id = m.l AND EXISTS (\n    SELECT 1 FROM account_user_addresses b LEFT JOIN unnest(lose, keep) n(l, k) ON n.l = b.user_id\n    WHERE b.address_id = a.address_id AND b.id <> a.id AND (b.user_id = m.k OR (n.k = m.k AND b.user_id < a.user_id)));\n  DELETE FROM attribute_assigneduserattributevalue a USING unnest(lose, keep) m(l, k) WHERE a.user_id = m.l AND EXISTS (\n    SELECT 1 FROM attribute_assigneduserattributevalue b LEFT JOIN unnest(lose, keep) n(l, k) ON n.l = b.user_id\n    WHERE b.value_id = a.value_id AND b.id <> a.id AND (b.user_id = m.k OR (n.k = m.k AND b.user_id < a.user_id)));\n  FOR link IN SELECT c.conrelid::regclass::text AS t, a.attname::text AS col\n    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]\n    WHERE c.contype = 'f' AND c.confrelid = 'account_user'::regclass LOOP\n    EXECUTE format('UPDATE %s x SET %I = m.k FROM unnest($1, $2) m(l, k) WHERE x.%I = m.l', link.t, link.col, link.col) USING lose, keep;\n  END LOOP;\n  UPDATE account_user k SET\n    note = CASE WHEN g.notes IS NULL THEN k.note ELSE concat_ws(chr(10), nullif(k.note, ''), g.notes) END,\n    number_of_orders = k.number_of_orders + g.orders, email = k.email\n  FROM (SELECT m.k, string_agg(nullif(u.note, ''), chr(10) ORDER BY u.id) AS notes, sum(u.number_of_orders) AS orders\n        FROM unnest(lose, keep) m(l, k) JOIN account_user u ON u.id = m.l GROUP BY m.k) g WHERE k.id = g.k;\n  UPDATE account_user u SET merged_into = m.k, email = 'merged-' || u.id || '@invalid.test' FROM unnest(lose, keep) m(l, k) WHERE u.id = m.l;\n  END IF;\n  UPDATE account_user SET email = lower(email) WHERE lower(email) = ANY(names) AND email <> lower(email);\n  COMMIT;\n  END LOOP;\nEND $$"
+   ]
+  },
+  {
+   "id": "rule",
+   "kind": "sql",
+   "phase": "backfill",
+   "description": "The unique index, while both versions run",
+   "sql": [
+    "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS account_user_email_lower_uniq ON account_user (lower(email))"
+   ]
+  },
+  {
+   "id": "deploy_new",
+   "kind": "deploy_new",
+   "migration": "state_only",
+   "description": "Start the new version beside the old one"
+  },
+  {
+   "id": "retire_old",
+   "kind": "retire_old",
+   "description": "Stop the old version"
+  },
+  {
+   "id": "finish",
+   "kind": "sql",
+   "phase": "contract",
+   "description": "Delete the marked customers and the helpers",
+   "sql": [
+    "DO $$ DECLARE some integer[]; BEGIN LOOP\n  DELETE FROM account_user WHERE id IN (SELECT id FROM account_user WHERE merged_into IS NOT NULL LIMIT 200);\n  EXIT WHEN NOT FOUND; COMMIT; END LOOP; END $$",
+    "DO $$ DECLARE t record; BEGIN\n  FOR t IN SELECT tgrelid::regclass AS rel, tgname FROM pg_trigger WHERE tgname LIKE 'mig\\_%' LOOP\n    EXECUTE format('DROP TRIGGER %I ON %s', t.tgname, t.rel); COMMIT;\n  END LOOP; END $$",
+    "DROP FUNCTION mig_redirect()",
+    "DROP FUNCTION mig_forward()",
+    "DROP INDEX CONCURRENTLY IF EXISTS mig_lower",
+    "ALTER TABLE account_user DROP COLUMN merged_into"
+   ]
+  }
+ ]
+}

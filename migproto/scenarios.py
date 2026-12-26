@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 
 from .config import VENDOR, WORKTREES
+from .merge_data import seed_groups
 
 APP_LABEL = "account"
 TABLE = "account_user"
@@ -59,6 +60,8 @@ class Scenario:
     not_null_phases: tuple[str, ...] = ALL_PHASES
     # New table that takes over `note` and `language_code`, one row per customer (`user_id`).
     moved_to: str | None = None
+    # The change merges customers whose emails differ only in capitals (see merge_state.py).
+    merges: bool = False
     # How the two versions write, for the agents, when the general sentence does not fit.
     writes: tuple[str, ...] = ()
 
@@ -246,6 +249,47 @@ SCENARIOS: dict[str, Scenario] = {s.id: s for s in [
             "Both versions lock the customer's row in account_user before they change a customer.",
         ),
         tags=("C1",),
+    ),
+    Scenario(
+        id="merge-duplicates", title="C2: merge customers whose emails differ only in capitals",
+        change=_change(
+            "Allow one customer per email address, ignoring capitals. Today account_user can hold "
+            "several customers whose emails differ only in capitals (duplicates). Merge each group "
+            "of duplicates into one customer, store every customer's email in lowercase, and add a "
+            "valid unique index on lower(email) (any name).\n"
+            "How to merge a group:\n"
+            "- The customer whose email is already lowercase stays; if there is none, the one with "
+            "the lowest id. The others are deleted.\n"
+            "- Everything that belongs to a deleted customer (every row of every table with a "
+            "foreign key to account_user) goes to the one who stays, and nothing else in those "
+            "rows changes. Something both have, such as the same address, is kept once.\n"
+            "- note: the notes that are not empty, joined with a line break (chr(10)), first the "
+            "one of the customer who stays, then the others by id. number_of_orders: the sum.\n"
+            "- All other columns keep the values of the customer who stays (updated_at may move). "
+            "Customers without a duplicate change only in the capitals of their email.\n"
+            "- No duplicate is a staff account.",
+            indexed_column="email"),
+        variants={"apply": Variant("merge-duplicates/apply",
+                                   "0107_user_email_unique_ignoring_case"),
+                  "state_only": Variant("merge-duplicates/state-only",
+                                        "0107_user_email_unique_ignoring_case")},
+        cases=RENAME_CASES, present_after_contract=("email", "note"), merges=True,
+        prepare_sql=seed_groups(),
+        writes=(
+            "Both versions store the email of a new customer in lowercase. The OLD version first "
+            "looks for a customer with exactly that lowercase text and otherwise INSERTs, so while "
+            "only Ann@shop.test exists it creates ann@shop.test. The NEW version looks for the email "
+            "ignoring capitals. Both answer \"already used\" when they find one; an INSERT that "
+            "breaks a unique index is a server error.",
+            "Both versions save an order in two steps. First a transaction inserts the row in "
+            "order_order with the id of the customer who is signed in; the foreign key is checked "
+            "when that transaction commits, so until then it holds no lock on the customer. Right "
+            "after the commit, a separate UPDATE of account_user adds 1 to number_of_orders for the "
+            "same id, and it is an error if that row does not exist.",
+            "An UPDATE of a customer lists only the changed columns. \"Customer not found\" is a "
+            "correct answer for a customer who was merged away.",
+        ),
+        tags=("C2",),
     ),
 ]}
 

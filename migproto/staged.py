@@ -8,7 +8,7 @@ default, `rename-note`, keeps the original rename-specific checks unchanged.
 import time
 from contextlib import nullcontext
 
-from . import checks, db, plans, scenarios, scope, strict as strict_checks
+from . import checks, db, merge_state, plans, scenarios, scope, strict as strict_checks
 from .config import PORTS, SEED_DB
 from .runlog import MANUAL, SCOPE_KEYS, RunLog
 from .saleor_app import AppServer, manage, port_open
@@ -250,6 +250,10 @@ def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: 
             ctx = checks.Context.create(log, dbname, servers,
                                         new_app_note_ops=sc.new_app_note_ops,
                                         languages=bool(sc.moved_to))
+            if sc.merges:   # their notes change; strict_merge judges them
+                for group in merge_state.groups(merge_state.snapshot(dbname).customers):
+                    for pk in group:
+                        ctx.forget(pk)
             checks.snapshot_columns(ctx, sc.unchanged)
             checks.app_smoke(ctx, "old", "S0")
             checks.preservation(ctx, "note", "S0")

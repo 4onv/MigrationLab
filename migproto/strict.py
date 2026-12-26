@@ -247,8 +247,9 @@ OLD, NEW, TABLE = "note", "customer_note", "account_user"
 
 def for_scenario(sc):
     """The module with this scenario's strict checks (rules, feedback, Observer), or None."""
-    from . import strict_move
-    return (sys.modules[__name__] if sc.rename_hooks else strict_move if sc.moved_to else None)
+    from . import strict_merge, strict_move
+    return (sys.modules[__name__] if sc.rename_hooks else strict_move if sc.moved_to
+            else strict_merge if sc.merges else None)
 
 
 class Observer:
@@ -304,11 +305,7 @@ class Observer:
         self.played = False
         self.copy = copy_stage(plan)
         self.traffic = self.traffic_type(ctx.dbname, ctx.servers, seed) if rows else None
-        for row in self.rows:
-            if row.start is GONE:
-                continue
-            self.pks[row.number] = pk = ctx.fresh_seed_user()
-            self._prepare(pk, row.start)
+        self._start_rows()
         self.pool = set(ctx._free_seed)   # customers other checks may still hand to an app
         # The checks sign in as this user, and the app records the time of a login.
         self.admin = {r[0] for r in db.query(
@@ -320,6 +317,13 @@ class Observer:
                 ctx.forget(pk)
             self.traffic.start()
             self.app("old", True)
+
+    def _start_rows(self) -> None:
+        for row in self.rows:
+            if row.start is GONE:
+                continue
+            self.pks[row.number] = pk = self.ctx.fresh_seed_user()
+            self._prepare(pk, row.start)
 
     def app(self, role: str, running: bool) -> None:
         """Called after a version starts and before it stops."""
@@ -417,6 +421,16 @@ class Observer:
                        expected={"lost": 0}, observed={"lost": len(lost), "of": len(t.may_be),
                                                        "examples": lost[:5]})
 
+    def _rows(self, found) -> None:
+        now = {} if isinstance(found, str) else found
+        for row in self.rows:
+            pk = self.pks.get(row.number)
+            got = found if isinstance(found, str) else now.get(pk, GONE)
+            problem = self.problems.get(row.number)
+            self.log.check(f"strict.row.{row.number}", got == row.end and not problem,
+                           app_version="database", expected=self._shown(row.end),
+                           observed=self._shown(got), error=problem)
+
     def finish(self, completed: bool) -> None:
         self.close()
         if not self.played:
@@ -427,13 +441,7 @@ class Observer:
             return
         found = self._final()
         now = {} if isinstance(found, str) else found
-        for row in self.rows:
-            pk = self.pks.get(row.number)
-            got = found if isinstance(found, str) else now.get(pk, GONE)
-            problem = self.problems.get(row.number)
-            self.log.check(f"strict.row.{row.number}", got == row.end and not problem,
-                           app_version="database", expected=self._shown(row.end),
-                           observed=self._shown(got), error=problem)
+        self._rows(found)
         if self.traffic:
             self._traffic_checks(now)
         if not completed:
@@ -445,6 +453,10 @@ class Observer:
         touched = set(self.pks.values()) | (self.pool - set(self.ctx._free_seed)) | self.admin
         if self.traffic:
             touched |= set(self.traffic.users)
+        self._other_data(touched)
+
+    def _other_data(self, touched: set) -> None:
+        """Everything the change must leave alone, except customers an app was asked to change."""
         rows = changed_rows(self.values, other_values(self.dbname, TABLE, self.skip), touched)
         self.log.check("strict.other_data", not rows, app_version="database",
                        expected={"changed_rows": 0},
