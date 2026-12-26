@@ -205,3 +205,36 @@ A trial, not the comparison above. Same model, GPU type and settings as the rena
   `runs/arc-batch-20261225-170849` (solo), `-175925`, `-175928`, `-192736` (swarm), `-170852`,
   `-170855` (not counted), `runs/saleor-judge-20261225-move-columns-trial.jsonl` and
   `-rejudged.jsonl`.
+
+## Trial on the merge-duplicates case, and swarm version 3 (rules written 2026-12-26, before results)
+
+**What changed first.** The dry run now changes customers and drops the connection while the copy
+runs (`MIGPROTO_DRY_RUN_RACE=1`). Replayed on the 19 plans executed in the move-columns trial, it
+flags all 9 that failed, including the swarm's 7. Those plans were used to design it, so this is
+not an independent test.
+
+**Outside advice.** GPT-6.3 Astra read this code and the numbers above (2026-12-26). Its main points:
+
+- In 9 first rounds of move-columns, 1 planner already had a clean plan in 4, 2 planners in 6,
+  3 planners in 8 and all 6 also in 8. The last three planners bought nothing. (Small numbers, and
+  4 of the 9 reviews are the crashed ones.)
+- Start with one planner and add more only after a shown failure.
+- Correct one broken statement instead of asking for the whole plan again.
+- Later, compare with several independent `solo` starts at the same total tokens. A swarm that only
+  matches those is just more samples.
+
+**Swarm version 3** (`MIGPROTO_SWARM_GROW=1`) does the second point. One planner starts and fixes its
+own plan once. If a problem is left, two more planners start. After a plan fails in the runner, two
+planners repair it and one starts again.
+
+**Arms:** `solo`, `swarm` version 2 with 6 planners, `swarm` version 3. Scenario `merge-duplicates`,
+strict checks with 100,000 customers, 5 reviews each, 450,000 tokens, 40 calls, 5 revisions and 90
+minutes per review. All arms get the same dry run with the race and up to 3 checked fixes per round.
+
+**What we read from it:**
+
+- Main result: plans that pass both judges. Then the first executed plan, tokens and minutes.
+- With 5 reviews per arm, only 5 of 5 against 0 or 1 of 5 is a clear difference. Anything less is a lead.
+- If no arm passes at all, the case is too hard to compare designs, and we say so.
+- Version 3 is worth keeping if it passes at least as often as version 2 with half its tokens.
+- Reviews lost to our own bugs or to the server are listed and not counted.

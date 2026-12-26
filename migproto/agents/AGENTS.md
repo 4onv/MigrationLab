@@ -53,6 +53,7 @@ Main opt-in review settings, off unless set (`docs/decisions/swarm.md` and the t
 - `MIGPROTO_DRY_RUN_FIXES` (default 1): how often per round `solo` and `swarm` version 2 fix a plan whose dry run has a known problem before anything is executed. Above 1 solo's fixes are dry-run again too; with 1 only the swarm's are
 - `MIGPROTO_STRICT=1`, `MIGPROTO_STRICT_ROWS` (default 100000): also judge plans by the strict checks of the case (the rename cases, `move-columns` and `merge-duplicates`; other scenarios are refused) and tell the agents those rules (`strict.for_scenario(...).rules`). Agents see which rule broke and what happened, never the expected answers (`strict.feedback`). `MIGPROTO_LARGE_RUNS=2` lets two such runs share the database
 - `MIGPROTO_SWARM_V2=1`, `MIGPROTO_SWARM_SIZE`: swarm version 2, and the number of planners (default 6)
+- `MIGPROTO_SWARM_GROW=1`: swarm version 3 (with version 2). One planner first, two more only when its fixed plan still has a known problem; after a failed run, two repairs and one fresh plan
 
 ## Tests
 

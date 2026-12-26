@@ -53,6 +53,11 @@ SWARM_SHARE = os.environ.get("MIGPROTO_SWARM_SHARE", "1") == "1"
 # facts, one repair wave when every plan has a known problem, and half of the planners told to
 # look for a working plan before giving up. Needs MIGPROTO_DRY_RUN_FACTS=1 to be useful.
 SWARM_V2 = os.environ.get("MIGPROTO_SWARM_V2", "") == "1"
+# Swarm version 3, on top of version 2: start with one planner, which fixes its own plan once, and
+# send two more only when that was not enough. After the runner fails a plan, two planners repair
+# it and one starts again. Needs MIGPROTO_DRY_RUN_FIXES=2 or more to ever send the extra two.
+SWARM_GROW = os.environ.get("MIGPROTO_SWARM_GROW", "") == "1"
+GROW_TO = 3
 DRY_RUNS_AT_ONCE = 3
 # How often per round a plan with a known problem is fixed before anything is executed, in `solo`
 # and `swarm` version 2 alike. Every fix but solo's last one is dry-run again.
@@ -394,7 +399,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "swarm_size": SWARM_SIZE if topology == "swarm" else None,
             "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
             "swarm_share": SWARM_SHARE if topology == "swarm" else None,
-            "swarm_version": (2 if SWARM_V2 else 1) if topology == "swarm" else None,
+            "swarm_version": ((3 if SWARM_GROW else 2) if SWARM_V2 else 1) if topology == "swarm" else None,
             "state_goal": STATE_GOAL if llm else None,
             "strict_rows": STRICT_ROWS if STRICT else None,
             "dry_run_facts": runner_api.DRY_RUN_FACTS if llm else None,
@@ -977,6 +982,9 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
 
     for rnd in range(1, budget.max_revisions + 2):
         size = _swarm_size(budget, log, prov, rnd)
+        grow = SWARM_V2 and SWARM_GROW
+        if grow:
+            size = min(size, 1 if rnd == 1 else GROW_TO)
         base = feedback = None
         if history:
             base, feedback = _revision_input(history, None)
@@ -994,9 +1002,10 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
         proposed: list[dict] = []
         reports: dict[str, dict] = {}
         spent: BudgetExceeded | None = None   # no more model calls; plans already here still count
-        waves = ([range(SWARM_SCOUTS), range(SWARM_SCOUTS, size)]
-                 if 0 < SWARM_SCOUTS < size else [range(size)])
-        for wave in waves:
+
+        def send(wave) -> None:
+            """Ask these planners at once; keep the plans that came back."""
+            nonlocal spent
             for i, (obj, exc) in zip(wave, _parallel([plan_job(i) for i in wave], True)):
                 if exc is None:
                     proposed.append({"planner": i + 1, "plan": obj})
@@ -1007,6 +1016,11 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                               error=str(exc)[:500])
                 else:
                     raise exc
+
+        waves = ([range(SWARM_SCOUTS), range(SWARM_SCOUTS, size)]
+                 if 0 < SWARM_SCOUTS < size else [range(size)])
+        for wave in waves:
+            send(wave)
             if spent and not proposed:
                 raise spent
             candidates = dry_run_all(proposed, reports, rnd)
@@ -1022,7 +1036,16 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
                     size = len(wave)
                     break
         for fix in range(1, DRY_RUN_FIXES + 1):
-            if not (SWARM_V2 and not spent and options and swarm.problems(options[0]["report"])):
+            if grow and size < GROW_TO and not spent and (
+                    fix == 2 or not options) and _broken(options):
+                more = range(size, GROW_TO)
+                size = GROW_TO
+                log.event("swarm_grow", provenance=prov, round=rnd, planners=len(more),
+                          msg="one planner and its fix were not enough; sending more")
+                send(more)
+                candidates = dry_run_all(proposed, reports, rnd)
+                options = pick(candidates, tried)
+            if not (SWARM_V2 and not spent and options and _broken(options)):
                 break
             # Every plan has a known problem: each planner sees its own dry run and fixes it
             # before anything is executed. Later waves fix the better half of the newest plans.
@@ -1124,6 +1147,11 @@ def _run_swarm(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | No
         trail += [swarm.trail_entry(c) for c in candidates if c["key"] != chosen["key"]]
         trail.append(swarm.trail_entry(chosen, record))
     return last_result, None
+
+
+def _broken(options: list[dict]) -> bool:
+    """No plan without a known problem."""
+    return not options or bool(swarm.problems(options[0]["report"]))
 
 
 def _swarm_size(budget: ReviewBudget, log: RunLog, prov: str, rnd: int) -> int:

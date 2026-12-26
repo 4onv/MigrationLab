@@ -379,3 +379,82 @@ def test_agents_are_told_the_size_limits():
     from migproto.agents import facts
     assert f"at most {plans.MAX_STAGES} stages" in facts.PLAN_SCHEMA_TEXT
     assert f"at most {plans.MAX_STATEMENTS} strings" in facts.PLAN_SCHEMA_TEXT
+
+
+@pytest.fixture
+def grow(v2, monkeypatch):
+    monkeypatch.setattr(loop, "SWARM_GROW", True)
+    monkeypatch.setattr(loop, "DRY_RUN_FIXES", 3)
+    return v2
+
+
+class RepairLLM(SwarmLLM):
+    """Repairs come back as fix<wave>c<planner>."""
+
+    def __copy__(self):
+        new = object.__new__(RepairLLM)
+        new.__dict__.update(self.__dict__)
+        return new
+
+    def chat_json(self, system, user, transcript, validator=None, **k):
+        if "-repair" not in self.trace_name:
+            return super().chat_json(system, user, transcript, validator)
+        with self.lock:
+            self.prompts[self.trace_name] = user
+        _, rnd, planner, _, *again = self.trace_name.split("-")
+        return validator(copy.deepcopy(plan(add(f"fix{(again or ['1'])[0]}c{planner}"))))
+
+
+def problems_unless(*good):
+    return lambda p: flagged(*([] if any(g in p["stages"][0]["sql"][0] for g in good)
+                               else ["note lost"]))
+
+
+def test_grow_stops_at_one_planner_when_its_plan_is_clean(grow):
+    llm = RepairLLM(lambda rnd, n: add(f"c{n}"))
+    result, executed, _, _ = grow(llm, [0], dry=problems_unless("c1"))
+    assert result["verdict"] == "PASS" and len(executed) == 1
+    assert list(llm.prompts) == ["planner-1-1"]
+
+
+def test_grow_lets_the_planner_fix_its_plan_before_sending_more(grow):
+    llm = RepairLLM(lambda rnd, n: add(f"c{n}"))
+    _, executed, _, _ = grow(llm, [0], dry=problems_unless("fix1c1"))
+    assert "fix1c1" in executed[0][0]
+    assert sorted(llm.prompts) == ["planner-1-1", "planner-1-1-repair"]
+
+
+def test_grow_sends_two_more_when_the_fix_did_not_help(grow):
+    llm = RepairLLM(lambda rnd, n: add(f"c{n}"))
+    _, executed, _, events = grow(llm, [0], dry=problems_unless("c3"))
+    assert "c3" in executed[0][0]              # a fresh plan was clean, so no more repairs
+    assert sorted(llm.prompts) == ["planner-1-1", "planner-1-1-repair", "planner-1-2",
+                                   "planner-1-3"]
+    assert [e["planners"] for e in events if e["kind"] == "swarm_grow"] == [2]
+
+
+def test_grow_after_a_runner_failure_uses_two_repairs_and_one_fresh_start(grow):
+    llm = RepairLLM(lambda rnd, n: add(f"r{rnd}c{n}"))
+    result, executed, _, _ = grow(llm, [1, 0], dry=problems_unless("c1", "c2", "c3"))
+    assert result["verdict"] == "PASS" and len(executed) == 2
+    second = {k: v for k, v in llm.prompts.items() if k.startswith("planner-2")}
+    assert sorted(second) == ["planner-2-1", "planner-2-2", "planner-2-3"]
+    assert ["r1c1" in second[f"planner-2-{n}"] and "previous plan" in second[
+        f"planner-2-{n}"].lower() for n in (1, 2, 3)] == [True, False, True]
+
+
+def test_grow_sends_more_when_the_first_planner_returns_no_usable_plan(grow):
+    class LLM(RepairLLM):
+        def __copy__(self):
+            new = object.__new__(LLM)
+            new.__dict__.update(self.__dict__)
+            return new
+
+        def chat_json(self, *args, **kwargs):
+            if self.trace_name == "planner-1-1":
+                raise loop.LLMError("three unusable replies")
+            return super().chat_json(*args, **kwargs)
+
+    result, executed, _, _ = grow(LLM(lambda rnd, n: add(f"c{n}")), [0],
+                                  dry=problems_unless("c2"))
+    assert result["verdict"] == "PASS" and "c2" in executed[0][0]
