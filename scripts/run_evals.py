@@ -86,7 +86,8 @@ def grade(case: dict, reply: dict, plan: dict | None, dry_run) -> dict:
            "seconds": reply.get("seconds"),
            "tokens": (reply.get("usage") or {}).get("completion_tokens"),
            "error": reply.get("error"), "problems": []}
-    result = evals.outcome(reply)
+    advisory = (reply.get("error") or "").startswith("advisory pre-check")
+    result = evals.outcome(reply | {"schema_valid": False} if advisory else reply)
     if result == "ok":
         plan = {k: v for k, v in plan.items() if k != "recommendation"}
         row["problems"] = evals.dry_run_problems(dry_run(case["scenario"], plan))

@@ -62,3 +62,11 @@ def test_one_review_gives_at_most_two_cases_of_a_kind(tmp_path):
     fix = next(c for c in review["calls"] if c["step"] == "fix after dry run")
     review["calls"] = [fix | {"id": f"f{i}"} for i in range(5)]
     assert len(run_evals.cut([review], per_kind=4)) == 2
+
+
+def test_sql_that_does_not_parse_is_named_so_even_without_a_retry():
+    # With one attempt the client lets such a plan through as "advisory", as after a last retry.
+    reply = {"schema_valid": True, "error": "advisory pre-check not met on the final retry: "
+             "stage 's', sql[0]: PostgreSQL syntax error: syntax error at or near \";\""}
+    row = run_evals.grade({"id": "a", "kind": "k", "scenario": "s"}, reply, {}, None)
+    assert row["result"] == "sql_does_not_parse"
