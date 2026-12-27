@@ -230,6 +230,8 @@ Sources, with excluded reviews and later corrections:
 
 ## Next steps
 
+The [adaptive migration review decision](docs/decisions/adaptive-migration-review.md) records the research question and experiment sequence.
+
 - Test with the model whether two new opt-in aids help on the hard case: retrying one invalid SQL
   statement, and a dry run that explains what its first error depended on.
 - Run a large reference model on the same cases, which the main question needs.
