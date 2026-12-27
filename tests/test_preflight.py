@@ -129,3 +129,84 @@ def test_move_probe_finds_a_stale_trigger_left_after_the_last_contract_stage(
     stale = [f for f in report["flags"] if 'record "new" has no field "note"' in f]
     assert len(stale) == contract_writes
     assert all(f.startswith("after the last stage, this fails:") for f in stale)
+
+
+@pytest.mark.parametrize("mode", ["valid", "drop", "delete"])
+def test_customer_event_probe_checks_returned_and_persisted_row_and_rolls_back(mode):
+    name = db.new_run_db("event_probe")
+    try:
+        before = db.query(name, "SELECT count(*) FROM account_customerevent")
+        if mode != "valid":
+            body = ("RETURN NULL;" if mode == "drop" else
+                    "DELETE FROM account_customerevent WHERE id = NEW.id; RETURN NEW;")
+            timing = "BEFORE" if mode == "drop" else "AFTER"
+            db.run_guarded(name, [
+                "CREATE FUNCTION event_probe_control() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                f"BEGIN {body} END $$",
+                f"CREATE TRIGGER event_probe_control {timing} INSERT ON account_customerevent "
+                "FOR EACH ROW EXECUTE FUNCTION event_probe_control()"])
+        found = preflight.probe_customer_event(name)
+        assert bool(found.get("error")) == (mode != "valid")
+        if mode == "valid":
+            assert found["persisted"] is True
+        if mode == "drop":
+            assert "return exactly one row" in found["error"]
+        if mode == "delete":
+            assert "preserve the expected row" in found["error"]
+        assert db.query(name, "SELECT count(*) FROM account_customerevent") == before
+    finally:
+        db.drop(name)
+
+
+@pytest.mark.parametrize("enabled,facts", [(False, True), (True, False), (True, True)])
+def test_customer_event_advisory_precedes_later_sql_failure(monkeypatch, enabled, facts):
+    monkeypatch.setattr(preflight, "CUSTOMER_EVENTS", enabled)
+    monkeypatch.setattr(preflight, "FACTS", facts)
+    monkeypatch.setattr(preflight, "RACE", False)
+    plan = {"plan_id": "event-control", "summary": "s", "stages": [
+        {"id": "install-event-control", "kind": "sql", "phase": "expand", "description": "d",
+         "sql": ["CREATE FUNCTION event_drop_control() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                 "BEGIN RETURN NULL; END $$",
+                 "CREATE TRIGGER event_drop_control BEFORE INSERT ON account_customerevent "
+                 "FOR EACH ROW EXECUTE FUNCTION event_drop_control()"]},
+        {"id": "later-error", "kind": "sql", "phase": "backfill", "description": "d",
+         "sql": ["SELECT missing_event_probe_function()"]},
+        {"id": "deploy", "kind": "deploy_new", "migration": "state_only", "description": "d"},
+        {"id": "retire", "kind": "retire_old", "description": "d"}]}
+    report = preflight.dry_run("merge-duplicates", plan)
+    assert report["first_error"]["stage"] == "later-error"
+    event_probes = [p for p in report["probes"] if p["point"] == "after install-event-control"]
+    assert bool(event_probes) == (enabled and facts)
+    flags = [f for f in report.get("flags", []) if "customer event INSERT" in f]
+    assert bool(flags) == (enabled and facts)
+    if flags:
+        assert "after install-event-control" in flags[0]
+
+
+def test_customer_event_probe_refuses_template_before_connecting(monkeypatch):
+    def unexpected_connect(name):
+        pytest.fail("must guard the target before connecting")
+    monkeypatch.setattr(db, "connect", unexpected_connect)
+    found = preflight.probe_customer_event("migproto_seed")
+    assert "disposable" in found["error"]
+
+
+def test_customer_event_probe_skips_staff_and_case_insensitive_duplicates():
+    from migproto import merge_data
+    name = db.new_run_db("event_selection")
+    try:
+        db.run_guarded(name, [
+            "UPDATE account_user SET is_staff = true",
+            merge_data.customers([("Phase4Duplicate@probe.test", None),
+                                  ("phase4duplicate@probe.test", None),
+                                  ("phase4single@probe.test", None)]),
+            "UPDATE account_user SET is_staff = false, is_active = true "
+            "WHERE email IN ('Phase4Duplicate@probe.test', 'phase4duplicate@probe.test', "
+            "'phase4single@probe.test')"])
+        found = preflight.probe_customer_event(name)
+        expected = db.query(name, "SELECT id FROM account_user WHERE email = 'phase4single@probe.test'")[0][0]
+        assert found.get("error") is None
+        assert found["customer"] == expected
+        assert found["persisted"] is True
+    finally:
+        db.drop(name)

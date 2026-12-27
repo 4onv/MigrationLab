@@ -26,6 +26,9 @@ runs, and the connection drops once (see dry_race.py).
 With MIGPROTO_DRY_RUN_CONTRACT_WRITES=1 and the facts enabled, each move-columns contract boundary
 after old-version retirement also exercises the new version's customer update.
 
+With MIGPROTO_DRY_RUN_CUSTOMER_EVENTS=1 and facts enabled, merge-duplicates also checks a
+rolled-back customer-created event after each successful SQL stage.
+
 Not covered: application servers and their ORM writes, other concurrency, the retirement
 gate, and every runner check. The clone is dropped afterwards.
 """
@@ -39,7 +42,7 @@ import time
 from psycopg import sql as pgsql
 
 from . import (db, dry_race, merge_data, merge_state, plans, scenarios, strict, strict_merge)
-from .config import SEED_DB
+from .config import PG_HOST, SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
 from .saleor_app import manage
 
@@ -49,6 +52,7 @@ MAX_BATCHES = 10_000
 FACTS = os.environ.get("MIGPROTO_DRY_RUN_FACTS", "") == "1"
 INSERTS = FACTS or os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
 RACE = os.environ.get("MIGPROTO_DRY_RUN_RACE", "") == "1"   # needs FACTS
+CUSTOMER_EVENTS = os.environ.get("MIGPROTO_DRY_RUN_CUSTOMER_EVENTS", "") == "1"   # needs FACTS
 CONTRACT_WRITES = os.environ.get("MIGPROTO_DRY_RUN_CONTRACT_WRITES", "") == "1"   # needs FACTS
 # After the first SQL error, also try every later statement once, so that one dry run can report
 # several mistakes instead of one per model call.
@@ -208,6 +212,45 @@ def probe_inserts(dbname: str, change: dict, point: str, start: list[dict],
             entry["error"] = _short(getattr(diag, "message_primary", None) or str(exc))
         out.append(entry)
     return out
+
+
+def probe_customer_event(dbname: str) -> dict:
+    """One account-created event, including nullable fields, checked before rollback."""
+    entry = {"write": "INSERT account_created event for an active nonstaff customer without duplicates",
+             "column": "user_id"}
+    try:
+        db.guard_target(PG_HOST, dbname)
+        with db.connect(dbname) as conn, conn.transaction(force_rollback=True):
+            conn.execute("SET LOCAL statement_timeout = '20s'")
+            customer_sql = ("SELECT u.id FROM account_user u WHERE u.is_active AND NOT u.is_staff "
+                            "AND NOT EXISTS (SELECT 1 FROM account_user other WHERE other.id <> u.id "
+                            "AND lower(other.email) = lower(u.email)) ORDER BY u.id LIMIT 1")
+            db.guard_sql(customer_sql)
+            customer = conn.execute(customer_sql).fetchone()
+            if customer is None:
+                entry["error"] = ("no active nonstaff customer without duplicates available "
+                                  "for the event probe")
+                return entry
+            insert = ("INSERT INTO account_customerevent "
+                      "(date, type, parameters, user_id, order_id, app_id) "
+                      "VALUES (now(), 'account_created', '{}'::jsonb, %s, NULL, NULL) RETURNING id")
+            db.guard_sql(insert)
+            returned = conn.execute(insert, (customer[0],)).fetchall()
+            if len(returned) != 1:
+                entry["error"] = "customer event INSERT did not return exactly one row"
+                return entry
+            conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            read = ("SELECT user_id, type, parameters, order_id, app_id "
+                    "FROM account_customerevent WHERE id = %s")
+            db.guard_sql(read)
+            persisted = conn.execute(read, returned[0]).fetchone()
+            entry["customer"] = customer[0]
+            entry["persisted"] = persisted == (customer[0], "account_created", {}, None, None)
+            if not entry["persisted"]:
+                entry["error"] = "customer event INSERT did not preserve the expected row"
+    except Exception as exc:
+        entry["error"] = _short(str(exc))
+    return entry
 
 
 def _copy_customer(dbname: str) -> pgsql.Composed:
@@ -629,6 +672,11 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                 break
             if facts and kind in ("sql", "deploy_new"):
                 facts.after_stage(sid, st.get("phase") or "deploy")
+                if CUSTOMER_EVENTS and sc.merges and kind == "sql":
+                    point = f"after {sid}"
+                    found = {"point": point, "writes": [probe_customer_event(dbname)]}
+                    facts.after_probe(found, point)
+                    report["probes"].append(found)
                 if race and sid == race.stage:
                     facts.flags += race.problems()
                 if (CONTRACT_WRITES and sc.moved_to and facts.deployed and facts.retired and
