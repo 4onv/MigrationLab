@@ -2,6 +2,15 @@
 
 Budget (event page, verified): total parameters ≤ 33B. Team rule: count total parameters including inactive MoE experts, and include every draft, embedding, critic, or judge model in the submitted system. Update this file **before** adding or swapping any model. Owner of this file: Owner 2 (models). Harsha reviews.
 
+## Current system (since December 2026)
+
+| Model | Checkpoint and revision | Role | Parameters | Within 33B? |
+|---|---|---|---|---|
+| Qwen3.8-27B-FP8 | `Qwen/Qwen3.8-27B-FP8` @ `c3a462cc3d38cf351f3b26cbd763469eeb74ef81` | every agent, one shared vLLM deployment | **27,782,935,472**, counted from the safetensors headers on 2026-12-27 with `scripts/count_params.py`; 424,722,112 of them are MTP layers, used for draft tokens | yes |
+| Embedding, critic, judge or separate draft models | none | none | 0 | |
+
+The rest of this file is the October 2026 record for Nemotron.
+
 ## Submitted system (planned)
 
 | Model | Checkpoint and revision | Role | Parameters | Status |
