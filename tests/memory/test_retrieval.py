@@ -60,7 +60,7 @@ def test_only_agent_runs_of_same_change(tmp_path, runs):
                                    runs_root=runs, exclude_run_id=CALLER)
 
     assert [r["run_id"] for r in out["runs_considered"]] == [AGENT]
-    assert out["excluded"] == {"fixtures": 4, "non_agent": 1, "different_model": 1,
+    assert out["excluded"] == {"fixtures": 5, "non_agent": 1, "different_model": 1,
                                "unknown_or_different_change": 2,
                                "unknown_or_different_scenario": 1, "calling_run": 1}
     assert out["model"] == MODEL and out["scenario"] == "rename-note"

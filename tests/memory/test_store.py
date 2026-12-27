@@ -1,5 +1,6 @@
 """SQLite store: append-only ingest and exact-scope queries over the examples/ fixtures."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,32 @@ def test_ingest_is_idempotent(conn):
     before = counts(conn)
     store.ingest_all(conn, sources=(EXAMPLES,))
     assert counts(conn) == before
-    assert before["observations"] == 7 + 29 + 33 + 71
+    assert before["observations"] == 7 + 29 + 33 + 71 + 125
+
+
+def test_exported_copy_and_original_keep_their_own_checks(tmp_path):
+    copy = EXAMPLES / "agent-repair-move-columns"
+    original = tmp_path / "20261227-003839-agent-loop-llm"
+    original.mkdir()
+    for name in ("events.jsonl", "summary.json"):
+        shutil.copy(copy / name, original / name)
+    c = store.connect(":memory:")
+    store.ingest_all(c, sources=(EXAMPLES, tmp_path))
+    assert [c.execute("SELECT COUNT(*) FROM observations WHERE run_id = ?", (r,)).fetchone()[0]
+            for r in (copy.name, original.name)] == [125, 125]
+
+
+def test_failures_say_what_broke_and_why(conn):
+    first, last = query.run_detail(conn, "agent-repair-move-columns")["attempts"]
+    found = {f["check_name"]: f for f in first["failures"]}
+    delete = found["case.old_delete_new_gone"]
+    assert delete["title"] == "The old app could not delete a customer cleanly"
+    assert "violates foreign key constraint" in delete["why"]
+    assert found["strict.app_errors"]["why"].startswith("147 requests failed.")
+    refused = found["stage.contract-drop-old-columns-and-triggers.preconditions"]
+    assert refused["outcome"] == "refused"
+    assert query.get_observation(conn, delete["observation_id"])["status"] == "FAIL"
+    assert last["failures"] == []
 
 
 def test_attempt_level_counts(conn):
@@ -76,10 +102,10 @@ def test_matrix_keeps_attempts_apart(conn):
 def test_check_history_is_per_scope(conn):
     hist = query.check_history(conn, "case.old_write_new_read")
     assert {h["run_id"] for h in hist} == {"scripted-sync-failure", "scripted-staged-success",
-                                           "live-ordering-revision"}
+                                           "live-ordering-revision", "agent-repair-move-columns"}
     # Opposite outcomes in different runs stay separate rows, not a merged verdict.
     assert {h["status"] for h in hist} == {"PASS", "FAIL"}
-    assert len(hist) == 4
+    assert len(hist) == 6
 
 
 def test_results_panel_from_saved_data(conn):

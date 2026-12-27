@@ -17,6 +17,8 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import diagnosis
+
 APP_ORDER = ["old", "new-staged", "new-unsafe"]
 BATCH_PREFIX = "brev-batch-"
 BATCH_VERDICTS = ("PASS", "FAIL", "INCOMPLETE", "ERROR")
@@ -162,6 +164,8 @@ def run_detail(conn, run_id) -> dict | None:
             "WHERE attempt_id = ?", (aid,)).fetchone()
         a["checks_total"], a["checks_failed"] = counts["total"], counts["failed"] or 0
         a["outcome_counts"] = outcome_counts(conn, aid)
+        a["failures"] = [diagnosis.explain(o) for o in
+                         query_observations(conn, attempt_id=aid, status="FAIL")]
         a["claims"] = _claims(conn, "attempt_id = ?", (aid,))
         attempts.append(a)
     unattached_claims = _claims(conn, "run_id = ? AND attempt_id IS NULL", (run_id,))

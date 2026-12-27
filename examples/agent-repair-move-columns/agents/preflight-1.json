@@ -1,0 +1,29 @@
+{
+  "stages": [
+    {
+      "stage": "expand-create-profile-and-user-mirror",
+      "kind": "sql",
+      "phase": "expand",
+      "result": "executed"
+    },
+    {
+      "stage": "backfill-missing-profile-rows",
+      "kind": "sql",
+      "phase": "backfill",
+      "result": "error",
+      "error": "column u.user_id does not exist\nLINE 1: ...omerprofile (user_id, note, language_code) SELECT u.user_id,...\n                                                             ^"
+    }
+  ],
+  "probes": [],
+  "first_error": {
+    "stage": "backfill-missing-profile-rows",
+    "error": "column u.user_id does not exist\nLINE 1: ...omerprofile (user_id, note, language_code) SELECT u.user_id,...\n                                                             ^"
+  },
+  "more_errors": [],
+  "flags": [],
+  "race": {
+    "stage": "backfill-missing-profile-rows",
+    "interrupted": false,
+    "msg": "one customer was edited and one deleted while this stage ran"
+  }
+}

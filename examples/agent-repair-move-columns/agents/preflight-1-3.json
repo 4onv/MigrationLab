@@ -1,0 +1,232 @@
+{
+  "stages": [
+    {
+      "stage": "expand-create-profile-and-user-mirror",
+      "kind": "sql",
+      "phase": "expand",
+      "result": "executed"
+    },
+    {
+      "stage": "backfill-missing-profile-rows",
+      "kind": "sql",
+      "phase": "backfill",
+      "batches": 3,
+      "result": "executed"
+    },
+    {
+      "stage": "expand-enable-profile-to-user-mirror",
+      "kind": "sql",
+      "phase": "expand",
+      "result": "executed"
+    },
+    {
+      "stage": "deploy-new",
+      "kind": "deploy_new",
+      "phase": null,
+      "result": "django migrate exit 0"
+    },
+    {
+      "stage": "rollback-check",
+      "kind": "rollback_check",
+      "phase": null,
+      "result": "not simulated (application stage)"
+    },
+    {
+      "stage": "retire-old",
+      "kind": "retire_old",
+      "phase": null,
+      "result": "not simulated (application stage)"
+    },
+    {
+      "stage": "contract-drop-old-columns-and-triggers",
+      "kind": "sql",
+      "phase": "contract",
+      "result": "executed"
+    }
+  ],
+  "probes": [
+    {
+      "point": "before deploy-new",
+      "table": "account_user",
+      "columns_present": [
+        "note",
+        "language_code"
+      ],
+      "writes": [
+        {
+          "write": "UPDATE account_user SET note = 'preflight probe 1' WHERE id = <first row>",
+          "column": "note",
+          "written": {
+            "note": "preflight probe 1"
+          },
+          "before": {
+            "note": "Fire happen nothing support suffer which parent. Republican total policy head Mr...",
+            "language_code": "en"
+          },
+          "after": {
+            "note": "preflight probe 1",
+            "language_code": "en"
+          }
+        },
+        {
+          "write": "UPDATE account_user SET language_code = 'preflight probe 2' WHERE id = <first row>",
+          "column": "language_code",
+          "written": {
+            "language_code": "preflight probe 2"
+          },
+          "before": {
+            "note": "Fire happen nothing support suffer which parent. Republican total policy head Mr...",
+            "language_code": "en"
+          },
+          "after": {
+            "note": "Fire happen nothing support suffer which parent. Republican total policy head Mr...",
+            "language_code": "preflight probe 2"
+          }
+        },
+        {
+          "write": "INSERT INTO account_user listing every column of the starting table, copied from the first row, with named text columns set to 'preflight insert 1'",
+          "written": {
+            "note": "preflight insert 1",
+            "language_code": "preflight insert 1"
+          },
+          "after": {
+            "note": "preflight insert 1",
+            "language_code": "preflight insert 1"
+          }
+        }
+      ]
+    },
+    {
+      "point": "after deploy-new migration",
+      "table": "account_user",
+      "columns_present": [
+        "note",
+        "language_code"
+      ],
+      "writes": [
+        {
+          "write": "UPDATE account_user SET note = 'preflight probe 1' WHERE id = <first row>",
+          "column": "note",
+          "written": {
+            "note": "preflight probe 1"
+          },
+          "before": {
+            "note": "Fire happen nothing support suffer which parent. Republican total policy head Mr...",
+            "language_code": "en"
+          },
+          "after": {
+            "note": "preflight probe 1",
+            "language_code": "en"
+          }
+        },
+        {
+          "write": "UPDATE account_user SET language_code = 'preflight probe 2' WHERE id = <first row>",
+          "column": "language_code",
+          "written": {
+            "language_code": "preflight probe 2"
+          },
+          "before": {
+            "note": "Fire happen nothing support suffer which parent. Republican total policy head Mr...",
+            "language_code": "en"
+          },
+          "after": {
+            "note": "Fire happen nothing support suffer which parent. Republican total policy head Mr...",
+            "language_code": "preflight probe 2"
+          }
+        },
+        {
+          "write": "INSERT INTO account_user listing every column of the starting table, copied from the first row, with named text columns set to 'preflight insert 1'",
+          "written": {
+            "note": "preflight insert 1",
+            "language_code": "preflight insert 1"
+          },
+          "after": {
+            "note": "preflight insert 1",
+            "language_code": "preflight insert 1"
+          }
+        },
+        {
+          "write": "the new version changes note and language_code (then read account_customerprofile)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the new version creates a customer (then read account_customerprofile)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the new version deletes a customer (then read account_customerprofile)",
+          "after": "no row"
+        },
+        {
+          "write": "the new version changes note and language_code (then read account_user)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the new version creates a customer (then read account_user)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the old version changes note and language_code (then read account_customerprofile)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the old version deletes a customer (then read account_customerprofile)",
+          "error": "update or delete on table \"account_user\" violates foreign key constraint \"account_customerprofile_user_id_fkey\" on table \"account_customerprofile\""
+        }
+      ]
+    },
+    {
+      "point": "after the last stage",
+      "table": "account_user",
+      "columns_present": [],
+      "writes": [
+        {
+          "write": "INSERT INTO account_user listing every column the table has now, copied from the first row, with named text columns set to 'preflight insert 1'",
+          "written": {}
+        },
+        {
+          "write": "the new version changes note and language_code (then read account_customerprofile)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the new version creates a customer (then read account_customerprofile)",
+          "after": {
+            "note": "preflight moved",
+            "language_code": "fr"
+          }
+        },
+        {
+          "write": "the new version deletes a customer (then read account_customerprofile)",
+          "after": "no row"
+        }
+      ]
+    }
+  ],
+  "first_error": null,
+  "flags": [
+    "after deploy-new migration, this fails: the old version deletes a customer (update or delete on table \"account_user\" violates foreign key constraint \"account_customerprofile_user_id_fkey\" on table \"account_customerprofile\")"
+  ],
+  "race": {
+    "stage": "backfill-missing-profile-rows",
+    "interrupted": true,
+    "msg": "one customer was edited and one deleted while this stage ran"
+  }
+}

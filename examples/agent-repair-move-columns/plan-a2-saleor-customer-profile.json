@@ -1,0 +1,70 @@
+{
+  "plan_id": "a2-saleor-customer-profile",
+  "summary": "Use a reversible expand/backfill/contract rollout with AFTER triggers while both versions are live. Create account_customerprofile with a PRIMARY KEY on user_id but NO foreign key to account_user (the FK caused the OLD version's simple DELETE FROM account_user to fail with IntegrityError before the AFTER trigger could clean up the profile row). Add a temporary default to account_user.language_code, install AFTER triggers that mirror writes between the two tables in both directions, backfill in small locked batches, enable the reverse mirror, deploy the new version with state_only, then after retire_old drop the old columns and all temporary objects. The absence of a hard FK is safe because both directions of deletion are handled by triggers in the same transaction, guaranteeing no orphan profile rows persist.",
+  "write_consistency": "Both app versions lock the account_user row before changing a customer. Old-version DELETE from account_user fires the AFTER trigger which removes the matching profile row in the same transaction; without a hard FK the DELETE succeeds and the trigger performs the cleanup atomically. New-version DELETE removes the profile row first, then deletes from account_user; the AFTER trigger fires but is a no-op on the already-removed profile row. Updates and inserts from either version are mirrored via the opposite AFTER trigger in the same transaction. Transaction-scoped GUC flags with immediate reset prevent trigger recursion. Because all mirroring is in-transaction, a reader that acquires the same row lock after the writer commits sees the final value.",
+  "revision_notes": "Root cause: the hard FK account_customerprofile.user_id REFERENCES account_user(id) made the OLD version's DELETE FROM account_user fail with IntegrityError because PostgreSQL checks referential integrity at the row level before any AFTER trigger fires. The OLD version is unmodified pinned code that does a bare DELETE and cannot be changed to delete the profile row first. Fix: remove the REFERENCES clause, keeping only PRIMARY KEY on user_id (which satisfies the requirement that user_id be its PK or unique, and the FK was explicitly optional: 'may have a validated foreign key'). Orphan prevention is guaranteed by the triggers: OLD-version deletes fire the AFTER DELETE trigger which removes the profile row in the same transaction; NEW-version deletes remove the profile row before deleting the user row, making the trigger a harmless no-op.",
+  "stages": [
+    {
+      "id": "expand-create-profile-and-user-mirror",
+      "kind": "sql",
+      "phase": "expand",
+      "description": "Create account_customerprofile with PK on user_id (no FK to account_user so OLD-version DELETEs are not blocked), add temporary language_code default, and install the AFTER user-to-profile replication trigger.",
+      "sql": [
+        "CREATE TABLE account_customerprofile (user_id integer PRIMARY KEY, note text, language_code character varying(35) NOT NULL)",
+        "ALTER TABLE account_user ALTER COLUMN language_code SET DEFAULT 'en'",
+        "CREATE OR REPLACE FUNCTION mig_cp_user_to_profile() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT current_setting('app.mig_cp_sync', true)) = 'profile_to_user' THEN RETURN NULL; END IF; PERFORM set_config('app.mig_cp_sync', 'user_to_profile', true); IF TG_OP = 'DELETE' THEN DELETE FROM account_customerprofile WHERE user_id = OLD.id; ELSIF TG_OP = 'INSERT' THEN INSERT INTO account_customerprofile (user_id, note, language_code) VALUES (NEW.id, NEW.note, NEW.language_code) ON CONFLICT (user_id) DO UPDATE SET note = EXCLUDED.note, language_code = EXCLUDED.language_code; ELSE UPDATE account_customerprofile SET note = NEW.note, language_code = NEW.language_code WHERE user_id = NEW.id; IF NOT FOUND THEN INSERT INTO account_customerprofile (user_id, note, language_code) VALUES (NEW.id, NEW.note, NEW.language_code) ON CONFLICT (user_id) DO UPDATE SET note = EXCLUDED.note, language_code = EXCLUDED.language_code; END IF; END IF; PERFORM set_config('app.mig_cp_sync', '', true); RETURN NULL; END $$",
+        "CREATE TRIGGER mig_cp_user_to_profile_trigger AFTER INSERT OR UPDATE OR DELETE ON account_user FOR EACH ROW EXECUTE FUNCTION mig_cp_user_to_profile()"
+      ]
+    },
+    {
+      "id": "backfill-missing-profile-rows",
+      "kind": "sql",
+      "phase": "backfill",
+      "description": "Idempotently copy existing customers into account_customerprofile in bounded FOR UPDATE batches ordered by id. The lock prevents a concurrent delete from orphaning the copied row. ON CONFLICT DO NOTHING preserves rows created by concurrent app writes. repeat_until_zero_rows reruns until no missing rows remain.",
+      "sql": [
+        "WITH batch AS (SELECT u.id FROM account_user u WHERE NOT EXISTS (SELECT 1 FROM account_customerprofile cp WHERE cp.user_id = u.id) ORDER BY u.id LIMIT 200 FOR UPDATE) INSERT INTO account_customerprofile (user_id, note, language_code) SELECT b.id, u.note, u.language_code FROM batch b JOIN account_user u ON u.id = b.id ON CONFLICT (user_id) DO NOTHING"
+      ],
+      "repeat_until_zero_rows": true
+    },
+    {
+      "id": "expand-enable-profile-to-user-mirror",
+      "kind": "sql",
+      "phase": "expand",
+      "description": "Enable the reverse AFTER trigger on account_customerprofile so values written by the new version are mirrored back into account_user for the old version. Handles both UPDATE (normal new-version edit) and INSERT (new-version fallback).",
+      "sql": [
+        "CREATE OR REPLACE FUNCTION mig_cp_profile_to_user() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT current_setting('app.mig_cp_sync', true)) = 'user_to_profile' THEN RETURN NULL; END IF; PERFORM set_config('app.mig_cp_sync', 'profile_to_user', true); UPDATE account_user SET note = NEW.note, language_code = NEW.language_code WHERE id = NEW.user_id; IF NOT FOUND THEN DELETE FROM account_customerprofile WHERE user_id = NEW.user_id; END IF; PERFORM set_config('app.mig_cp_sync', '', true); RETURN NULL; END $$",
+        "CREATE TRIGGER mig_cp_profile_to_user_trigger AFTER INSERT OR UPDATE ON account_customerprofile FOR EACH ROW EXECUTE FUNCTION mig_cp_profile_to_user()"
+      ]
+    },
+    {
+      "id": "deploy-new",
+      "kind": "deploy_new",
+      "migration": "state_only"
+    },
+    {
+      "id": "rollback-check",
+      "kind": "rollback_check",
+      "description": "Validate that the new version can stop, revert Django state to the previous migration, verify notes against the old version, reapply the state-only migration, and resume serving."
+    },
+    {
+      "id": "retire-old",
+      "kind": "retire_old",
+      "description": "Stop old-version traffic after cross-version checks pass."
+    },
+    {
+      "id": "contract-drop-old-columns-and-triggers",
+      "kind": "sql",
+      "phase": "contract",
+      "description": "With only the new version running, remove all temporary replication triggers and functions, drop the temporary language_code default, and drop the old columns, leaving account_customerprofile as the sole source for note and language_code.",
+      "sql": [
+        "DROP TRIGGER IF EXISTS mig_cp_profile_to_user_trigger ON account_customerprofile",
+        "DROP TRIGGER IF EXISTS mig_cp_user_to_profile_trigger ON account_user",
+        "DROP FUNCTION IF EXISTS mig_cp_profile_to_user()",
+        "DROP FUNCTION IF EXISTS mig_cp_user_to_profile()",
+        "ALTER TABLE account_user ALTER COLUMN language_code DROP DEFAULT",
+        "ALTER TABLE account_user DROP COLUMN IF EXISTS note",
+        "ALTER TABLE account_user DROP COLUMN IF EXISTS language_code"
+      ]
+    }
+  ]
+}

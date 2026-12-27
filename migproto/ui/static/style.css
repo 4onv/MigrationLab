@@ -885,6 +885,15 @@ kbd { padding: 2px 5px; border: 1px solid var(--border); border-bottom-width: 2p
 @media (max-width: 850px) { .story-grid { grid-template-columns: 1fr; }.story-grid > section + section { border-top: 1px solid var(--border); }.revision-story-card > header { align-items: start; flex-direction: column; gap: 9px; }.story-links { padding-top: 0; } }
 @media (max-width: 550px) { .revision-story { padding-left: 20px; }.revision-story::before { left: 6px; }.revision-story-card::before { left: -19px; width: 10px; height: 10px; border-width: 2px; }.revision-story-card > header, .story-grid > section { padding-left: 14px; padding-right: 14px; }.revision-story-card footer, .story-diagnosis { padding-left: 14px; padding-right: 14px; } }
 
+/* Failure diagnosis: plain title, recorded error, link to the evidence. */
+.failure-diagnosis { padding: 16px 20px 18px; border-top: 1px solid var(--border); background: var(--fail-bg); }
+.failure-diagnosis h4 { margin: 0 0 8px; font-size: 14px; }
+.failure-diagnosis ol { margin: 0; padding-left: 20px; }
+.failure-diagnosis li { margin: 0 0 12px; font-size: 13px; }
+.failure-diagnosis li > a { color: var(--fail); font-weight: 700; }
+.failure-diagnosis li p { margin: 3px 0; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.failure-diagnosis li code { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+
 /* Agent handoffs: role intent and artifacts are visible, raw claims are secondary. */
 .agent-story-head { max-width: 800px; margin: 0 0 20px; }.agent-story-head h2 { margin: 3px 0 7px; font-size: 25px; }.agent-story-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .agent-role-flow { display: flex; align-items: stretch; gap: 9px; margin-bottom: 18px; }.agent-role-flow > article { display: flex; flex: 1; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--panel); }.agent-role-flow > article.runner { border-color: color-mix(in srgb, var(--pass) 35%, var(--border)); }.agent-role-flow > i { align-self: center; color: var(--muted); font-style: normal; }.agent-role-flow b { display: grid; place-items: center; flex: 0 0 25px; width: 25px; height: 25px; border-radius: 7px; background: var(--none-bg); color: var(--accent); font: 800 10px ui-monospace, monospace; }.agent-role-flow span, .agent-role-flow strong, .agent-role-flow small { display: block; }.agent-role-flow span { color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }.agent-role-flow strong { margin-top: 2px; font-size: 12px; }.agent-role-flow small { margin-top: 2px; color: var(--muted); font-size: 9px; line-height: 1.35; }

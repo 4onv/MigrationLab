@@ -1,0 +1,39 @@
+{
+  "fixture": "agent-repair-move-columns",
+  "kind": "live agent review (solo, Qwen3.8-27B-FP8 on NC State ARC)",
+  "contract_version": "migproto.contracts/v1",
+  "source_run_id": "20261227-003839-agent-loop-llm",
+  "verdict": "PASS",
+  "checks_total": 125,
+  "checks_failed": [
+    "case.old_delete_new_gone",
+    "stage.contract-drop-old-columns-and-triggers.preconditions",
+    "strict.row.12",
+    "strict.app_errors"
+  ],
+  "files": [
+    "summary.json",
+    "events.jsonl",
+    "plan-a1-saleor-customer-profile.json",
+    "plan-a2-saleor-customer-profile.json",
+    "sql/move-columns-state-only-0107-sqlmigrate.sql",
+    "sql/plan-a1-saleor-customer-profile.sql",
+    "sql/plan-a2-saleor-customer-profile.sql",
+    "agents/planner-1-preflight-2.json",
+    "agents/planner-1-preflight.json",
+    "agents/planner-1.json",
+    "agents/planner-2.json",
+    "agents/search_hits.json",
+    "agents/preflight-1-2.json",
+    "agents/preflight-1-3.json",
+    "agents/preflight-1.json",
+    "agents/preflight-2.json",
+    "agents/model_calls.json (derived from transcripts)"
+  ],
+  "sanitization": [
+    "absolute repo path -> <repo>, home path -> <home>",
+    "model transcripts reduced to role/latency/usage/error (prompts and responses dropped)",
+    "server, migration and pytest logs not copied"
+  ],
+  "note": "Attempt 1 failed and attempt 2 passed. Saleor's own tests judged the final plan separately: docs/decisions/phase5-solo-pilot.md, launch 1."
+}

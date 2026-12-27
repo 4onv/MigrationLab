@@ -17,12 +17,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = str(Path.home())
-CONTRACT_VERSION = "migproto.events/v0"
+DEFAULT_CONTRACT = "migproto.events/v0"   # records from before events named their contract
 
 COPY_PATTERNS = [
     "summary.json", "events.jsonl", "evidence.json", "reproduce.sh", "plan-*.json",
     "sql/*.sql", "agents/investigator.json", "agents/planner-*.json",
     "agents/tester-propose-*.json", "agents/tester-report-*.json", "agents/search_hits.json",
+    "agents/preflight-*.json",
 ]
 FORBIDDEN = re.compile(r"(authorization|bearer\s+[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{10,})",
                        re.IGNORECASE)
@@ -42,6 +43,11 @@ def model_calls(run: Path) -> list[dict]:
                           "seconds": entry.get("seconds"), "usage": entry.get("usage"),
                           "error": entry.get("error")})
     return calls
+
+
+def contract_version(run: Path) -> str:
+    first = (run / "events.jsonl").read_text().split("\n", 1)[0]
+    return json.loads(first).get("contract_version", DEFAULT_CONTRACT)
 
 
 def main() -> int:
@@ -74,7 +80,7 @@ def main() -> int:
     manifest = {
         "fixture": args.name,
         "kind": args.kind,
-        "contract_version": CONTRACT_VERSION,
+        "contract_version": contract_version(run),
         "source_run_id": run.name,
         "verdict": summary.get("verdict"),
         "checks_total": summary.get("checks_total"),

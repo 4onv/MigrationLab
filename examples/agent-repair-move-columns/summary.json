@@ -1,0 +1,98 @@
+{
+  "command": "agent-loop-llm",
+  "verdict": "PASS",
+  "elapsed_s": 922.2,
+  "checks_total": 125,
+  "checks_failed": [
+    "case.old_delete_new_gone",
+    "stage.contract-drop-old-columns-and-triggers.preconditions",
+    "strict.row.12",
+    "strict.app_errors"
+  ],
+  "ok": true,
+  "scenario": "move-columns",
+  "recommendation": "staged_rollout",
+  "runner_recommendation": "staged_rollout",
+  "recommendation_agrees": true,
+  "source": "llm",
+  "topology": "solo",
+  "model": "qwen3.8-27b",
+  "provenance": "agent:qwen3.8-27b",
+  "investigator": null,
+  "attempts": [
+    {
+      "attempt": 1,
+      "plan_id": "a1-saleor-customer-profile",
+      "ok": false,
+      "halted": "contract stage contract-drop-old-columns-and-triggers skipped: 1 earlier check failures",
+      "failed_checks": [
+        "case.old_delete_new_gone",
+        "stage.contract-drop-old-columns-and-triggers.preconditions",
+        "strict.row.12",
+        "strict.app_errors"
+      ],
+      "tester_summary": null,
+      "planner_recommendation": "staged_rollout",
+      "runner_recommendation": "reject"
+    },
+    {
+      "attempt": 2,
+      "plan_id": "a2-saleor-customer-profile",
+      "ok": true,
+      "halted": null,
+      "failed_checks": [],
+      "tester_summary": null,
+      "planner_recommendation": "staged_rollout",
+      "runner_recommendation": "staged_rollout"
+    }
+  ],
+  "revision_exercised": true,
+  "revision_fixed_failures": true,
+  "agent_totals": {
+    "max_revisions": 1,
+    "max_model_calls": 5,
+    "max_total_tokens": 110000,
+    "max_wall_seconds": 2100.0,
+    "model_calls": 4,
+    "prompt_tokens": 31816,
+    "completion_tokens": 33845,
+    "total_tokens": 65661,
+    "reserved_tokens": 0,
+    "unmetered_reserved_tokens": 0,
+    "cached_prompt_tokens": 15504,
+    "reasoning_tokens": 0,
+    "cached_reported_calls": 4,
+    "reasoning_reported_calls": 0,
+    "unmetered_calls": 0,
+    "unmetered_seconds": 0.0,
+    "model_seconds": 684.212,
+    "valid_proposals": 4,
+    "exhausted_reason": null,
+    "wall_seconds": 922.177,
+    "valid_proposal_rate": 1.0,
+    "remaining": {
+      "model_calls": 1,
+      "tokens": 44339,
+      "wall_seconds": 1177.823
+    }
+  },
+  "reason": null,
+  "contract_version": "migproto.contracts/v1",
+  "run_id": "20261227-003839-agent-loop-llm",
+  "outcome_counts": {
+    "20261227-003839-agent-loop-llm/a1": {
+      "pass": 55,
+      "fail": 3,
+      "refused": 1,
+      "error": 0,
+      "skipped": 1
+    },
+    "20261227-003839-agent-loop-llm/a2": {
+      "pass": 65,
+      "fail": 0,
+      "refused": 0,
+      "error": 0,
+      "skipped": 0
+    }
+  }
+}

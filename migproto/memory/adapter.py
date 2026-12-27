@@ -119,6 +119,10 @@ def derive(run: dict) -> dict:
 
         if e.get("contract_version") == V1:
             obs = _from_v1(run_id, e, attempt, attempt_plan.get(attempt))
+            recorded = run_meta_recorded_id(run) if run.get("manifest") else None
+            if recorded and obs["observation_id"].startswith(recorded + "/"):
+                # An exported copy: its own IDs, so it can sit in one store with the original.
+                obs["observation_id"] = run_id + obs["observation_id"][len(recorded):]
         else:
             plan_id = e.get("plan_id") or attempt_plan.get(attempt)
             schema = (schema_by_stage.get((attempt, stage))

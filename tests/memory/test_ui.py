@@ -45,7 +45,8 @@ def test_static_and_runs(base_url):
     data = get_json(base_url + "/api/runs")
     assert data["controller_available"] is False
     assert {r["run_id"] for r in data["runs"]} == {
-        "unsafe-rename", "scripted-sync-failure", "scripted-staged-success", "live-ordering-revision"}
+        "unsafe-rename", "scripted-sync-failure", "scripted-staged-success", "live-ordering-revision",
+        "agent-repair-move-columns"}
     assert all("attempt_count" in run and "checks_failed" in run for run in data["runs"])
     activities = get_json(base_url + "/api/scenario-activities")["activities"]
     assert isinstance(activities, list)

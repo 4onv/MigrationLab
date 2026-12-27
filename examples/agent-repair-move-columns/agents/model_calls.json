@@ -1,0 +1,66 @@
+[
+  {
+    "role": "planner-1-preflight-2",
+    "call_attempt": 0,
+    "seconds": 165.206,
+    "usage": {
+      "prompt_tokens": 9564,
+      "total_tokens": 19523,
+      "completion_tokens": 9959,
+      "prompt_tokens_details": {
+        "cached_tokens": 4896,
+        "created_cache_tokens": 3264,
+        "multimodal_tokens": null
+      }
+    },
+    "error": null
+  },
+  {
+    "role": "planner-1-preflight",
+    "call_attempt": 0,
+    "seconds": 236.88,
+    "usage": {
+      "prompt_tokens": 5766,
+      "total_tokens": 15692,
+      "completion_tokens": 9926,
+      "prompt_tokens_details": {
+        "cached_tokens": 2448,
+        "created_cache_tokens": 2448,
+        "multimodal_tokens": null
+      }
+    },
+    "error": null
+  },
+  {
+    "role": "planner-1",
+    "call_attempt": 0,
+    "seconds": 215.93,
+    "usage": {
+      "prompt_tokens": 3780,
+      "total_tokens": 13579,
+      "completion_tokens": 9799,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "created_cache_tokens": 2448,
+        "multimodal_tokens": null
+      }
+    },
+    "error": null
+  },
+  {
+    "role": "planner-2",
+    "call_attempt": 0,
+    "seconds": 66.169,
+    "usage": {
+      "prompt_tokens": 12706,
+      "total_tokens": 16867,
+      "completion_tokens": 4161,
+      "prompt_tokens_details": {
+        "cached_tokens": 8160,
+        "created_cache_tokens": 3264,
+        "multimodal_tokens": null
+      }
+    },
+    "error": null
+  }
+]
