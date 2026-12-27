@@ -154,7 +154,7 @@ def read_review(run: Path) -> dict:
         "settings": {k: config.get(k) for k in (
             "thinking_token_budget", "max_completion_tokens", "compact_retries", "history_compaction",
             "swarm_version", "swarm_size", "strict_rows",
-            "dry_run_facts", "dry_run_fixes", "dry_run_contract_writes", "dry_run_customer_events", "dry_run_move_locks",
+            "dry_run_facts", "dry_run_fixes", "dry_run_contract_writes", "dry_run_customer_events", "dry_run_move_locks", "dry_run_diagnose",
             "solo_repair_fallback", "solo_sql_retry",
             "schema_profile", "state_goal", "repeat_notice",
             "temperature", "serving_version", "serving_flags")},

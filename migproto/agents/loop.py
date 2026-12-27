@@ -416,6 +416,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "dry_run_contract_writes": runner_api.DRY_RUN_CONTRACT_WRITES if llm else None,
             "dry_run_customer_events": runner_api.DRY_RUN_CUSTOMER_EVENTS if llm else None,
             "dry_run_move_locks": runner_api.DRY_RUN_MOVE_LOCKS if llm else None,
+            "dry_run_diagnose": runner_api.DRY_RUN_DIAGNOSE if llm else None,
             "dry_run_fixes": DRY_RUN_FIXES if topology in {"solo", "swarm"} else None,
             "revision_base": REVISION_BASE,
             "schema_profile": SCHEMA_PROFILE if llm else None,

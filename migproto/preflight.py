@@ -32,6 +32,9 @@ rolled-back customer-created event after each successful SQL stage.
 With MIGPROTO_DRY_RUN_MOVE_LOCKS=1 and facts enabled, move-columns also observes one bounded
 customer-edit/copy lock interleaving on a second disposable clone before its selected copy stage.
 
+With MIGPROTO_DRY_RUN_DIAGNOSE=1 the first SQL error also says what it depended on, where that can
+be observed (see dry_diagnose.py).
+
 Not covered: application servers and their ORM writes, other concurrency, the retirement
 gate, and every runner check. The clone is dropped afterwards.
 """
@@ -44,7 +47,7 @@ import time
 
 from psycopg import sql as pgsql
 
-from . import (db, dry_move_locks, dry_race, merge_data, merge_state, plans, scenarios, strict,
+from . import (db, dry_diagnose, dry_move_locks, dry_race, merge_data, merge_state, plans, scenarios, strict,
                strict_merge)
 from .config import PG_HOST, SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
@@ -59,6 +62,7 @@ RACE = os.environ.get("MIGPROTO_DRY_RUN_RACE", "") == "1"   # needs FACTS
 MOVE_LOCKS = os.environ.get("MIGPROTO_DRY_RUN_MOVE_LOCKS", "") == "1"   # needs FACTS
 CUSTOMER_EVENTS = os.environ.get("MIGPROTO_DRY_RUN_CUSTOMER_EVENTS", "") == "1"   # needs FACTS
 CONTRACT_WRITES = os.environ.get("MIGPROTO_DRY_RUN_CONTRACT_WRITES", "") == "1"   # needs FACTS
+DIAGNOSE = os.environ.get("MIGPROTO_DRY_RUN_DIAGNOSE", "") == "1"
 # After the first SQL error, also try every later statement once, so that one dry run can report
 # several mistakes instead of one per model call.
 ALL_ERRORS = os.environ.get("MIGPROTO_DRY_RUN_ALL_ERRORS", "") == "1"
@@ -616,6 +620,9 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
         lock_stage = strict.copy_stage(plan) if facts and MOVE_LOCKS and sc.moved_to else None
         race = dry_race.for_plan(dbname, sc, plan) if FACTS and RACE else None
 
+        diagnosis = dry_diagnose.Diagnosis(dbname, sc, plan) if DIAGNOSE else None
+        why = []
+
         def probes(point: str) -> dict:
             found = probe(dbname, sc.change, point)
             if INSERTS:
@@ -648,6 +655,9 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                     entry["result"] = "executed"
                 except Exception as exc:
                     entry.update(result="error", error=_short(str(exc)))
+                    why = diagnosis.explain(sid, exc) if diagnosis else []
+                if diagnosis and entry["result"] == "executed":
+                    diagnosis.after(sid)
             elif kind == "deploy_new":
                 report["probes"].append(probes(f"before {sid}"))
                 try:
@@ -679,7 +689,8 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                     facts.sign_up(f"before {sid}")
                     facts.retired = True
             if entry.get("result") == "error":
-                report["first_error"] = {"stage": sid, "error": entry["error"]}
+                report["first_error"] = {"stage": sid, "error": entry["error"],
+                                         **({"diagnosis": why} if why else {})}
                 if ALL_ERRORS and kind == "sql":
                     report["more_errors"] = _more_errors(dbname, plan, sid, entry["error"])
                 break
