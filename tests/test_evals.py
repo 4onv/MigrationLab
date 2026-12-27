@@ -41,7 +41,7 @@ def test_review_preserves_opt_in_settings(tmp_path, enabled):
     run = write(tmp_path, {}, [])
     config_path = run / "events.jsonl"
     config = json.loads(config_path.read_text())
-    keys = ("solo_repair_fallback", "dry_run_contract_writes", "dry_run_customer_events")
+    keys = ("solo_repair_fallback", "dry_run_contract_writes", "dry_run_customer_events", "dry_run_move_locks")
     if enabled is not None:
         config.update(dict.fromkeys(keys, enabled))
         config_path.write_text(json.dumps(config) + "\n")

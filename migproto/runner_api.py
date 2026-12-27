@@ -25,6 +25,7 @@ from .preflight import (  # noqa: F401  (pre-execution dry run and write probe, 
     FACTS as DRY_RUN_FACTS,
     INSERTS as DRY_RUN_INSERTS,
     RACE as DRY_RUN_RACE,
+    MOVE_LOCKS as DRY_RUN_MOVE_LOCKS,
     dry_run,
 )
 from .config import SEED_DB

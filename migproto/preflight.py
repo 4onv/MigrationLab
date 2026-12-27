@@ -29,6 +29,9 @@ after old-version retirement also exercises the new version's customer update.
 With MIGPROTO_DRY_RUN_CUSTOMER_EVENTS=1 and facts enabled, merge-duplicates also checks a
 rolled-back customer-created event after each successful SQL stage.
 
+With MIGPROTO_DRY_RUN_MOVE_LOCKS=1 and facts enabled, move-columns also observes one bounded
+customer-edit/copy lock interleaving on a second disposable clone before its selected copy stage.
+
 Not covered: application servers and their ORM writes, other concurrency, the retirement
 gate, and every runner check. The clone is dropped afterwards.
 """
@@ -41,7 +44,8 @@ import time
 
 from psycopg import sql as pgsql
 
-from . import (db, dry_race, merge_data, merge_state, plans, scenarios, strict, strict_merge)
+from . import (db, dry_move_locks, dry_race, merge_data, merge_state, plans, scenarios, strict,
+               strict_merge)
 from .config import PG_HOST, SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
 from .saleor_app import manage
@@ -52,6 +56,7 @@ MAX_BATCHES = 10_000
 FACTS = os.environ.get("MIGPROTO_DRY_RUN_FACTS", "") == "1"
 INSERTS = FACTS or os.environ.get("MIGPROTO_DRY_RUN_INSERTS", "") == "1"
 RACE = os.environ.get("MIGPROTO_DRY_RUN_RACE", "") == "1"   # needs FACTS
+MOVE_LOCKS = os.environ.get("MIGPROTO_DRY_RUN_MOVE_LOCKS", "") == "1"   # needs FACTS
 CUSTOMER_EVENTS = os.environ.get("MIGPROTO_DRY_RUN_CUSTOMER_EVENTS", "") == "1"   # needs FACTS
 CONTRACT_WRITES = os.environ.get("MIGPROTO_DRY_RUN_CONTRACT_WRITES", "") == "1"   # needs FACTS
 # After the first SQL error, also try every later statement once, so that one dry run can report
@@ -608,6 +613,7 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             db.run_guarded(dbname, list(sc.prepare_sql))
         start = table_columns(dbname, sc.change.get("table")) if INSERTS else []
         facts = _Facts(dbname, sc) if FACTS else None
+        lock_stage = strict.copy_stage(plan) if facts and MOVE_LOCKS and sc.moved_to else None
         race = dry_race.for_plan(dbname, sc, plan) if FACTS and RACE else None
 
         def probes(point: str) -> dict:
@@ -624,6 +630,13 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
             entry = {"stage": sid, "kind": kind, "phase": st.get("phase")}
             report["stages"].append(entry)
             if kind == "sql":
+                if lock_stage is not None and sid == lock_stage and not facts.retired:
+                    observed = dry_move_locks.probe(dbname, st)
+                    entry["move_locks"] = observed
+                    if observed["status"] == "deadlock":
+                        facts.flags.append(f"stage {sid}: deadlock (40P01) during a customer edit "
+                                           "and the unchanged copy SQL; the copy waited on the "
+                                           "customer lock before the edit continued")
                 try:
                     if race and race.wants(st):
                         batches = race.run(lambda st=st: _run_sql(dbname, st))

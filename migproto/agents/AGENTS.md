@@ -51,6 +51,7 @@ Main opt-in review settings, off unless set (`docs/decisions/swarm.md` and the t
 - `MIGPROTO_PREFLIGHT=1`, `MIGPROTO_DRY_RUN_FACTS=1`: dry run for `roles` and `single`, and the dry-run version that tests the runner's stated rules
 - `MIGPROTO_DRY_RUN_ALL_ERRORS=1`: after the first SQL error, the dry run tries every later statement once and reports those errors too
 - `MIGPROTO_DRY_RUN_RACE=1` (needs the facts): the dry run also edits one customer, deletes one and drops the connection once while the copy stage runs (`migproto/dry_race.py`)
+- `MIGPROTO_DRY_RUN_MOVE_LOCKS=1`: with `_FACTS`, checks one move-columns copy/customer-edit lock interleaving on a separate disposable clone. Only observed deadlocks add an advisory flag.
 - `MIGPROTO_DRY_RUN_CUSTOMER_EVENTS=1`: with `_FACTS`, checks a rolled-back customer-created event after each successful merge-duplicates SQL stage. Advisory only.
 - `MIGPROTO_DRY_RUN_CONTRACT_WRITES=1` (needs the facts) adds advisory new-app write probes after successful move-columns contract stages when the old app has retired. Give every comparison arm the same setting.
 - `MIGPROTO_DRY_RUN_FIXES` (default 1) limits repair calls per plan per round. At positive limits `solo` and `swarm` version 2 dry-run each successful repair, including the last. Zero disables solo preflight and swarm repairs. The runner decides the verdict.
