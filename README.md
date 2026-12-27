@@ -35,6 +35,79 @@ only the runner decides pass or fail.
 that configuration `roles` passed 1 of 4 and `single` 0 of 5, and the pre-registered
 comparisons (H, K) found no significant difference between topologies.
 
+## Example: one review from start to finish
+
+This is a recorded review (run `20261227-003839`, 2026-12-27), including its failed attempt.
+
+**The change:** move two columns, `note` and `language_code`, out of the customer table
+(`account_user`) into a new table (`account_customerprofile`). The old app only knows the old
+columns and the new app only knows the new table.
+
+**The setup:** one agent (`solo`) running Qwen3.8-27B-FP8, the model used in current work; the
+batch results further down are from Nemotron. The database held 100,000 added synthetic
+customers.
+
+| Time | Step | Result |
+|---|---|---|
+| 0 s | Search the old app's code and profile the table | 57 code matches |
+| 0–217 s | Model call 1: write a plan | Dry run: SQL error, a column does not exist |
+| 217–465 s | Model call 2: fix it | Dry run: the SQL runs, but a foreign key blocks creating customers |
+| 465–638 s | Model call 3: fix it | Dry run: the foreign key still stops the old app deleting a customer. No dry-run fixes left, so the plan goes to the runner |
+| 638–711 s | **Attempt 1** on the runner | **FAIL**: the old app could not delete customers, so the runner refused to drop the old columns |
+| 711–788 s | Model call 4: revise from that evidence | Dry run: no problems |
+| 788–922 s | **Attempt 2** on the runner | **PASS**: all 65 checks |
+
+The fix was to remove the foreign key from the new table:
+
+```diff
+- user_id integer PRIMARY KEY REFERENCES account_user (id)
++ user_id integer PRIMARY KEY
+```
+
+The trade-off is that the database itself no longer prevents a profile row without a customer.
+The review used 4 model calls and 65,661 tokens.
+
+### The old app keeps running while the new table is built
+
+A plan is tested in two places:
+
+1. **Dry run, on a separate copy of the database.** No app is connected. It finds SQL errors and
+   likely conflicts early, and never decides the result.
+2. **Runner, on a fresh throwaway database with the old app running.** The new table is created
+   and filled in the same database the old app is using, as in a real rolling deploy. Database
+   triggers keep the old columns and the new table in step.
+
+Attempt 2, in seconds from its start on the runner (not to scale):
+
+```text
+                    7 s      8-25 s      25 s       26-50 s      50-73 s     73 s     75 s
+                    create   copy        sync new   start new    rollback    stop     drop old
+                    table    old rows    to old     app, test    test        old app  columns
+                    |        |           |          |            |           |        |
+Old app   ===================================================================X
+New table           [created, then filled and kept in sync ==================================>
+New app                                             [starts ====  stop/start ================>
+```
+
+- **The old app's code was not changed.** It ran from before the table was created until it was
+  retired, and handled 3,053 background reads and writes in that time. None failed.
+- **The new app joined it** and handled 434 background requests. While both ran, the runner
+  checked that each version could read what the other wrote, created or deleted.
+- **No tracked write was lost**, out of 10,184 customers that the background requests could
+  change, even though the copy was cut off once on purpose and run again.
+- **The old columns were dropped only after the old app had stopped.** The runner refuses to do
+  it earlier.
+
+In attempt 1 the same background requests exposed the defect: 147 of them failed.
+
+**What this shows, and what it doesn't.** The runner's checks were written in this project.
+Saleor's own account tests, a separate judge, also passed on the final plan with no new failures
+(1,095 tests for the old version, 1,106 for the new). This is one review of one scenario on one
+machine, not a pass rate or a zero-downtime guarantee. The second review with the same scenario
+and settings used up its model calls before it reached the runner. On a harder scenario,
+merging duplicate customers, no review has passed yet. All reviews from this batch are in
+[docs/decisions/phase5-solo-pilot.md](docs/decisions/phase5-solo-pilot.md).
+
 ## Quick start
 
 Prerequisites: Linux, Docker, `git`, [`uv`](https://docs.astral.sh/uv/) (provides Python
