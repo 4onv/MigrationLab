@@ -1,44 +1,115 @@
-# MigrationLab: staged database migrations, written by small-model agents and tested on live old and new app versions
+# MigrationLab
 
-A schema change can pass every test and still break production: during a rolling deploy the
-old app version keeps running against the new schema. MigrationLab has agents propose a
-**staged** migration plan (expand, backfill, sync, deploy, retire, contract), then a
-deterministic runner **executes it** against the old and the new version of a real Django app
-(Saleor) sharing one disposable Postgres database. It checks cross-version reads and writes
-as the plan runs and feeds the evidence back so the agents can revise. Agents propose; only the
-runner decides pass or fail.
+**Find out whether a database change will break your running app, before your customers do.**
 
-**The question:** can several small-model agents, 33B parameters in total or less, beat a
+An AI agent writes a step-by-step migration plan. MigrationLab then runs that plan with the old
+and the new version of a real shop app live on one test database, and sends any failure back to
+the agent to repair. The agent proposes. Only the test runner decides pass or fail.
+
+[![Demo: attempt 1 of a recorded review, where the old app fails to delete a customer](docs/demo/poster.png)](docs/demo/migrationlab-demo.mp4)
+
+**[Watch the 3-minute demo](docs/demo/migrationlab-demo.mp4)** (captions, no sound): a migration
+fails, the agent reads the evidence, and the repaired plan passes. Every result shown comes from
+[recorded runs](examples/README.md). [Narration script](docs/demo/README.md).
+
+## The problem
+
+Most online services are updated without closing. New servers start while old ones still serve
+customers, so for a while **two versions of the app share one database**. A change that suits the
+new version can break the old one. Ordinary tests miss this because they run one version at a
+time.
+
+We reproduced it with [Saleor](https://github.com/saleor/saleor), an open-source shop. We renamed
+one column in the customer table. The 110 Saleor account tests we ran all passed, and the
+migration reported success. The old app could then no longer read, save or create a customer.
+
+| What goes wrong | What a customer could notice | What we recorded |
+|---|---|---|
+| The old app asks for a column that was renamed | Pages that need their account show errors | Read, save and create all failed ([`unsafe-rename`](examples/unsafe-rename)) |
+| A new rule blocks something the old app does | They cannot delete their account | 147 of 3,187 background requests failed ([`agent-repair-move-columns`](examples/agent-repair-move-columns)) |
+| Old and new copies of the data drift apart | A saved change disappears | The new app did not see what the old app saved ([`scripted-sync-failure`](examples/scripted-sync-failure)) |
+| Old columns are removed too early | Errors, and data that must be restored from a backup | The runner refuses this step ([`live-ordering-revision`](examples/live-ordering-revision)) |
+
+The middle column is our reading of what each failure would mean in a live shop. We have not
+measured customer or revenue impact in production.
+
+**Who it is for:** teams that change a relational database while their app stays online.
+
+## How it works
+
+A staged plan makes the change in steps that both versions can live with: **expand** (add the new
+structure), **backfill** (copy the data and keep both places in step), **deploy** the new app,
+**retire** the old one, then **contract** (remove the old structure).
+
+![Architecture: an agent proposes a staged plan; a dry run on a separate database copy gives advice; the runner executes the plan with the old and new app on one shared throwaway database and decides; failed checks return to the agent; passing plans go to Saleor's own tests; every attempt is recorded](docs/images/architecture-current.svg)
+
+Only the model runs on the GPU. Everything else runs on the local machine. Saleor's own tests
+run after a review ends, and the agents never see their results.
+
+**The research question:** can several small-model agents, 33B parameters in total or less, beat a
 single strong LLM at this? It is still open. So far a single small-model agent has done as well
 as several, for far fewer tokens, and no large model has been run for comparison.
 
-- **Model:** Qwen3.8-27B-FP8, 27.8B parameters counted from the checkpoint. Every agent shares
-  one deployment.
-- **Serving:** vLLM 0.27.1 on one RTX PRO 6000 GPU at NC State ARC.
-- **Judges:** the project's own runner, then Saleor's own account tests. A plan counts as passed
-  only if both pass.
-- **Live demo (read-only):** https://migrationlab.onrender.com. It replays the earlier
-  [Nemotron reviews](#earlier-work-nemotron-october-2026), not the Qwen ones, and may take up to
-  a minute to wake.
+The model is Qwen3.8-27B-FP8 (27.8B parameters, counted from the checkpoint).
 
-## Screenshots
+**Ways to organise the agents** (the runner, scenarios and model stay the same):
 
-The review UI, showing the October 2026 Nemotron runs.
+| Topology | How it works | Role now |
+|---|---|---|
+| `solo` | One agent in one continuing conversation | Recommended, and the baseline to beat |
+| `swarm` | Several planners at once; code merges, dry-runs and ranks their plans | The multi-agent design being tested |
+| `roles`, `single`, `parallel` | Investigator, planner and tester; one agent doing those steps; three planners per round | Earlier designs |
 
-| | |
+| Layer | Stack |
 |---|---|
-| ![Migration activities: recorded outcomes per scenario, model and topology](docs/images/ui-activities.png) | ![Compatibility checks for run 20261017-214321, attempt 1: which old/new reads and writes broke](docs/images/ui-matrix.png) |
-| **Migration activities:** recorded outcomes per scenario, model and topology | **Compatibility checks:** run `20261017-214321`, attempt 1 (FAIL), before the agents revised the plan |
-| ![Brev batches: per-scenario results of configuration K](docs/images/ui-batches.png) | ![New review: choose a scenario, topology, mode and budget](docs/images/ui-review.png) |
-| **Brev batches:** configuration K, scored against labels the agents never see | **New review:** submit a review job to the controller |
+| Agents | Python 3.12, plain `requests` OpenAI-compatible client, JSON-schema-validated replies, optional Langfuse tracing (viewer only) |
+| Inference | vLLM 0.27.1, Qwen3.8-27B-FP8, `qwen3` reasoning parser, prefix caching, thinking limit per call, draft tokens from the model's own MTP layer; `scripts/arc/` |
+| Runner | Django `manage.py` per app version, uvicorn servers, psycopg 3, Postgres 15, Valkey; SQL guard limited to `127.0.0.1` databases named `migproto_run_*` |
+| Target app | [Saleor](https://github.com/saleor/saleor) pinned at `0c0e2697`; each scenario's old/new versions are patches in `patches/` |
+| Evidence and UI | SQLite evidence store, stdlib HTTP server, vanilla JS |
+| Evaluation | Saleor's own tests as a second judge ([docs/saleor-judge.md](docs/saleor-judge.md)); NeMo Gym 0.7.0 resources server (`gym/`) |
 
-![Compare approaches: a recorded rename-note pair from configuration B, roles PASS with 200,226 tokens next to single INCOMPLETE with 305,854 tokens, with token, wall-time, call and failed-checks-per-attempt charts](docs/images/ui-compare-approaches.png)
+## Try it without a GPU
 
-**Compare approaches:** one rename-note pair from configuration B, same model and budget.
-`roles` passed on attempt 4 with 200,226 tokens; `single` stopped INCOMPLETE when it hit the
-300,000-token budget (305,854 used), both in 13 calls. This is one example, not a rate: in
-that configuration `roles` passed 1 of 4 and `single` 0 of 5, and the pre-registered
-comparisons (H, K) found no significant difference between topologies.
+**1. Look at the evidence** (about a minute; needs only [`uv`](https://docs.astral.sh/uv/)):
+
+```bash
+uv sync
+uv run migproto ui --db /tmp/demo.sqlite
+```
+
+Open http://127.0.0.1:8765/#/run/agent-repair-move-columns to see both attempts, what broke and
+what the agent changed. A [read-only copy](https://migrationlab.onrender.com) is hosted online;
+it currently has only the earlier Nemotron runs.
+
+![Dashboard: what broke in attempt 1, with the recorded database error for each failed check](docs/images/ui-diagnosis.png)
+
+**2. Reproduce the failure and the repair yourself.** This runs the two plans the agent wrote,
+against real Saleor servers and Postgres on your machine. It needs Linux, Docker, `git`, `uv`,
+`libmagic`, and free ports 55432, 56379, 8001 and 8002.
+
+```bash
+uv run migproto setup                       # once: Postgres, Valkey, both Saleor versions
+uv run migproto baseline --skip-pytest      # once: test data; with setup, about 10 minutes
+
+PLANS=examples/agent-repair-move-columns
+uv run migproto staged --scenario move-columns --strict \
+    --plan $PLANS/plan-a1-saleor-customer-profile.json      # FAIL: the old app cannot delete a customer
+uv run migproto staged --scenario move-columns --strict \
+    --plan $PLANS/plan-a2-saleor-customer-profile.json      # PASS: the repaired plan
+```
+
+Each plan takes 75 to 90 seconds. We repeated both on 2026-12-27: the first failed the same four
+checks as in the recorded review, and the second passed all 67. (The recorded review ran 65; this
+command adds two more by default.) The number of background requests varies a little each time.
+
+**3. Other commands that need no model:**
+
+```bash
+uv run migproto unsafe                           # the rename that breaks the old app
+uv run migproto agent-loop --proposals scripted  # the whole loop with prepared plans: FAIL, then PASS
+uv run pytest                                    # all tests
+```
 
 ## Example: one review from start to finish
 
@@ -112,101 +183,10 @@ and settings used up its model calls before it reached the runner. On a harder s
 merging duplicate customers, no review has passed yet. All reviews from this batch are in
 [docs/decisions/phase5-solo-pilot.md](docs/decisions/phase5-solo-pilot.md).
 
-## Quick start
-
-Prerequisites: Linux, Docker, `git`, [`uv`](https://docs.astral.sh/uv/) (provides Python
-3.12), `libmagic`. Free ports: 55432 (Postgres), 56379 (Valkey), 8001/8002 (old/new app),
-8765 (UI).
-
-**See recorded evidence only (no Docker, no GPU, about 1 minute):**
-
-```bash
-uv sync
-uv run migproto ui --port 8765 --db /tmp/demo.sqlite   # open http://127.0.0.1:8765/
-```
-
-The UI ingests the frozen fixtures in `examples/` and any local `runs/`.
-
-**Run the full loop locally without a model (about 10 minutes the first time):**
-
-```bash
-uv sync
-uv run migproto setup                            # Postgres + Valkey, pinned Saleor clone, old/new worktrees
-uv run migproto baseline --skip-pytest           # seed template database, old-app smoke checks
-uv run migproto unsafe                           # reproduce: immediate rename breaks the old app
-uv run migproto agent-loop --proposals scripted  # full loop with scripted proposals: attempt 1 FAIL, attempt 2 PASS
-uv run pytest                                    # unit tests (needs the local Postgres for trigger tests)
-```
-
-**Run a live review with a model.** Any OpenAI-compatible endpoint works. The settings are read
-from the process environment, so load your `.env` yourself:
-
-```bash
-cp .env.example .env                             # then edit it; never commit it
-# MIGPROTO_LLM_BASE_URL=http://127.0.0.1:8000/v1
-# MIGPROTO_LLM_MODEL=qwen3.8-27b                 # the name your server uses
-# MIGPROTO_LLM_API_KEY=...                       # if your server needs one
-# MIGPROTO_LLM_THINKING_BUDGET=8192              # thinking tokens per call; delete the line if unsupported
-set -a; source .env; set +a
-uv run migproto agent-loop --proposals llm --topology solo --scenario rename-note
-```
-
-Pass `--topology solo`: the command's own default is still the older `roles`. To serve Qwen on
-NC State ARC and run batches of reviews, see [docs/serving-arc.md](docs/serving-arc.md).
-Langfuse tracing is optional and off unless its keys are set.
-
-Each command writes `runs/<timestamp>-<command>/` (`events.jsonl`, `summary.json`, plans, SQL,
-server logs, agent transcripts). Exit code 0 = PASS, 1 = FAIL or INCOMPLETE, 2 = ERROR or
-another run holds the lock.
-
-## How it works
-
-```text
-  change to review (one of 16 scenarios)
-          |
-          v
-  +----------------+   prompts   +-----------------------+
-  | Controller     | ----------> | Qwen3.8-27B on vLLM   |
-  | budget, rounds | <---------- | ARC GPU, SSH tunnel   |
-  +----------------+    plans    +-----------------------+
-     |  ^      |  ^
-     v  |      |  |  verdict and failed checks
-  +---------+  |  |
-  | Dry run |  v  |
-  | advice  |  +------------------------------------------+
-  | only    |  | Runner: old app + new app on one         |
-  +---------+  | throwaway database, checks as it goes    |
-               +------------------------------------------+
-                         |
-                         v
-               run records -> evidence store -> review UI
-```
-
-Only the model runs on the GPU. Everything else runs on the local machine. Saleor's own tests
-run after a review ends, and the agents never see their results.
-
-**Ways to organise the agents** (the runner, scenarios and model stay the same):
-
-| Topology | How it works | Role now |
-|---|---|---|
-| `solo` | One agent in one continuing conversation | Recommended, and the baseline to beat |
-| `swarm` | Several planners at once; code merges, dry-runs and ranks their plans | The multi-agent design being tested |
-| `roles`, `single`, `parallel` | Investigator, planner and tester; one agent doing those steps; three planners per round | Earlier designs |
-
-| Layer | Stack |
-|---|---|
-| Agents | Python 3.12, plain `requests` OpenAI-compatible client, JSON-schema-validated replies, optional Langfuse tracing (viewer only) |
-| Inference | vLLM 0.27.1, Qwen3.8-27B-FP8, `qwen3` reasoning parser, prefix caching, thinking limit per call, draft tokens from the model's own MTP layer; `scripts/arc/` |
-| Runner | Django `manage.py` per app version, uvicorn servers, psycopg 3, Postgres 15, Valkey; SQL guard limited to `127.0.0.1` databases named `migproto_run_*` |
-| Target app | [Saleor](https://github.com/saleor/saleor) pinned at `0c0e2697`; each scenario's old/new versions are patches in `patches/` |
-| Evidence and UI | SQLite evidence store, stdlib HTTP server, vanilla JS |
-| Evaluation | Saleor's own tests as a second judge ([docs/saleor-judge.md](docs/saleor-judge.md)); NeMo Gym 0.7.0 resources server (`gym/`) |
-
 ## Results so far (Qwen3.8-27B, December 2026)
 
-- **The problem is real.** An immediate rename passes Saleor's 110/110 account tests and
-  migrates with exit 0, but the old app's read, write and create all fail
-  (`examples/unsafe-rename`).
+A plan counts as passed only if both the project's runner and Saleor's own tests pass it.
+
 - **On the two easier cases, one agent matched six.** Five reviews per design, 100,000 synthetic
   customers, both judges:
 
@@ -256,6 +236,29 @@ Sources, with excluded reviews and later corrections:
 - Find cases between "always passes" and "never passes", so designs can be compared.
 - Consider fine-tuning or a new swarm design only if those results support it.
 
+## Run it with a model
+
+Any OpenAI-compatible endpoint works. The settings are read
+from the process environment, so load your `.env` yourself:
+
+```bash
+cp .env.example .env                             # then edit it; never commit it
+# MIGPROTO_LLM_BASE_URL=http://127.0.0.1:8000/v1
+# MIGPROTO_LLM_MODEL=qwen3.8-27b                 # the name your server uses
+# MIGPROTO_LLM_API_KEY=...                       # if your server needs one
+# MIGPROTO_LLM_THINKING_BUDGET=8192              # thinking tokens per call; delete the line if unsupported
+set -a; source .env; set +a
+uv run migproto agent-loop --proposals llm --topology solo --scenario rename-note
+```
+
+Pass `--topology solo`: the command's own default is still the older `roles`. To serve Qwen on
+NC State ARC and run batches of reviews, see [docs/serving-arc.md](docs/serving-arc.md).
+Langfuse tracing is optional and off unless its keys are set.
+
+Each command writes `runs/<timestamp>-<command>/` (`events.jsonl`, `summary.json`, plans, SQL,
+server logs, agent transcripts). Exit code 0 = PASS, 1 = FAIL or INCOMPLETE, 2 = ERROR or
+another run holds the lock.
+
 ## Data and provenance
 
 The published dataset is in [`dataset/`](dataset/README.md). It covers the Nemotron work: the
@@ -284,7 +287,7 @@ exported by `scripts/export_demo_runs.py`. The export drops model transcripts (p
 trace links, server logs and serving environment files, and replaces home paths. It runs
 `migproto ui --host 0.0.0.0 --read-only`, so visitors can replay runs and batches and ask the
 evidence chat (recorded facts only), but cannot start reviews. Live reviews need Docker,
-Postgres, the Saleor worktrees and a model endpoint, so they run locally (see Quick start).
+Postgres, the Saleor worktrees and a model endpoint, so they run locally (see [Try it without a GPU](#try-it-without-a-gpu)).
 
 ## Earlier work: Nemotron, October 2026
 
@@ -315,7 +318,7 @@ review, are in [docs/results.md](docs/results.md), and the serving record is in
 - **Not finished:** the K0 ablation of the dry run was cancelled after 21 of 36 reviews and not
   analysed. The comparison with gpt-oss-120b (configuration KB) was never run.
 
-To replay the recorded demo, start the UI as in Quick start and follow
+To replay the recorded demo, start the UI as in [Try it without a GPU](#try-it-without-a-gpu) and follow
 [docs/demo-script.md](docs/demo-script.md).
 
 ![Architecture: the controller sends role prompts to Nemotron 3.5 Lightning on vLLM (Brev H100); pre-runner tools profile the schema and dry-run the plan; the deterministic runner executes the plan against old and new Saleor on one Postgres database and its checks flow back to the planner and into the evidence store](docs/images/architecture.png)
@@ -324,11 +327,29 @@ To replay the recorded demo, start the UI as in Quick start and follow
 
 ![vLLM utilization from the server's /metrics counters: 1,130 requests, 19.1M tokens, 32% prefix-cache hits, about 7.5 requests in flight, 562 generated tokens per second for the whole server](docs/images/vllm-utilization.png)
 
+**The review UI with these runs:**
+
+| | |
+|---|---|
+| ![Migration activities: recorded outcomes per scenario, model and topology](docs/images/ui-activities.png) | ![Compatibility checks for run 20261017-214321, attempt 1: which old/new reads and writes broke](docs/images/ui-matrix.png) |
+| **Migration activities:** recorded outcomes per scenario, model and topology | **Compatibility checks:** run `20261017-214321`, attempt 1 (FAIL), before the agents revised the plan |
+| ![Brev batches: per-scenario results of configuration K](docs/images/ui-batches.png) | ![New review: choose a scenario, topology, mode and budget](docs/images/ui-review.png) |
+| **Brev batches:** configuration K, scored against labels the agents never see | **New review:** submit a review job to the controller |
+
+![Compare approaches: a recorded rename-note pair from configuration B, roles PASS with 200,226 tokens next to single INCOMPLETE with 305,854 tokens, with token, wall-time, call and failed-checks-per-attempt charts](docs/images/ui-compare-approaches.png)
+
+**Compare approaches:** one rename-note pair from configuration B, same model and budget.
+`roles` passed on attempt 4 with 200,226 tokens; `single` stopped INCOMPLETE when it hit the
+300,000-token budget (305,854 used), both in 13 calls. This is one example, not a rate: in
+that configuration `roles` passed 1 of 4 and `single` 0 of 5, and the pre-registered
+comparisons (H, K) found no significant difference between topologies.
+
 ## Repository layout
 
 ```text
 migproto/            CLI, runner (staged.py, checks.py, db.py), agents/ (controller, roles, LLM client),
                      memory/ (evidence store), ui/ (review UI), preflight.py and profile.py (pre-runner tools)
+scripts/demo/        source of the demo video
 scripts/arc/         Qwen serving on ARC and batch runs
 scripts/brev/        October serving script; batch supervisor and scoring, still used by the ARC batches
 gym/                 NeMo Gym resources server and frozen tasks

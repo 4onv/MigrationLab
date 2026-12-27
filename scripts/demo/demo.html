@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MigrationLab demo</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#16222c;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:0 0;background:#eef2f5;color:#16222c;
+ font:24px/1.35 Ubuntu,"Segoe UI",Helvetica,Arial,sans-serif;overflow:hidden}
+#scene{position:absolute;inset:0 0 104px;padding:44px 56px 0}
+#scene.mid{display:flex;flex-direction:column;justify-content:center;padding:0 56px}
+#cap{position:absolute;left:0;right:0;bottom:0;height:104px;background:#16222c;color:#fff;display:flex;align-items:center;padding:0 56px;font-size:26px;line-height:1.3}
+#bar{position:absolute;left:0;bottom:0;height:4px;background:#e0a03c}
+h1{font-size:54px;line-height:1.1;letter-spacing:-.02em;font-weight:700}h2{font-size:36px;line-height:1.15;letter-spacing:-.01em;font-weight:700}
+p{color:#4a5a67}.sm{font-size:20px}.row{display:flex;gap:24px}.grow{flex:1}
+.card{background:#fff;border:1.5px solid #b9c5ce;border-radius:8px;padding:20px 24px}
+.old{background:#fdf1dc;border-color:#b87514}.new{background:#dff0f4;border-color:#1d7288}.ai{border-color:#6b4fa0}
+.bad{color:#b23226}.good{color:#1f7a4d}b{color:#16222c}.bad b{color:inherit}.good b{color:inherit}
+code,pre{font-family:"Ubuntu Mono",Consolas,monospace;font-size:22px}
+pre{background:#16222c;color:#dbe4ea;border-radius:8px;padding:20px 24px;white-space:pre-wrap;line-height:1.5}
+.del{background:#6d2720;color:#fff}.add{background:#1c5a3b;color:#fff}
+.rail{display:flex;gap:8px;margin:22px 0 20px}.st{flex:1;background:#dde4ea;border-radius:6px;padding:10px 12px;font-size:19px;color:#5c6c79}
+.st.on{background:#16222c;color:#fff}.st.done{background:#c4e3d1;color:#154f33}.st.fail{background:#f3cbc6;color:#8f2419}
+.db{background:#e3e9ee;border-color:#33424f}.chk{display:flex;gap:12px;font-size:21px;line-height:1.75;white-space:nowrap}
+.mark{width:64px;font-weight:700}.big{font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.off{opacity:.35}.gap{margin-top:24px}
+</style></head><body><div id="stage"><div id="scene"></div><div id="cap"></div><div id="bar"></div></div>
+<script src="data.js"></script><script src="scenes.js"></script></body></html>

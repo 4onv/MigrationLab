@@ -1,4 +1,6 @@
-# Demo script (about 6 minutes)
+# Demo script (about 6 minutes), October 2026 Nemotron runs
+
+For the current 3-minute demo, see [demo/README.md](demo/README.md).
 
 For the presenter. Every number below comes from a recorded run under `runs/` or `examples/`;
 nothing is staged live. Fill in the two `TODO` lines once configurations F, G and M finish
