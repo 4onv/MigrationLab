@@ -411,8 +411,11 @@ def plan(source: str, llm: LLM | None, investigation: dict, transcript: list,
 
 
 def solo_plan(source: str, llm: LLM, message: str, system: str, transcript: list,
-              history: list, validator=None, schema: dict | None = None) -> dict:
+              history: list, validator=None, schema: dict | None = None, retry_strategy=None) -> dict:
     """Topology `solo`: the next plan in one continuous conversation."""
+    if retry_strategy is not None:
+        return llm.chat_json(system, message, transcript, validator=validator,
+                             response_schema=schema, history=history, retry_strategy=retry_strategy)
     return _llm_call(llm, system, message, transcript, validator=validator, schema=schema,
                      history=history)
 

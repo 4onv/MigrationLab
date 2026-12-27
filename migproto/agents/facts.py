@@ -351,6 +351,31 @@ def check_backfill_terminates(plan_obj: dict) -> None:
 _PLPGSQL = re.compile(r"\bLANGUAGE\s+'?plpgsql\b|^\s*DO\b", re.IGNORECASE)
 
 
+class SQLSyntaxError(PreCheckError):
+    def __init__(self, stage: int, slot: int, statement_count: int | None, message: str):
+        super().__init__(message)
+        self.stage = stage
+        self.slot = slot
+        self.statement_count = statement_count
+
+
+def sql_syntax_errors(plan_obj: dict):
+    import pglast
+
+    for stage, st in enumerate(plan_obj.get("stages", [])):
+        for slot, sql in enumerate(st.get("sql") or []):
+            statement_count = None
+            try:
+                statement_count = len(pglast.parser.parse_sql(sql))
+                if _PLPGSQL.search(sql):
+                    pglast.parse_plpgsql(sql)
+            except pglast.parser.ParseError as exc:
+                yield SQLSyntaxError(
+                    stage, slot, statement_count,
+                    f"stage {st.get('id')!r}, sql[{slot}]: PostgreSQL syntax error: {exc}. "
+                    "Fix the statement; each sql string is sent to PostgreSQL as written")
+
+
 def check_sql_syntax(plan_obj: dict) -> None:
     """Agent-side pre-check: parse every sql string with PostgreSQL's own parser (libpg_query
     through pglast, PostgreSQL 18 grammar; the runner's database is PostgreSQL 15), and the
@@ -359,19 +384,9 @@ def check_sql_syntax(plan_obj: dict) -> None:
     `CREATE UNIQUE INDEX NOT VALID`, broken plpgsql bodies), so the attempt tested nothing.
     Parsing executes nothing and checks no names or types; the runner still executes and
     judges every statement."""
-    import pglast   # imported lazily: only live plan validation needs it
-
-    for st in plan_obj.get("stages", []):
-        for i, sql in enumerate(st.get("sql") or []):
-            try:
-                pglast.parser.parse_sql(sql)
-                if _PLPGSQL.search(sql):
-                    pglast.parse_plpgsql(sql)
-            except pglast.parser.ParseError as exc:
-                raise PreCheckError(
-                    f"stage {st.get('id')!r}, sql[{i}]: PostgreSQL syntax error: {exc}. "
-                    "Fix the statement; each sql string is sent to PostgreSQL as written"
-                ) from None
+    problem = next(sql_syntax_errors(plan_obj), None)
+    if problem is not None:
+        raise problem
 
 
 # pg_trigger tgtype event bits (PostgreSQL's TRIGGER_TYPE_INSERT, _DELETE).

@@ -12,7 +12,7 @@ from .. import strict as strict_checks
 from ..config import PROPOSALS, WORKTREES
 from ..runlog import SCRIPTED, RunLog, agent
 from . import facts as scenario_facts
-from . import roles, single, solo, swarm, tracing
+from . import roles, single, solo, sql_retry, swarm, tracing
 from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
 from .llm import LLM, LLMError
 from .request import load_review_request, scenario_text
@@ -35,6 +35,7 @@ SCHEMA_PROFILE = os.environ.get("MIGPROTO_SCHEMA_PROFILE", "") == "1"
 REPEAT_NOTICE = os.environ.get("MIGPROTO_REPEAT_NOTICE", "") == "1"
 SOLO_COMPACT = os.environ.get("MIGPROTO_SOLO_COMPACT", "") == "1"
 SOLO_REPAIR_FALLBACK = os.environ.get("MIGPROTO_SOLO_REPAIR_FALLBACK", "") == "1"
+SOLO_SQL_RETRY = os.environ.get("MIGPROTO_SOLO_SQL_RETRY", "") == "1"
 # Configuration K: before each runner execution, dry-run the plan on a throwaway S0 copy (SQL
 # stages, deploy migration, scripted-write probe) and give the planner one chance to fix it.
 PREFLIGHT = os.environ.get("MIGPROTO_PREFLIGHT", "") == "1"
@@ -401,6 +402,7 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "scenario": scenario_id,
             "history_compaction": history_policy.get(topology) if llm else None,
             "solo_repair_fallback": SOLO_REPAIR_FALLBACK if topology == "solo" else None,
+            "solo_sql_retry": SOLO_SQL_RETRY if topology == "solo" else None,
             "parallel_planners": PARALLEL_PLANNERS if topology == "parallel" else None,
             "swarm_size": SWARM_SIZE if topology == "swarm" else None,
             "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
@@ -506,7 +508,12 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
                     for record in tx[first:]:
                         record["history_compaction"] = compaction
                 log.write_json(f"agents/transcript-{transcript_role}.json", tx)
-            log.write_json(f"agents/{role}.json", out)
+            artifact = f"agents/{role}.json"
+            log.write_json(artifact, out)
+            if len(tx) > first and (repair := tx[-1].get("sql_retry")):
+                log.event("solo_sql_retry", provenance=prov, role=role,
+                          transcript_path=f"agents/transcript-{transcript_role}.json",
+                          assembled_path=artifact, **repair)
             return out
 
         if topology == "solo":
@@ -876,9 +883,16 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         prefix, compaction = messages, None
         if SOLO_COMPACT:
             prefix, compaction = solo.compact(initial, history, best, draft)
+        extra = {}
+        if SOLO_SQL_RETRY and (attempt == 1 or draft is not None):
+            def retry_strategy(plan, error):
+                return sql_retry.for_plan(plan, error, scenario_facts.plan_validator(sfacts),
+                                          plan_kwargs["schema"])
+
+            extra["retry_strategy"] = retry_strategy
         obj = _tag(call(name, roles.solo_plan, message, solo.SYSTEM, history=prefix,
                         compaction=compaction, validator=plan_kwargs["validator"],
-                        schema=plan_kwargs["schema"]), attempt)
+                        schema=plan_kwargs["schema"], **extra), attempt)
         return obj, _validate_plan(obj, sfacts, log, prov, attempt)
 
     message = initial

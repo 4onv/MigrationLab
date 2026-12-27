@@ -1,10 +1,13 @@
 """Budgeted OpenAI-compatible client for the shared vLLM deployment."""
 
+import hashlib
 import json
 import os
 import re
 import time
 from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import dataclass
 
 import requests
 
@@ -14,6 +17,14 @@ from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
 
 class LLMError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class ValidationRetry:
+    messages: list[dict]
+    schema: dict
+    validate: Callable[[dict], dict]
+    metadata: dict
 
 
 class LLM:
@@ -82,7 +93,9 @@ class LLM:
     def chat_json(self, system: str, user: str, transcript: list | None = None,
                   retries: int = 2, validator: Callable[[dict], dict] | None = None,
                   response_schema: dict | None = None,
-                  history: list[dict] | None = None) -> dict:
+                  history: list[dict] | None = None,
+                  retry_strategy: Callable[[dict, Exception], ValidationRetry | None] | None = None,
+                  ) -> dict:
         if history is None:
             messages = [{"role": "system", "content": system},
                         {"role": "user", "content": user}]
@@ -94,10 +107,15 @@ class LLM:
         original = messages
         last_err = None
         transport_failed = False
+        next_retry = None
+        used_special_retry = False
         for attempt in range(retries + 1):
+            retry, next_retry = next_retry, None
+            sent = retry.messages if retry else messages
+            schema = retry.schema if retry else response_schema
             chat = {
                 "model": self.model,
-                "messages": messages,
+                "messages": sent,
                 "chat_template_kwargs": {
                     "force_nonempty_content": self.force_nonempty_content,
                     "enable_thinking": self.reasoning_enabled,
@@ -119,11 +137,14 @@ class LLM:
             call_err = None  # why this request failed; None once the reply validated
             budget_err = None
             valid = False
+            obj = None
+            parsed = None
+            records_before = len(transcript) if transcript is not None else 0
             trace_cm = tracing.generation(
                 self.trace_name, self.model,
                 {"temperature": self.temperature, "top_p": self.top_p,
                  "thinking_token_budget": self.thinking_budget, "attempt": attempt},
-                messages)
+                sent)
             trace = trace_cm.__enter__()
             try:
                 payload = {
@@ -131,8 +152,8 @@ class LLM:
                     "temperature": self.temperature,
                     "top_p": self.top_p,
                     "response_format": (
-                        {"type": "json_schema", "json_schema": response_schema}
-                        if response_schema else {"type": "json_object"}
+                        {"type": "json_schema", "json_schema": schema}
+                        if schema else {"type": "json_object"}
                     ),
                 }
                 if reserved:
@@ -149,7 +170,7 @@ class LLM:
                 if resp.status_code != 200:
                     transport_failed = True
                     last_err = call_err = f"HTTP {resp.status_code}: {resp.text[:500]}"
-                    _record(transcript, attempt, messages, None, None, elapsed, last_err, False)
+                    _record(transcript, attempt, sent, None, None, elapsed, last_err, False)
                     continue
                 call_err = "invalid reply"
                 body = resp.json()
@@ -160,36 +181,56 @@ class LLM:
                 content = message.get("content") or ""
                 # vLLM's reasoning parser returns reasoning_content; Ollama returns reasoning.
                 reasoning = message.get("reasoning_content") or message.get("reasoning")
-                obj = parse_json(content)
-                if validator:
+                if retry:
+                    if finish_reason == "length":
+                        raise ValueError("SQL repair response reached the output limit")
+                    obj = retry.validate(json.loads(content))
+                else:
+                    obj = parse_json(content)
+                    if retry_strategy and not used_special_retry and attempt < retries:
+                        parsed = deepcopy(obj)
+                if validator and not retry:
                     obj = validator(obj)
                 call_err = None
-                _record(transcript, attempt, messages, content, usage, elapsed, None, True,
+                _record(transcript, attempt, sent, content, usage, elapsed, None, True,
                         reasoning, finish_reason)
                 valid = True
             except requests.RequestException as exc:
                 transport_failed = True
                 elapsed = round(time.monotonic() - t0, 3)
                 last_err = call_err = f"request failed: {exc}"
-                _record(transcript, attempt, messages, None, None, elapsed, last_err, False)
+                _record(transcript, attempt, sent, None, None, elapsed, last_err, False)
                 # No reply to correct: retry the same request without an extra turn.
                 continue
             except (KeyError, TypeError, ValueError) as exc:
                 elapsed = round(time.monotonic() - t0, 3)
-                if getattr(exc, "advisory", False) and attempt == retries:
+                if not retry and getattr(exc, "advisory", False) and attempt == retries:
                     # Only an advisory pre-check failed (every hard check passed first) and
                     # no retry is left: hand the plan to the runner, which decides.
                     note = f"advisory pre-check not met on the final retry: {exc}"
                     call_err, budget_err = None, note
-                    _record(transcript, attempt, messages, content, usage, elapsed, note, True,
+                    _record(transcript, attempt, sent, content, usage, elapsed, note, True,
                             reasoning, finish_reason)
                     valid = True
                 else:
                     last_err = call_err = str(exc)
-                    _record(transcript, attempt, messages, content, usage, elapsed, last_err, False,
+                    _record(transcript, attempt, sent, content, usage, elapsed, last_err, False,
                             reasoning, finish_reason)
+                    if (retry_strategy and not used_special_retry and not retry and
+                            attempt < retries and finish_reason != "length" and
+                            isinstance(obj, dict) and obj == parsed):
+                        next_retry = retry_strategy(obj, exc)
+                        if next_retry is not None:
+                            next_retry.metadata["draft_reply_sha256"] = hashlib.sha256(
+                                content.encode("utf-8")).hexdigest()
+                            used_special_retry = True
             finally:
                 elapsed = round(time.monotonic() - t0, 3)
+                metadata = {"reasoning": reasoning, "seconds": elapsed}
+                if retry:
+                    metadata["sql_retry"] = retry.metadata
+                    if transcript is not None and len(transcript) > records_before:
+                        transcript[-1]["sql_retry"] = retry.metadata
                 try:
                     self.budget.finish_call(usage, elapsed, valid, reserved)
                 except BudgetExceeded as exc:
@@ -201,14 +242,15 @@ class LLM:
                                      if isinstance(usage, dict) else None)
                     level = "ERROR" if call_err else "WARNING" if budget_err else "DEFAULT"
                     tracing.update(trace, output=content or None, usage_details=usage_details,
-                                   metadata={"reasoning": reasoning, "seconds": elapsed},
+                                   metadata=metadata,
                                    level=level, status_message=call_err or budget_err)
                     trace_cm.__exit__(None, None, None)
             if valid:
                 if history is not None:
-                    history.append({"role": "assistant", "content": content})
+                    history.append({"role": "assistant",
+                                    "content": json.dumps(obj, ensure_ascii=False) if retry else content})
                 return obj
-            if attempt < retries:
+            if not retry and attempt < retries:
                 messages = _retry_messages(original if self.compact_retries else messages,
                                            content, last_err,
                                            truncated=self.compact_retries and finish_reason == "length")
