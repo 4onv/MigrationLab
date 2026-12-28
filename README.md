@@ -6,6 +6,8 @@ During a rolling deploy, old and new servers use the same database. In one [reco
 
 Plans can be written by hand or by a language model. Only the runner decides pass or fail.
 
+New to database migrations? Start with the [one-page introduction](docs/about.md).
+
 [![Demo: attempt 1 of a recorded review, where the old app fails to delete a customer](docs/demo/poster.png)](docs/demo/migrationlab-demo.mp4)
 
 [Watch the 3-minute demo](docs/demo/migrationlab-demo.mp4) (captions, no sound) or [read the same review step by step](docs/guides/walkthrough.md).

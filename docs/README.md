@@ -4,6 +4,7 @@
 
 | I want to | Read |
 |---|---|
+| Learn what this is in one page | [Introduction](about.md) |
 | Try the project | [README](../README.md#try-it-without-a-gpu) |
 | Run Tickets, Saleor, a model or the tests | [Running guide](guides/running.md) |
 | See what comes next | [Roadmap](roadmap.md) |
