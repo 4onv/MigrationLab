@@ -111,6 +111,8 @@ Agents under evaluation must never see expected answers. Do not add reference pl
 
 ## Pull requests
 
+Branch from `dev` and open your pull request against `dev`. `main` holds the stable version and is updated from `dev` by the maintainer. A pull request needs passing tests and one approval, and the form asks for everything below.
+
 1. Keep each pull request to one change, and explain the problem it solves.
 2. Add or update tests, and update any documentation the change makes wrong.
 3. List the commands you ran, their results, and what you did not run.
