@@ -45,6 +45,9 @@ jobs:
       - name: Run the full CPU tier
         if: runner.os != 'Windows'
         run: uv run --no-sync pytest tests --tier=cpu
+      - name: Check tier rules with simulated missing prerequisites
+        if: runner.os == 'Linux'
+        run: uv run --no-sync python scripts/release/check_tiers.py
       - name: Run portable CPU tests on Windows
         if: runner.os == 'Windows'
         run: >-

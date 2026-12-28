@@ -25,7 +25,7 @@ This checks the execution lock and evidence replay from a synthetic run. The [ru
 
 ## Test your platform
 
-Linux is the verified reference. We have not yet run macOS, WSL2 or native Windows, so a report from any of them is useful, including one where everything passes.
+Linux is the verified reference. CI passes the full CPU tier on macOS and a portable subset on native Windows, but nobody has checked either by hand. WSL2 has not been run at all. A report from any of them is useful, including one where everything passes.
 
 1. Check the [scope for your platform](running.md#platforms) and install with its steps.
 2. Start the [replay](running.md#replay-recorded-runs), open a recorded run, then stop it with Ctrl+C.

@@ -14,7 +14,7 @@ uv run --no-sync pytest tests --tier=cpu
 
 This runs the unit and replay tests, without Docker or a database. Native Windows has [PowerShell steps and a smaller test set](docs/guides/running.md#native-windows).
 
-Linux is the verified reference. macOS, WSL2 and native Windows are [targets](docs/guides/running.md#platforms) that have not been run yet. You can help by [testing your platform](docs/guides/contributing.md#test-your-platform).
+Linux is the verified reference. CI also covers macOS (full CPU tier) and native Windows (smaller set), but nobody has checked them by hand. WSL2 has not been run. See the [platform scope](docs/guides/running.md#platforms). You can help by [testing your platform](docs/guides/contributing.md#test-your-platform).
 
 ### Tickets, without Saleor
 
@@ -26,9 +26,13 @@ uv run --no-sync pytest -q tests/apps/test_ticket_runs.py
 
 ### Full integration tests
 
-Changes to the runner, checks, SQL or migrations also need the integration tier, which uses Docker, Saleor **and** the Tickets environment. Start Docker first, then run these on Linux:
+Changes to the runner, checks, SQL or migrations also need the integration tier, which uses Docker, Saleor **and** the Tickets environment. CI does not run it. Start Docker first, then run these on Linux. Tickets has its own environment, and the `test -x` line keeps an existing one:
 
 ```bash
+unset UV_PROJECT_ENVIRONMENT
+uv sync --locked
+test -x examples/apps/tickets/.venv/bin/python || uv venv --python 3.12 examples/apps/tickets/.venv
+uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/tickets/requirements.lock
 uv run migproto setup
 uv run migproto baseline --skip-pytest
 uv run pytest tests --tier=integration

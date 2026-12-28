@@ -1,25 +1,55 @@
 # MigrationLab v0.1.0 release preparation
 
-**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `d4c8c9d` with unstaged changes. Apache-2.0 was adopted later on 2026-12-28. Harsha's approval is pending for the public file list, root-facing configuration and publication. The [publication decision](../publication.md) is drafted and awaits approval. No history rewrite, tag, push, publication or external post was performed for this preparation.
+**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `d4c8c9d` with unstaged changes. Apache-2.0 was adopted later on 2026-12-28. Harsha's approval is pending for the public file list, root-facing configuration and publication. The [publication decision](../publication.md) is drafted and awaits approval. The original audit and reorganization performed no history rewrite, tag, push, publication or external post.
+
+**Update, 2026-12-28.** This records facts, not approval.
+
+- **Repository:** already public. The approvals pending above are for the v0.1.0 release.
+- **CPU:** a clean Linux `git archive` of `752886a` passed 1,352 tests (1,281 unit, 71 replay) after an offline locked sync from the uv cache. Replay served 5 recorded runs.
+- **CI:** passed on [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817). Both runs predate the Ubuntu tier checker step. [Coverage](ci.md)
+- **GitHub settings:** see the [dated observations](hardening.md#observed-on-github-2026-12-28).
+- **Unverified:** WSL2, and real database runs outside Linux.
 
 ## Phase checklist
 
 | Phase | Prepared and checked | Pending |
 |---|---|---|
 | Git hygiene and legal | [Audit](audit.md), [hygiene proposal](hygiene.md), [licensing options](licensing-options.md), [local review order](review-order.md), [hardening checklist](hardening.md), [ignore rules](proposed/gitignore.txt), [license](../../../LICENSE), [third-party notices](../../../THIRD_PARTY_NOTICES.md), [safe exporters](#exports) | Decide each data and third-party redistribution question, approve the file list and history approach, then inspect the source and wheel manifests in a clean release checkout. |
-| Architecture and CPU verification | [Architecture](../../architecture.md), [test tiers](../../guides/tiers.md), [tier checker](../../../scripts/release/check_tiers.py), [CI proposal](ci.md), [CPU workflow](../../../.github/workflows/cpu.yml), [Dependabot](../../../.github/dependabot.yml), [pins](proposed/pyproject.toml.txt), [adapters](../../guides/adapters.md), [provider settings](../../guides/providers.md) | Verify the approved clean checkout and get approval before activating GitHub settings or configs. |
+| Architecture and CPU verification | [Architecture](../../architecture.md), [test tiers](../../guides/tiers.md), [tier checker](../../../scripts/release/check_tiers.py), [CI status](ci.md), [CPU workflow](../../../.github/workflows/cpu.yml), [Dependabot](../../../.github/dependabot.yml), [pins](proposed/pyproject.toml.txt), [adapters](../../guides/adapters.md), [provider settings](../../guides/providers.md) | CI is active. Verify the approved clean checkout, and get approval for the remaining GitHub settings and configs. |
 | Onboarding | [Proposed README](proposed/README.md), [replay](../../guides/replay.md), [quickstart](quickstart.md), [Compose smoke](proposed/compose.quickstart.yaml), [SQL smoke](proposed/quickstart.sql), [contributing](../../../CONTRIBUTING.md), [security](../../../SECURITY.md), [code of conduct](../../../CODE_OF_CONDUCT.md) | Complete and time a clean-machine Saleor quickstart. Resolve and test the private contact routes. |
 | Launch | [Changelog](proposed/CHANGELOG.md), [metadata and GIF storyboard](metadata.md), [starter issues](starter-issues.md), issue forms for [bugs](../../../.github/ISSUE_TEMPLATE/bug.yml), [scenarios](../../../.github/ISSUE_TEMPLATE/scenario.yml) and [adapters](../../../.github/ISSUE_TEMPLATE/adapter.yml), [release and post drafts](launch.md) | Resolve placeholders and review final claims. Get explicit approval before activating settings, tagging or posting. |
 
 ## Audit trail
 
-At `b1747e9`, Gitleaks 8.30.1 accounted for 22 origin tips and 292 commits, including an identical-tree stash commit. The Git diff scan covered 291 commits with differences and reported zero findings.
+**Current history scan.** This covers the origin branches as last fetched, and no private local refs. See the [latest results](audit.md#source-and-privacy-review-2026-12-28).
+
+```bash
+gitleaks git --log-opts="--remotes=origin --full-history -m" --redact=100 --ignore-gitleaks-allow .
+```
+
+**Original history scan.** `--all` also reads local branches, stashes and other private refs. At `b1747e9`, Gitleaks 8.30.1 accounted for 22 origin tips and 292 commits, including an identical-tree stash commit. The Git diff scan covered 291 commits with differences and reported zero findings.
 
 ```bash
 gitleaks version
 gitleaks git --log-opts="--all --full-history -m" --redact=100 --ignore-gitleaks-allow .
-uv run --offline --no-sync python scripts/export/safe_export.py examples dataset research/snapshots/demo/runs.tar.xz
 ```
+
+**Snapshot scan.** Export the tracked files first. Scanning `examples` in a working checkout would also read the ignored `examples/apps/tickets/.venv`. Run this in Bash, replacing `HEAD` with the commit under review. It stops at the first error, exits nonzero on findings or unscanned files, and deletes only its own temporary folder:
+
+```bash
+(
+  set -euo pipefail
+  export_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$export_dir"' EXIT
+  git archive --format=tar HEAD examples research/snapshots/dataset research/snapshots/demo/runs.tar.xz | tar -xf - -C "$export_dir"
+  uv run --offline --no-sync python scripts/export/safe_export.py \
+    "$export_dir/examples" "$export_dir/research/snapshots/dataset" "$export_dir/research/snapshots/demo/runs.tar.xz"
+)
+```
+
+On `752886a`, the same export and scan, before the error handling and cleanup were added, covered 5,611 files with zero findings and zero unscanned files.
+
+The counts below are from the original audit, before the dataset moved to `research/snapshots/dataset`. They are not from this command.
 
 The extended scan checked 292 commit messages with zero findings, 1,507 blobs, 762 working files at scan time and 5,317 demo archive members. Review classified all seven `generic-api-key` matches as false positives. Six were the placeholder at `.env.example:7` across five historical blobs and the current file. The seventh was the `prompt_token_count` algorithm name in `migproto/agents/client/compatible.py:63`. Default exclusions included 21 PNGs and two SVGs. The read-only snapshot scanner checked 5,589 text files with zero findings and zero unscanned files. These scans produced no confirmed credential. Their coverage and rules cannot prove that secrets are absent. The archive still needs excerpt and redistribution review.
 
@@ -30,7 +60,7 @@ The extended scan checked 292 commit messages with zero findings, 1,507 blobs, 7
 | Reorganized checkout | 46 test modules moved. The 1,515 collected test IDs and tier selections matched after path normalization. The tier checker passed 18 of 18 cases. AST and executable shell comparisons confirmed source reference changes were limited to comments and docstrings. |
 | Clean CPU verification after reorganization | A fresh checkout with the reorganized changes overlaid completed an offline locked sync and passed 1,326 CPU tests (1,267 unit, 59 replay), with 189 deselected and zero skips in 30.96 s. Ruff 0.14.0 passed the draft CI rules. |
 | Earlier CPU execution | Fresh checkout of `b1747e9` with uncommitted working changes overlaid, offline locked sync and no `vendor/`, `runs/` or `.claude/`. It collected 1,515 tests and passed 1,326 CPU tests (1,267 unit, 59 replay) in 31.94 s, with zero skips and 189 deselected (184 integration, 5 local). Ruff 0.14.0 passed the draft CI rules. The approved release revision still needs verification. |
-| Earlier CPU tooling | Before Tickets, 1,096 CPU tests passed. Ruff 0.14.0 passed `E9,F63,F7,F82` across `migproto`, `tests`, `scripts` and `gym`. The later Tickets tree passed the same lint rules and all 18 tier-checker cases. All five draft GitHub YAML files parsed locally. GitHub-hosted jobs remain pending. |
+| Earlier CPU tooling | Before Tickets, 1,096 CPU tests passed. Ruff 0.14.0 passed `E9,F63,F7,F82` across `migproto`, `tests`, `scripts` and `gym`. The later Tickets tree passed the same lint rules and all 18 tier-checker cases. All five draft GitHub YAML files parsed locally. GitHub-hosted jobs had not run at that point. |
 | Earlier Tickets tree | Before the plan-ID fixes, separate runs on the existing setup passed 1,246 CPU, 184 integration and 5 local tests. The final CPU verification did not rerun the full integration or local tier. See [tier history](../../guides/tiers.md#evidence). |
 | Provider transport and interchange | 58 mocked transport tests and 75 interchange tests passed. Live provider compatibility and migration quality remain unverified. |
 | Exports | 111 export tests passed. The read-only scan results above cover the frozen snapshots. |
@@ -49,7 +79,7 @@ Run from the repository root.
 
 ```bash
 uv run --offline --no-sync python scripts/release/check_tiers.py
-uv tool run --from ruff==0.14.0 ruff check --isolated --no-cache --target-version py312 --select E9,F63,F7,F82 migproto tests scripts gym
+uv tool run --from ruff==0.14.0 ruff check --isolated --no-cache --target-version py312 --select E9,F63,F7,F82 migproto tests scripts research
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked
 ./scripts/replay_examples.sh                    # optional --port N
 docker compose -f docs/release/v0.1.0/proposed/compose.quickstart.yaml run --pull never --rm smoke

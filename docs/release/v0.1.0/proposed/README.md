@@ -4,7 +4,7 @@ Local verification passed for the replay launcher and all five Docker SQL smoke 
 1. Complete a clean-machine run of scripts/quickstart.sh and measure the first-run time.
 2. Done: the license is chosen.
 3. CONTRIBUTING.md, SECURITY.md and CHANGELOG.md are at the root.
-4. The GIF is recorded, or its placeholder is removed.
+4. Rights to the demo video and poster are confirmed.
 5. This comment is removed.
 -->
 
@@ -12,9 +12,9 @@ Local verification passed for the replay launcher and all five Docker SQL smoke 
 
 **Run a staged database migration with the old and new versions of an app sharing one test database, and see what breaks.**
 
-<!-- 20-second GIF. Storyboard: docs/release/v0.1.0/metadata.md
-![Recorded replay: the first plan stops the old app deleting a customer; the revised plan passes](docs/images/replay-20s.gif)
--->
+[![Demo: attempt 1 of a recorded review, where the old app fails to delete a customer](docs/demo/poster.png)](docs/demo/migrationlab-demo.mp4)
+
+[Watch the 3-minute demo](docs/demo/migrationlab-demo.mp4) (captions, no sound).
 
 During a rolling deploy, old and new servers use the same database. In one [recorded run](examples/unsafe-rename), we renamed a column in [Saleor](https://github.com/saleor/saleor), an open-source shop. The migration succeeded, but the old app could no longer read, save or create a customer.
 
@@ -41,11 +41,11 @@ The first plan should fail and the revised one should pass. No model is called. 
 
 **Or run the small Tickets example, without Saleor.** Tickets is a tiny Django app in this repository. It renames `memo` to `internal_memo`. You need Linux, `uv`, Docker with Compose for a real local PostgreSQL, and free ports 55432, 8001 and 8002. If the project's PostgreSQL is already running, Compose reuses it.
 
-Set up once. Tickets gets its own environment from a locked requirements file:
+Set up once. Tickets gets its own environment from a locked requirements file, and the second line keeps an existing one:
 
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked
-uv venv --python 3.12 examples/apps/tickets/.venv
+test -x examples/apps/tickets/.venv/bin/python || uv venv --python 3.12 examples/apps/tickets/.venv
 uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/tickets/requirements.lock
 docker compose up -d --wait db
 ```
@@ -60,7 +60,7 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto staged \
   --provenance scripted
 ```
 
-It should exit 0, with verdict `PASS` in `summary.json` under a new `runs/` directory. Replace `staged.json` with `immediate.json` to see the old app break; that run should exit 1. Report a success as **"Runner PASS, no second judge"**: this project wrote the app, plans and checks. [More about Tickets](docs/release/v0.1.0/adapters.md#tickets-the-second-application).
+It should exit 0, with verdict `PASS` in `summary.json` under a new `runs/` directory. Replace `staged.json` with `immediate.json` to see the old app break; that run should exit 1. Report a success as **"Runner PASS, no second judge"**: this project wrote the app, plans and checks. [More about Tickets](docs/guides/adapters.md#tickets-the-second-application).
 
 `docker compose stop db` stops PostgreSQL and discards every database in it, including any Saleor seed.
 
@@ -142,8 +142,8 @@ Phase 5 ran `solo`, a single agent, on Qwen3.8-27B-FP8. It compared current sett
 
 ## Contributing
 
-No GPU or model is needed. Start with [CONTRIBUTING.md](../../../../CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](../../../../SECURITY.md).
+No GPU or model is needed. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache-2.0](../../../../LICENSE) for the project's own code. See the [third-party notices](../../../../THIRD_PARTY_NOTICES.md).
+[Apache-2.0](LICENSE) for the project's own code. See the [third-party notices](THIRD_PARTY_NOTICES.md).

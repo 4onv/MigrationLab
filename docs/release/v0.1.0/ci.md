@@ -2,9 +2,13 @@
 
 Status: active since 2026-12-28, by Harsha's decision. The workflow and Dependabot files are in `.github/`. The dependency pins are still a draft.
 
+**Verified runs, 2026-12-28:** [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817) passed on Ubuntu, both macOS architectures, Windows (portable subset) and lint. They do not cover WSL2 or any real database. They predate the tier checker step, which has not yet run on GitHub.
+
+**Pending promotion:** `main` is the default branch. The pull request template and the Dependabot `target-branch: dev` setting exist only on `dev` until it is merged into `main`.
+
 | File | Purpose |
 |---|---|
-| [cpu.yml](../../../.github/workflows/cpu.yml) | CPU test matrix and Linux lint on every pull request and every push to `main` |
+| [cpu.yml](../../../.github/workflows/cpu.yml) | CPU test matrix and Linux lint on every pull request and every push to `main` or `dev` |
 | [dependabot.yml](../../../.github/dependabot.yml) | Weekly update pull requests for uv packages and GitHub Actions |
 | [pyproject.toml.txt](proposed/pyproject.toml.txt) | Direct dependencies pinned to the versions in `uv.lock` |
 
@@ -26,17 +30,19 @@ The `--tier` option and prerequisite checks come from [tests/conftest.py](../../
 | `local` | Marked `local_artifacts`: files that are not in Git | No |
 
 - `cpu` means `unit` plus `replay`.
-- **Any skip or xfail fails the run.** Tests declare what they need with a marker. The local tier checker passed all 18 cases, including unexpected skips and simulated missing prerequisites.
+- **Any skip or xfail fails the run.** Tests declare what they need with a marker. The [tier checker](../../../scripts/release/check_tiers.py) runs on Ubuntu only, after the full CPU tier. Its last recorded local run passed all 18 cases, including unexpected skips and simulated missing prerequisites.
 - The full CPU command follows [tiers.md](../../guides/tiers.md) and names `tests` explicitly. The Windows command lists each selected module.
 
 The jobs pin the same checkout commit. [actions/checkout commit](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd)
 
-## Before activating
+## Activation status
 
-1. Confirm that `uv run pytest tests --tier=cpu` passes in a fresh clone with no services.
-2. Confirm the tool versions in the clean checkout. uv 0.9.26 is the version that created the local `.venv`. Ruff 0.14.0 was fetched and the exact lint command passed locally. GitHub-hosted execution remains pending.
-3. Move `cpu.yml` and `dependabot.yml` to the root `.github/`, and remove their draft comments.
-4. Run a test pull request on all four runners. Confirm that the CPU and lint checks report deliberate failures before making them required. Follow the [hardening checklist](hardening.md#3-protected-main).
+As of 2026-12-28:
+
+1. **Done:** the CPU tier passed in a clean Linux `git archive` of `752886a` with an offline locked sync: 1,352 tests (1,281 unit, 71 replay).
+2. **Done:** the pinned uv 0.9.26 and Ruff 0.14.0 ran on GitHub-hosted runners in the runs above.
+3. **Done:** `cpu.yml` and `dependabot.yml` are in the root `.github/`.
+4. **Not recorded:** a test pull request showing that deliberate CPU and lint failures block a merge. The five checks are already required. See the [hardening checklist](hardening.md#3-protected-main).
 
 ## Adopting the exact pins
 
@@ -69,9 +75,13 @@ This leaves a gap: the workflow does not check JavaScript, and the UI tests do n
 
 ## Manual integration
 
-The full integration tier needs Docker, Postgres, the seed database, Saleor and the separate Tickets environment. Follow the [Tickets setup instructions](../../guides/running.md#tickets). Run integration tests on a trusted local machine, only for code you have reviewed, and never during a live experiment that uses the same database.
+The full integration tier needs Docker, Postgres, the seed database, Saleor and the separate Tickets environment. Run integration tests on a trusted local Linux machine with Docker already running, only for code you have reviewed, and never during a live experiment that uses the same database. The `test -x` line keeps an existing Tickets environment.
 
 ```bash
+unset UV_PROJECT_ENVIRONMENT
+uv sync --locked
+test -x examples/apps/tickets/.venv/bin/python || uv venv --python 3.12 examples/apps/tickets/.venv
+uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/tickets/requirements.lock
 uv run migproto setup
 uv run migproto baseline --skip-pytest
 uv run pytest tests --tier=integration

@@ -4,14 +4,14 @@ Run every command from the repository root. Command blocks use a POSIX shell unl
 
 ## Platforms
 
-Linux is the verified reference. The other rows are targets that nobody has checked by hand yet, although [CI](../../.github/workflows/cpu.yml) runs the CPU tests on Linux, macOS and Windows. [Reports from your machine](contributing.md#test-your-platform) are welcome.
+Linux is the verified reference. [CI](../../.github/workflows/cpu.yml) covers only CPU tests, without a database. It passed on 2026-12-28 for [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817). Real database runs are unverified outside Linux. [Reports from your machine](contributing.md#test-your-platform) are welcome.
 
-| Platform | Scope | Status |
-|---|---|---|
-| Linux | Everything in this guide | Verified reference |
-| macOS, Apple Silicon and Intel | Replay and the full CPU tier | Target, not yet run |
-| Windows with WSL2 | The Linux workflow | Target, not yet run |
-| Native Windows x64 | Replay and a portable subset of the CPU tests | Target, not yet run |
+| Platform | Scope | Automated in CI | Checked by hand |
+|---|---|---|---|
+| Linux | Everything in this guide | Full CPU tier (Ubuntu) | Yes, the verified reference |
+| macOS, Apple Silicon and Intel | Replay and the full CPU tier | Full CPU tier on both | Not yet |
+| Windows with WSL2 | The Linux workflow | No | Not yet |
+| Native Windows x64 | Replay and a portable subset of the CPU tests | Portable subset | Not yet |
 
 ### Native Windows
 

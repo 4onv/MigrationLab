@@ -94,7 +94,7 @@ uv run python research/evaluation/gym/smoke.py --scenario drop-column \
 cd research/evaluation/gym/resources_server/migproto_review && <venv>/bin/python -m pytest tests -q
 ```
 
-Installing into a NeMo Gym checkout (planned, not done): copy or symlink `research/evaluation/gym/resources_server/migproto_review` to `resources_servers/migproto_review`, copy `research/evaluation/gym/tasks/migration_review.jsonl` to `resources_servers/migproto_review/data/`, set `migproto_root` in the config, then follow the NeMo Gym docs (`gym env test --resources-server migproto_review`, `gym env start ...`, `gym eval run ...`). The scripted plan in `smoke.py` stands in for a policy; scripted plans are never shown to a policy.
+Installing into a NeMo Gym checkout (planned, not done): copy or symlink `research/evaluation/gym/resources_server/migproto_review` to `resources_servers/migproto_review`, copy `research/evaluation/gym/tasks/migration_review.jsonl` to `resources_servers/migproto_review/data/`, replace the `migproto_root` placeholder in the config with the absolute path of your MigrationLab checkout, then follow the NeMo Gym docs (`gym env test --resources-server migproto_review`, `gym env start ...`, `gym eval run ...`). The scripted plan in `smoke.py` stands in for a policy; scripted plans are never shown to a policy.
 
 ## Evaluating a policy model (`research/evaluation/gym/eval_policy.py`)
 

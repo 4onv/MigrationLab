@@ -23,7 +23,7 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay       # Ctrl+C st
 
 Open http://127.0.0.1:8765/#/run/agent-repair-move-columns to see a failed attempt and its repair.
 
-These commands are for Linux, macOS and WSL2. On native Windows, use the [PowerShell steps](docs/guides/running.md#native-windows). Linux is the verified reference. The others are targets we have not run yet, so [test reports](docs/guides/contributing.md#test-your-platform) are welcome. See [platform scope](docs/guides/running.md#platforms).
+These commands are for Linux, macOS and WSL2. On native Windows, use the [PowerShell steps](docs/guides/running.md#native-windows). Linux is the verified reference. CI also passes the CPU tests on macOS and a smaller set on Windows, but nobody has checked those by hand, and WSL2 has not been run. [Test reports](docs/guides/contributing.md#test-your-platform) are welcome. See [platform scope](docs/guides/running.md#platforms).
 
 **Run the tests without Docker or a database** (Windows has a [smaller set](docs/guides/running.md#native-windows)):
 
