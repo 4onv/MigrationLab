@@ -6,9 +6,9 @@ This project generates staged database migration plans, runs them against old an
 
 Where an older doc disagrees, this section wins.
 
-- **Next standing goal: work with databases other than PostgreSQL.** This is the main reason for open sourcing the project and where outside help is most wanted. Only PostgreSQL works today. MySQL on the Tickets app is the proposed first proof. Follow the [roadmap](docs/roadmap.md).
-  - Put new database-specific code in `migproto/databases/`, behind the interface in `base.py`. Do not add PostgreSQL assumptions to shared runner code.
-  - Report anything a database cannot support or that was not checked as "not checked", never as a pass.
+- **Next standing goal: work with any database and any client application.** A client is the app that uses the database, whatever its language, framework or migration tool. This is the main reason for open sourcing the project and where outside help is most wanted. Today only PostgreSQL works, and only with two Django apps, Saleor and Tickets. MySQL on the Tickets app is the proposed first proof. Follow the [roadmap](docs/roadmap.md).
+  - Put new database-specific code in `migproto/databases/`, behind the interface in `base.py`. Put application code in `migproto/apps/` and migration tools behind `MigrationEngine`. Do not add PostgreSQL, Django or Saleor assumptions to shared runner code.
+  - Report anything a database or client cannot support or that was not checked as "not checked", never as a pass.
   - Saleor, the strict checks and the agents stay on PostgreSQL for now. The research question below continues alongside this goal.
 - **Question.** Can execution-guided agents with adaptive context acquisition and repair strategies perform reliable database migrations under constrained inference budgets? Start with the [adaptive migration review decision](research/decisions/adaptive-migration-review.md).
 - **Open hypothesis.** Several small-model agents (33B total parameters or less) may beat one small-model agent and a single strong LLM. This is untested against a strong reference. `solo` stays the default and the small-model baseline. Never assume that more agents are better.

@@ -40,7 +40,7 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 | Strict checks with background traffic | No | Rename, move-columns and merge-duplicates only |
 | Second judge | None | Saleor's own tests, run separately |
 
-No other application, framework or database is supported yet. **Our next goal is to support databases other than PostgreSQL, and we want help with it.** See the [roadmap](docs/roadmap.md).
+No other application, framework or database is supported yet. **Our next goal is to work with any database and any client application, not only PostgreSQL and Django, and we want help with it.** See the [roadmap](docs/roadmap.md).
 
 ## How to contribute
 

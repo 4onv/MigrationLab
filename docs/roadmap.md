@@ -1,16 +1,34 @@
 # Roadmap
 
-## Next: support databases other than PostgreSQL
+## Next: work with any database and any client application
 
-Standing goal set by Harsha on 2026-12-28. The aim is a runner that does not depend on one database vendor, built with outside contributors. Only checked items are done. Work in this order, because contributors need a stable interface and a clear test for "done".
+Standing goal set by Harsha on 2026-12-28. The runner should not depend on one database vendor or on one kind of client. A client is the application that uses the database, whatever its language, framework or migration tool. Today only PostgreSQL works, with two Django apps.
+
+We want outside contributors to help build this. They need stable interfaces and a clear test for "done", so work in this order. Only checked items are done.
+
+### Shared groundwork
 
 - [ ] **Choose the license** before accepting outside code. Settle [`pglast`](release/v0.1.0/licensing-options.md) as part of it: it parses only PostgreSQL, so SQL parsing must become replaceable anyway.
 - [x] **State the goal in the README** and ask for help with it.
+
+### Databases
+
 - [ ] **Widen the [database interface](../migproto/databases/base.py)**, with PostgreSQL still passing every test. Cover creating and dropping run databases, seeding, column details, connection errors, SQL parsing and the safety guards.
 - [ ] **Let each database declare what it supports**, such as undoing schema changes in a transaction. Report anything unsupported as "not checked", never as a pass.
 - [ ] **Write one shared test suite** that every database adapter must pass, including known-good and known-bad plans.
 - [ ] **Prove it with MySQL on the Tickets app.** Most MySQL schema changes cannot be rolled back in a transaction, so it tests the interface properly.
 - [ ] **Open one contributor issue per further database**, such as MariaDB, SQL Server and Oracle, each with the shared suite as its acceptance test.
+
+### Client applications
+
+- [ ] **Define the client interface.** Cover starting and stopping the old and new versions, a health check, seeding, and the create, read, update and delete requests the checks need. Use plain commands and HTTP, so a client can be written in any language.
+- [ ] **Move Saleor and Tickets behind it**, with every existing test still passing.
+- [ ] **Make the migration tool replaceable.** Widen [`MigrationEngine`](../migproto/runner/migration_engine.py) beyond Django, starting with migrations that are plain SQL files.
+- [ ] **Write one shared test suite** that every client must pass, including known-good and known-bad plans.
+- [ ] **Prove it with a small client that does not use Django**, on PostgreSQL. Change one thing at a time: do not combine the first new client with the first new database.
+- [ ] **Open one contributor issue per further framework or migration tool**, such as Rails, Prisma, Alembic and Flyway.
+
+### What waits
 
 Saleor, the strict checks, the dry run and the agents stay on PostgreSQL until this works. Changes to `migproto/**/*.py` alter the Phase 9 code digest, so repeat its offline check afterwards.
 
