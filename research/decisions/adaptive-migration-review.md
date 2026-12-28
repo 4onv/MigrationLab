@@ -66,6 +66,8 @@ Phase 9 offline run `runs/phase9-offline-structure-01` reached the expected firs
 
 **With the portability work merged in, 2026-12-28.** 1,350 CPU, 184 integration and 5 local tests passed with zero skips. The scripted Saleor run `20261228-104616-agent-loop-scripted` failed attempt 1 and passed attempt 2, by project checks only; Saleor's tests were not run. The Phase 9 offline check passed 8 of 8 in `runs/phase9-offline-hierarchy-02` (local, not in git), at code digest `d8a0d7ea66ba2e51a81ffdd4f46a1b53653a3fd0b20b889c35c64948e8cf9dc7`. Earlier offline reports cannot approve a live cell.
 
+**Research separated from the product, 2026-12-28 (`0df6896`).** `research/`, `examples/apps/` and `migproto/databases/` were added. Only imports, paths and documents changed. 1,350 CPU, 184 integration and 5 local tests passed with zero skips. The scripted Saleor run `20261228-105218-agent-loop-scripted` failed attempt 1 and passed attempt 2, by project checks only; Saleor's tests were not run. The Phase 9 offline check passed 8 of 8 in `runs/phase9-offline-hierarchy-03` (local, not in git), at code digest `eeeb49410472ea576cd97400d96f6a66d24b2eeeffd6f86b9a1a07d6070c8128`, the current one. A live run still needs approval.
+
 ### Portability verification, 2026-12-28
 
 - The [Phase 9 lock probe](../../migproto/core/lock.py) tries the existing OS lock through a separate handle and releases it immediately on success. It creates no file and leaves owner metadata untouched. A missing lock file or an unlocked stale record counts as idle. Contention counts as busy, including transient contention with another probe. Unexpected lock or I/O errors fail the precheck closed.
