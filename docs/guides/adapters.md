@@ -73,7 +73,7 @@ On 2026-12-28, on Linux, with uncommitted `dev` changes on top of `752886a`, 138
 - The runner caught both app migrations that were modified to change the schema.
 - The other five control plans behaved as expected: the correct plan passed (Runner PASS, no second judge), and the four bad plans were rejected for their intended reasons.
 
-This is not a full-suite result.
+The [full local suite](../../research/decisions/adaptive-migration-review.md#development-verification-2026-12-28) later passed on Linux with this change included.
 
 ## Remaining Saleor dependencies
 

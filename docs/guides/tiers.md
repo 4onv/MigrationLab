@@ -21,14 +21,14 @@ No service, secret, Docker or Saleor checkout is needed. Leave `UV_PROJECT_ENVIR
 
 | `--tier` | Contains | Needs | Tests |
 |---|---|---|---|
-| `unit` | Every test without a marker below | Python environment | 1,281 |
+| `unit` | Every test without a marker below | Python environment | 1,351 |
 | `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` and `test_portable_replay.py` in `tests/ui/` | Same | 71 |
-| `cpu` | `unit` and `replay` | Same | 1,352 |
-| `integration` | Tests marked `postgres`, `seed`, `saleor` or `tickets` | All four, on a trusted local machine | 184 |
+| `cpu` | `unit` and `replay` | Same | 1,422 |
+| `integration` | Tests marked `postgres`, `seed`, `saleor` or `tickets` | All four, on a trusted local machine | 207 |
 | `local` | Tests marked `local_artifacts` | Saved Phase 5 runs that are not in git. One test also needs Saleor | 5 |
-| `all` (default) | Everything | Everything above | Not recounted |
+| `all` (default) | Everything | Everything above | 1,634 |
 
-The unit, replay and CPU counts are from a clean Linux export of `752886a` on 2026-12-28. The integration and local counts are from the earlier snapshot at `9905e40` with portability changes overlaid, which had 1,350 CPU tests and 1,539 in total. Every run prints its own counts and deselected tiers. [Verification details](../../research/decisions/adaptive-migration-review.md#portability-verification-2026-12-28)
+Counts are from the [development clone check](#development-clone-check-2026-12-28) of `fdb7526`. Every run prints its own counts and deselected tiers.
 
 ## Rules
 
@@ -51,8 +51,20 @@ uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/
 
 ## Evidence
 
+### Development clone check, 2026-12-28
+
+Development verification only. `fdb7526` is not a nominated release candidate.
+
+- **Source:** a new local clone of `dev` (`git clone --no-local --single-branch`, no tags) at `fdb752609914843b95e7992a948448821673eca0`, on the existing Linux machine.
+- **Commands:** `uv sync --locked --offline` from the local uv cache, then `uv run --no-sync pytest tests --tier=cpu`.
+- **Result:** 1,422 passed (1,351 unit, 71 replay), 212 deselected (207 integration, 5 local), zero skips in 38.56 s.
+- **Not covered:** the integration and local tiers in the clone, a new machine, a network install or hosted CI.
+
+### Other results
+
 | Check | Result |
 |---|---|
+| Full suite in the existing Linux checkout, 2026-12-28: `uv run --offline --no-sync --no-env-file pytest -q` | 1,634 passed, zero skips in 530.95 s. Same runner code and tests as `fdb7526`. Documentation and configuration edits and local commits were completed during the run, so it is not a clean-commit result |
 | Clean `git archive` of `752886a` on Linux, 2026-12-28, offline locked sync from the uv cache | 1,352 CPU tests passed (1,281 unit, 71 replay). Replay served 5 recorded runs |
 | GitHub CI, 2026-12-28: [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492), [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817) | Passed: full CPU tier on Ubuntu and both macOS architectures, portable subset on Windows, lint |
 | CPU verification before those commits: fresh checkout with working changes overlaid, offline locked sync, no `vendor/`, `runs/` or `.claude/` | 1,326 passed (1,267 unit, 59 replay), 189 deselected (184 integration, 5 local), zero skips in 31.94 s. 1,515 collected. |
@@ -73,7 +85,7 @@ The simulation replaces `psycopg.connect` and the Saleor paths in child processe
 
 ## Not verified
 
-- **The release commit has not been approved.** The clean CPU result covers `752886a` only, so repeat it on the approved commit.
-- The integration and local tiers were not rerun at `752886a`.
+- **No release commit has been nominated or approved.** The clone result covers `fdb7526` only, so repeat it on the approved commit.
+- The integration and local tiers have not been run from a fresh clone.
 - WSL2, and real database runs on anything but Linux.
 - Two tests in `test_strict_runs.py` inherit `seed` from their file and may need less: `test_clients_share_one_login` needs no database, and `test_the_number_of_large_runs_at_once_can_be_raised` needs only Postgres.

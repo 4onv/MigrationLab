@@ -4,7 +4,7 @@ Status: accepted research direction. Experiments are proposed.
 
 ## Implementation tracker
 
-Last reviewed 2026-12-28 at `9905e40` with portability changes overlaid. The later [Tickets schema comparison](#tickets-schema-comparison-2026-12-28) has focused Linux verification only. See the [portability verification](#portability-verification-2026-12-28) for current results and the [reorganization check](#reorganization-verification-2026-12-28) and [release preparation note](#release-preparation-note-2026-12-27) for earlier runs.
+Last reviewed 2026-12-28 at `fdb7526`. See the [development verification](#development-verification-2026-12-28) for current results, and the [portability verification](#portability-verification-2026-12-28), [reorganization check](#reorganization-verification-2026-12-28) and [release preparation note](#release-preparation-note-2026-12-27) for earlier runs.
 
 "Mocked" means scripted model replies. "Local DB" means a real disposable PostgreSQL. "Live" means recorded reviews with a served model. The experiment flags named in the table are off by default. Other `MIGPROTO_` settings have their own defaults.
 
@@ -66,7 +66,7 @@ Phase 9 offline run `runs/phase9-offline-structure-01` reached the expected firs
 
 **With the portability work merged in, 2026-12-28.** 1,350 CPU, 184 integration and 5 local tests passed with zero skips. The scripted Saleor run `20261228-104616-agent-loop-scripted` failed attempt 1 and passed attempt 2, by project checks only; Saleor's tests were not run. The Phase 9 offline check passed 8 of 8 in `runs/phase9-offline-hierarchy-02` (local, not in git), at code digest `d8a0d7ea66ba2e51a81ffdd4f46a1b53653a3fd0b20b889c35c64948e8cf9dc7`. Earlier offline reports cannot approve a live cell.
 
-**Research separated from the product, 2026-12-28 (`0df6896`).** `research/`, `examples/apps/` and `migproto/databases/` were added. Only imports, paths and documents changed. 1,350 CPU, 184 integration and 5 local tests passed with zero skips. The scripted Saleor run `20261228-105218-agent-loop-scripted` failed attempt 1 and passed attempt 2, by project checks only; Saleor's tests were not run. The Phase 9 offline check passed 8 of 8 in `runs/phase9-offline-hierarchy-03` (local, not in git), at code digest `eeeb49410472ea576cd97400d96f6a66d24b2eeeffd6f86b9a1a07d6070c8128`, the current one. A live run still needs approval.
+**Research separated from the product, 2026-12-28 (`0df6896`).** `research/`, `examples/apps/` and `migproto/databases/` were added. Only imports, paths and documents changed. 1,350 CPU, 184 integration and 5 local tests passed with zero skips. The scripted Saleor run `20261228-105218-agent-loop-scripted` failed attempt 1 and passed attempt 2, by project checks only; Saleor's tests were not run. The Phase 9 offline check passed 8 of 8 in `runs/phase9-offline-hierarchy-03` (local, not in git), at code digest `eeeb49410472ea576cd97400d96f6a66d24b2eeeffd6f86b9a1a07d6070c8128`. A live run still needs approval.
 
 ### Portability verification, 2026-12-28
 
@@ -77,7 +77,7 @@ Phase 9 offline run `runs/phase9-offline-structure-01` reached the expected firs
 
 ### Tickets schema comparison, 2026-12-28
 
-Issue #17. **Focused Linux verification passed** on uncommitted `dev` changes on top of `752886a`: 138 tests (106 unit, 32 integration on real services) across `tests/apps/test_ticket_runs.py` and `tests/release/test_release_adapters.py`. No full-suite result is recorded here yet.
+Issue #17. **Focused Linux verification passed** on uncommitted `dev` changes on top of `752886a`: 138 tests (106 unit, 32 integration on real services) across `tests/apps/test_ticket_runs.py` and `tests/release/test_release_adapters.py`. The later full suite is under [development verification](#development-verification-2026-12-28).
 
 - **Result.** The Tickets runner caught both real modified migrations. The other five controls behaved as expected: one correct plan passed (Runner PASS, no second judge) and four deliberately bad plans were rejected for their intended reasons.
 
@@ -86,6 +86,16 @@ Issue #17. **Focused Linux verification passed** on uncommitted `dev` changes on
 - **Scope.** Schemas, tables, columns, indexes, constraints, triggers, functions, views, sequences and types. The `django_migrations` table is ignored entirely. Permissions, owners, policies, rules, comments and extensions are not checked. An object dropped and recreated with the same definition can look unchanged.
 - **Unchanged.** Saleor still uses the `sqlmigrate` text, with the same gap. `apply` deploys are not compared.
 - **Phase 9 stays paused.** This changes `migproto` source, so earlier offline reports do not cover the current code digest.
+
+### Development verification, 2026-12-28
+
+On Linux, for `dev` at `fdb7526`. This is not release verification.
+
+- **CPU tier, fresh local clone.** 1,422 passed with zero skips. [Commands and scope](../../docs/guides/tiers.md#development-clone-check-2026-12-28)
+- **Full suite, existing checkout.** All 1,634 tests passed with zero skips in 530.95 s, on the same runner code and tests. [Limits](../../docs/guides/tiers.md#other-results)
+- **Local checks.** The tier checker passed 18 of 18 cases, and the Ruff CI rules passed.
+- **Scripted Saleor run.** `rename-note` run `20261228-140856-agent-loop-scripted` took 55.2 s. Attempt 1 failed with 21 passes, 8 failures and 1 contract refusal. Attempt 2 passed all 34 checks. These are this project's own checks. Saleor's tests, the second judge, were not run, and no live model was used.
+- **Phase 9** remains paused.
 
 ### Limits of the failure metadata lookup
 

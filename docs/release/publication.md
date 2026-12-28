@@ -10,7 +10,7 @@ The repository is already public. "On hold" covers the release and the open rows
 | Third-party material | Pending | - | - | `THIRD_PARTY_NOTICES.md` | [Audit: current decisions](v0.1.0/audit.md#decisions-for-harsha), [notices, with open items](../../THIRD_PARTY_NOTICES.md) |
 | Privacy | Pending | - | - | None | [Audit: source and privacy review](v0.1.0/audit.md#source-and-privacy-review-2026-12-28), [Hygiene: review before publishing](v0.1.0/hygiene.md#review-before-publishing), [secret scanning checklist](v0.1.0/hardening.md#5-secret-scanning) |
 | Contributor files | Pending | Published by Harsha's decision. Private reports go through GitHub only. The text still needs Harsha's review | 2026-12-28 | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/bug.yml`, `.github/ISSUE_TEMPLATE/adapter.yml`, `.github/ISSUE_TEMPLATE/scenario.yml` | [Contributing draft](../../CONTRIBUTING.md), [security draft](../../SECURITY.md) |
-| Release | Pending | - | - | None | [Tiers: not verified](../guides/tiers.md#not-verified), [clean source review](v0.1.0/audit.md#clean-source-only-review) |
+| Release | Pending | - | - | None | [Development clone check, CPU tier only](../guides/tiers.md#development-clone-check-2026-12-28), [Tiers: not verified](../guides/tiers.md#not-verified), [clean source review](v0.1.0/audit.md#clean-source-only-review) |
 
 The evidence shows what is open. It does not show that a row is ready. "Files" lists what must exist at the repository root before the row is complete.
 
@@ -22,7 +22,7 @@ Harsha decides every row. Past contributors must confirm the rights to their own
 - **Third-party material.** Accept the notices for Saleor-derived patches and excerpts, and for dependencies. For `research/snapshots/dataset/`, `examples/` and `research/snapshots/demo/runs.tar.xz`, confirm where the content came from, which model produced it and which terms cover sharing it. Confirm the origin of images, video and logos.
 - **Privacy.** Keep, redact or leave out each of these: author names and emails in patch headers, machine paths, cluster details, sample users, and run records, including those inside the demo archive. The Git history is already public, so removing a file now leaves it in earlier commits. Never redact original evidence in place. Link the finished review, with its scan coverage and anything not scanned.
 - **Contributor files.** Approve the text, including the two judges, the report fields and the SQL guard's limits. GitHub's private vulnerability reporting setting is enabled, but no report has been tested end to end.
-- **Release.** Name the full commit hash, link its fresh-clone test result and explicitly approve publishing it, in the [required form](#approving-the-release-row). No fresh clone has been tested yet.
+- **Release.** Name the full commit hash, link its fresh-clone test result and explicitly approve publishing it, in the [required form](#approving-the-release-row). No release commit has been nominated. The fresh clone tested so far was a CPU-only development check of `fdb7526`.
 
 ## Completing a row
 
