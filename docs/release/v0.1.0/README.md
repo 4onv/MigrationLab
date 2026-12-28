@@ -1,6 +1,6 @@
 # MigrationLab v0.1.0 release preparation
 
-**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `934a2b1` with unstaged changes. Harsha's approval is pending for the license, public file list, root-facing configuration and publication. The [publication decision](../../decisions/publication.md) is drafted and awaits approval. No history rewrite, tag, push, publication or external post was performed for this preparation.
+**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `d4c8c9d` with unstaged changes. Harsha's approval is pending for the license, public file list, root-facing configuration and publication. The [publication decision](../../decisions/publication.md) is drafted and awaits approval. No history rewrite, tag, push, publication or external post was performed for this preparation.
 
 ## Phase checklist
 
