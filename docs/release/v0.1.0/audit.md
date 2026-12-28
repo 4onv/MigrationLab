@@ -85,7 +85,7 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | `nemo-gym[dev]` | 0.7.0 per `research/evaluation/gym/README.md:11`. `requirements.txt` uses an unpinned relative path | Unknown here | Not in the runner venv. The README says it needs Python >= 3.13.14, while `migproto` needs 3.12 |
 | vLLM | 0.27.1, `scripts/brev/serve_lightning.sh:14`, `scripts/arc/serve_qwen.sh:46` | Unknown here | Serving only, separate environment |
 | NVIDIA CUDA compiler packages | 13.0.88.*, `scripts/brev/serve_lightning.sh:33-34` | Unknown here | Historical Brev script |
-| `uv` | Unpinned, `render.yaml:10`. `scripts/brev/serve_lightning.sh:23` pipes a remote installer to a shell | Unknown here | |
+| `uv` | `scripts/brev/serve_lightning.sh:23` pipes a remote installer to a shell | Unknown here | |
 | Qwen3.8-27B-FP8, Nemotron 3.5 Lightning | Revisions pinned in `research/results/model-inventory.md:9,18` | Unknown here | Weights not committed. Check terms covering published outputs |
 | Olist dataset | User download, `migproto/apps/saleor/olist.py:3-4` | CC BY-NC-SA 4.0, as the code states | Not committed. The test fixture says it is hand-written synthetic text (`tests/apps/test_olist.py:1-2`) |
 
@@ -101,7 +101,7 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | CI | **None.** The repository has no `.github/workflows/`. Local `.github/modernize/` holds an editor tool's runtime hooks, including telemetry scripts. It is untracked and ignored by its own nested `.gitignore` |
 | Docker | One Compose file with two loopback-only services and local default credentials. No Dockerfile or application image |
 | Desktop | No desktop app. `migproto/apps/saleor/setup_env.py:31` tries to start the `docker-desktop` user service when Docker is down, which will not suit Docker Engine users |
-| Hosting | `render.yaml` serves a public read-only replay from `examples/` and `research/snapshots/demo/runs.tar.xz` |
+| Hosting | None. The Render Blueprint was removed on 2026-12-28 |
 
 ## Data, recorded output and notices
 
@@ -154,7 +154,7 @@ None applied. Each needs approval.
 3. **Source archive.** No sdist file list is configured, so a build from this directory could pick up untracked work. Set an explicit list, build only from a clean checkout and inspect the archive.
 4. **`.gitignore`.** It already has uncommitted edits, so merge by hand. Consider `data/`, `.agent-logs/`, `.superpowers/`, `.github/modernize/` and local agent settings.
 5. **CI.** Add a CPU-only workflow with read-only permissions and no secrets, after the test tiers in the [open-source plan](../open-source-implementation.md#package-2-test-tiers-and-cpu-ci).
-6. **Reproducibility.** Pin image digests and the `uv` version in `render.yaml`.
+6. **Reproducibility.** Pin image digests.
 7. **Contributor files.** Add `CONTRIBUTING.md` and `SECURITY.md`.
 
 ## Clean source-only review

@@ -160,6 +160,13 @@ uv run pytest                           # everything; needs all services and sav
 
 The full CPU tier is for Linux, macOS and WSL2. Native Windows has a [portable subset](#native-windows). A missing prerequisite stops the run and is named. See [test tiers](tiers.md).
 
-## Host a read-only copy
+## Browse the recorded reviews
 
-[`render.yaml`](../../render.yaml) is a [Render](https://render.com) Blueprint for the replay UI. The Blueprint is configured to serve the committed examples and the archive with `--read-only`, which disables starting reviews. The archive, `research/snapshots/demo/runs.tar.xz`, holds 227 Nemotron reviews and 28 batch records from October 2026, without model transcripts, trace links or server logs. Check the [publication decisions](../release/publication.md) before deploying it.
+`research/snapshots/demo/runs.tar.xz` holds 227 Nemotron reviews and 28 batch records from October 2026, without model transcripts, trace links or server logs. To browse them on your own machine, with starting reviews disabled:
+
+```bash
+tar xJf research/snapshots/demo/runs.tar.xz -C research/snapshots/demo
+uv run migproto ui --read-only --runs research/snapshots/demo/runs --db /tmp/migrationlab.sqlite
+```
+
+The project has no hosted copy. Check the [publication decisions](../release/publication.md) before putting one online.
