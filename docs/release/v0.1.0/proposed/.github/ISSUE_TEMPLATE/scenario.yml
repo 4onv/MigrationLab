@@ -1,0 +1,75 @@
+name: Migration scenario
+description: Propose a schema change to test with old and new app versions
+title: "[Scenario]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A scenario is a schema change that may break the old or new version of an app while both share one database. Saleor scenarios support agent review. Tickets is a staged-only example.
+
+        **Do not post a solution plan or the expected verdict.** Agents are evaluated on scenarios, and public answers could spoil that. Say that you have one, and the maintainer will agree on how to share it.
+
+        Issues are public. Use made-up data, and do not include credentials.
+  - type: textarea
+    id: change
+    attributes:
+      label: Schema change
+      description: Describe the tables and columns before and after.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Old and new app behavior
+      description: What does each version read and write? What must keep working while both run?
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: What could go wrong?
+      description: Describe the failure a user would notice, not how to avoid it.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data that must be preserved
+      description: Name the columns, and any special cases such as NULLs, duplicates or long values.
+    validations:
+      required: true
+  - type: textarea
+    id: judging
+    attributes:
+      label: How could it be judged?
+      description: |
+        Which behavior should the runner check? For Saleor, say whether its own tests cover the behavior. A Saleor plan passes only when both judges pass. Tickets uses the project runner alone and has no second judge. Write "unknown" if you are not sure.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Origin
+      description: Say whether you made this up or it comes from a public change. Link the public source if there is one.
+    validations:
+      required: true
+  - type: dropdown
+    id: controls
+    attributes:
+      label: Do you have test plans?
+      description: A scenario needs a bad plan that fails and a valid plan that passes. Do not post them here.
+      options:
+        - Both
+        - Only one
+        - Neither
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed credentials and private data.
+          required: true
+        - label: I did not include a solution plan or the expected verdict.
+          required: true

@@ -1,0 +1,75 @@
+name: Bug report
+description: Something fails, or a result looks wrong
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not report vulnerabilities here.** Follow SECURITY.md instead.
+
+        Issues are public. Remove credentials, connection strings, real customer data, usernames, home paths and private endpoints.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Give the exact commands, and the scenario and plan if there is one. Use made-up data.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Installation or setup
+        - Replay or UI
+        - Runner or checks
+        - Dry run
+        - Agents or model endpoint
+        - Exports
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Say whether you had local changes.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python and uv versions, and Docker version if you used it.
+    validations:
+      required: true
+  - type: textarea
+    id: judges
+    attributes:
+      label: Judge results
+      description: Only if the bug is about a verdict. Name the app and give each result separately. Use "not run" for a judge that was available and "no second judge" for Tickets.
+      placeholder: |
+        Project runner:
+        Second judge (Saleor's own tests, if applicable):
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Include failed attempts. Paste only the lines that matter, after removing private details.
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed credentials and private data.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true

@@ -1,0 +1,80 @@
+name: Database or ORM adapter
+description: Propose support for another database or migration tool
+title: "[Adapter]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        PostgreSQL with Django is the only supported pair. Two applications use it: Saleor, the reference implementation, and Tickets, a small staged-only example. A new adapter needs a real use case, someone to help maintain it, and the maintainer's approval. **Please wait for a decision before writing code.**
+
+        Issues are public. Do not include credentials, private schemas or real data.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What would it add?
+      options:
+        - Database
+        - ORM or migration tool
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Name and versions
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: Who needs this, and which migration would they test? Link a public app if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Differences that matter
+      description: Compare it with PostgreSQL and Django. Write "unknown" where you are not sure.
+      placeholder: |
+        Schema changes inside transactions:
+        Locking during schema changes:
+        Triggers or another way to keep old and new data in step:
+        Applying and reversing one migration:
+        Creating and deleting a disposable database:
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Safety
+      description: |
+        How would it stay on local, disposable databases, and which dangerous statements must be refused? The current guard is a PostgreSQL denylist, not a sandbox, so it cannot be assumed to cover another database.
+    validations:
+      required: true
+  - type: textarea
+    id: testing
+    attributes:
+      label: Testing
+      description: What can be tested on a CPU without services? Which known bad migration should fail? Is there an independent second judge, such as the app's own tests?
+    validations:
+      required: true
+  - type: dropdown
+    id: maintain
+    attributes:
+      label: Can you help maintain it?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed credentials and private data.
+          required: true
+        - label: I understand that this may be declined as out of scope.
+          required: true
