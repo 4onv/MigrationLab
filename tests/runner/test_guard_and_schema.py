@@ -3,8 +3,9 @@ import json
 
 import pytest
 
-from migproto import db, plans
-from migproto.config import PROPOSALS
+from migproto.core import db
+from migproto.core.config import PROPOSALS
+from migproto.definitions import plans
 
 
 def load(name):

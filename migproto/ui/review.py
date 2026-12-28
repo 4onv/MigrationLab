@@ -2,7 +2,7 @@
 
 The UI does not execute SQL or start servers. It calls
 `migproto.agents.controller.run_review` (Owner 2), which calls the runner (Harsha), under
-Harsha's execution lock (`migproto.lock`), and records the run exactly like `cli._run` does.
+Harsha's execution lock (`migproto.core.lock`), and records the run exactly like `cli._run` does.
 Both modules live on other branches until they merge, so they are imported lazily and the
 feature reports itself unavailable (with the reason) when either is missing.
 
@@ -70,7 +70,7 @@ class ReviewManager:
         lock_module = self._lock_module
         if lock_module is None:
             try:
-                lock_module = importlib.import_module("migproto.lock")
+                lock_module = importlib.import_module("migproto.core.lock")
             except ImportError as exc:
                 if getattr(exc, "name", "") == "fcntl":
                     raise Unavailable("live review requires Linux or macOS because the "
@@ -78,7 +78,7 @@ class ReviewManager:
                 raise Unavailable(f"execution lock not available ({exc})") from exc
         factory = self._runlog_factory
         if factory is None:
-            factory = importlib.import_module("migproto.runlog").RunLog
+            factory = importlib.import_module("migproto.core.runlog").RunLog
         return controller, lock_module, factory
 
     def available(self) -> dict:
@@ -135,7 +135,7 @@ class ReviewManager:
             raise ValueError(f"topology must be one of {TOPOLOGIES}")
         controller, lock_module, factory = self._load()
         try:
-            request_module = importlib.import_module("migproto.agents.request")
+            request_module = importlib.import_module("migproto.agents.prompts.request")
             request = request_module.scenario_request(scenario)
         except KeyError as exc:
             raise ValueError(str(exc)) from exc

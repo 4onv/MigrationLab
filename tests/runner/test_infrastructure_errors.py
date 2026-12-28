@@ -3,8 +3,8 @@
 import psycopg
 import pytest
 
-from migproto import staged
-from migproto.runlog import RunLog
+from migproto.core.runlog import RunLog
+from migproto.runner import staged
 
 STAGE = {"id": "s", "sql": ["SELECT 1"]}
 

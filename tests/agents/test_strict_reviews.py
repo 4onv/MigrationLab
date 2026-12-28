@@ -4,9 +4,10 @@ import json
 
 import pytest
 
-from migproto import staged, strict
-from migproto.agents import loop, roles
-from migproto.runlog import RunLog
+from migproto.runner import staged, strict
+from migproto.agents import loop
+from migproto.agents.prompts import roles
+from migproto.core.runlog import RunLog
 
 from test_prompt_isolation import CapturingLLM
 

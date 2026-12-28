@@ -127,7 +127,7 @@ def test_answer_labels_only_in_scoring_and_never_on_the_agent_path():
         assert not re.search(r"""["'/]proposals\b""", source)
     # Agent-facing code never reaches the scoring.
     agent_side = [read("memory", "retrieval.py")] + [
-        p.read_text(encoding="utf-8") for p in (ROOT / "migproto" / "agents").glob("*.py")]
+        p.read_text(encoding="utf-8") for p in (ROOT / "migproto" / "agents").rglob("*.py")]
     for source in agent_side:
         assert "expected_target" not in source and "EXPECTED_VERDICTS" not in source
         assert "list_batches" not in source and "batch_detail" not in source

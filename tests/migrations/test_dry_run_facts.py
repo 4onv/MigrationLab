@@ -2,7 +2,7 @@
 
 import pytest
 
-from migproto import preflight
+from migproto.dry_run import preflight
 
 pytestmark = [pytest.mark.seed, pytest.mark.saleor]
 

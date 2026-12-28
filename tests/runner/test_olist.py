@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from migproto import olist
-from migproto.config import SEED_EMAIL_DOMAIN
+from migproto.apps.saleor import olist
+from migproto.core.config import SEED_EMAIL_DOMAIN
 
 MINI = Path(__file__).resolve().parents[1] / "fixtures" / "olist-mini"
 

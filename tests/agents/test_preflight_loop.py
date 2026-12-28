@@ -4,10 +4,12 @@ import json
 
 import pytest
 
-from migproto import runner_api, staged
-from migproto.agents import loop, roles
-from migproto.agents.budget import ReviewBudget
-from migproto.runlog import RunLog
+from migproto import runner_api
+from migproto.runner import staged
+from migproto.agents import loop
+from migproto.agents.prompts import roles
+from migproto.agents.client.budget import ReviewBudget
+from migproto.core.runlog import RunLog
 
 from test_config_i import FakeLLM, _runner  # noqa: E402  (same directory, rootdir import)
 

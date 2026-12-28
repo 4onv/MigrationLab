@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from migproto import plans, strict
+from migproto.definitions import plans
+from migproto.runner import strict
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("prove_checks", ROOT / "scripts/prove_checks.py")

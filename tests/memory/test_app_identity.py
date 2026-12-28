@@ -146,7 +146,7 @@ def test_api_shows_the_application_and_the_picker_does_not_offer_tickets(root, c
 
 
 def test_a_live_review_refuses_the_tickets_scenario():
-    from migproto.agents import request
+    from migproto.agents.prompts import request
     with pytest.raises(ValueError, match="tickets-rename-memo"):
         request.load_review_request(None, "llm", "solo", "tickets-rename-memo")
 

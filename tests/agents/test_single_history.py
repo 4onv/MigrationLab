@@ -4,12 +4,15 @@ import json
 
 import pytest
 
-from migproto import plans, scenarios, staged
-from migproto.agents import facts, loop, roles, single
-from migproto.agents.budget import BudgetExceeded, ReviewBudget
-from migproto.agents.llm import LLMError
-from migproto.config import WORKTREES
-from migproto.runlog import RunLog
+from migproto.agents import loop
+from migproto.agents.client.budget import BudgetExceeded, ReviewBudget
+from migproto.agents.client.llm import LLMError
+from migproto.agents.prompts import facts, roles
+from migproto.agents.topologies import single
+from migproto.core.config import WORKTREES
+from migproto.core.runlog import RunLog
+from migproto.definitions import plans, scenarios
+from migproto.runner import staged
 
 PLAN = {"plan_id": "p", "stages": [
     {"id": "e", "kind": "sql", "phase": "expand", "sql": ["COMMENT ON TABLE account_user IS 'fixture'"]},

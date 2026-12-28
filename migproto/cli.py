@@ -4,8 +4,8 @@ import argparse
 import sys
 import traceback
 
-from . import lock
-from .runlog import RunLog
+from .core import lock
+from .core.runlog import RunLog
 
 
 def _run(command: str, fn) -> int:
@@ -34,13 +34,13 @@ def _run(command: str, fn) -> int:
 
 
 def cmd_setup(args) -> int:
-    from . import setup_env
+    from .apps.saleor import setup_env
     return _run("setup", lambda log: {"ok": True, **setup_env.run(log)})
 
 
 def cmd_baseline(args) -> int:
-    from . import baseline
-    from .config import OLIST_DIR
+    from .apps.saleor import baseline
+    from .core.config import OLIST_DIR
     return _run("baseline", lambda log: baseline.run(
         log, args.rebuild_seed, args.skip_pytest,
         seed_source=getattr(args, "seed_source", "synthetic"),
@@ -49,13 +49,14 @@ def cmd_baseline(args) -> int:
 
 
 def cmd_unsafe(args) -> int:
-    from . import unsafe
+    from .apps.saleor import unsafe
     return _run("unsafe", unsafe.run)
 
 
 def cmd_staged(args) -> int:
-    from . import plans, runner_api, scenarios
-    from .config import PROPOSALS
+    from . import runner_api
+    from .core.config import PROPOSALS
+    from .definitions import plans, scenarios
 
     def go(log):
         scenario = getattr(args, "scenario", None)
@@ -133,7 +134,7 @@ def main(argv=None) -> int:
     s.add_argument("--tests", help="additional checks JSON (required for Tickets)")
     s.add_argument("--provenance", help="plan provenance (required for Tickets)")
     s.add_argument("--scenario", default="rename-note",
-                   help="schema change under review (see migproto/scenarios.py)")
+                   help="schema change under review (see migproto/definitions/scenarios.py)")
     s.add_argument("--strict", action="store_true",
                    help="also run the strict checks of docs/cases/rename-note.md")
     s.add_argument("--seed", type=int, default=0,
@@ -149,7 +150,7 @@ def main(argv=None) -> int:
     a.add_argument("--request", help="path to a migproto.contracts/v1 review request JSON")
     a.add_argument("--topology", choices=["roles", "single", "parallel", "swarm", "solo"],
                    help="override the request's agent topology")
-    a.add_argument("--scenario", help="scenario id from migproto/scenarios.py (default: the "
+    a.add_argument("--scenario", help="scenario id from migproto/definitions/scenarios.py (default: the "
                                       "request's scenario, else rename-note)")
     al = sub.add_parser("all", help="setup, baseline, unsafe, scripted agent loop")
     al.add_argument("--rebuild-seed", action="store_true")

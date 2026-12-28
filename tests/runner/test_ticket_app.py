@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from migproto import db, ticket_app
-from migproto.ticket_app import TicketError, TicketServer
+from migproto.apps.tickets import ticket_app
+from migproto.apps.tickets.ticket_app import TicketError, TicketServer
+from migproto.core import db
 
 DB = "migproto_run_tickets_test"
 FAKE_MANAGE = r'''

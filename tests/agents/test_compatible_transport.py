@@ -6,10 +6,12 @@ import os
 import pytest
 import requests
 
-from migproto.agents import (compatible, context_tool, llm as llm_module, patch, roles, sql_retry,
-                             swarm)
-from migproto.agents.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
-from migproto.agents.llm import LLM, LLMError, ValidationRetry
+from migproto.agents.client import compatible, llm as llm_module
+from migproto.agents.prompts import roles
+from migproto.agents.repair import context_tool, patch, sql_retry
+from migproto.agents.topologies import swarm
+from migproto.agents.client.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
+from migproto.agents.client.llm import LLM, LLMError, ValidationRetry
 
 KEY = "sk-test-secret-1234"
 URLS = {"ollama": "http://localhost:11434/v1", "openai": "https://api.openai.com/v1",

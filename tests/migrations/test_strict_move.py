@@ -8,9 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from migproto import db, scenarios, staged, strict, strict_move
-from migproto.runlog import RunLog
-from migproto.saleor_app import AppServer, OpResult
+from migproto.core import db
+from migproto.definitions import scenarios
+from migproto.runner import staged, strict, strict_move
+from migproto.core.runlog import RunLog
+from migproto.apps.saleor.saleor_app import AppServer, OpResult
 
 from test_strict import needs_db
 from test_strict_runs import SqlApp

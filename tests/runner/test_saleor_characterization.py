@@ -12,10 +12,15 @@ from pathlib import Path
 import pytest
 
 from gym.migration_review import tasks
-from migproto import scenarios
-from migproto.agents import facts, roles, single, solo
-from migproto.agents.request import load_review_request, scenario_request, scenario_text
-from migproto.runlog import RunLog
+from migproto.agents.prompts import facts, roles
+from migproto.agents.prompts.request import (
+    load_review_request,
+    scenario_request,
+    scenario_text,
+)
+from migproto.agents.topologies import single, solo
+from migproto.core.runlog import RunLog
+from migproto.definitions import scenarios
 
 BASELINE_FILE = Path(__file__).resolve().parents[1] / "fixtures" / "saleor_characterization.json"
 HITS = [{"ref": "saleor/account/synthetic.py:1", "context": "# Synthetic match", "line": "# Synthetic match"}]

@@ -46,7 +46,7 @@ def test_unavailable_without_controller_or_lock(env, monkeypatch):
     real_import = review_mod.importlib.import_module
 
     def missing(name):
-        if name in ("migproto.agents.controller", "migproto.lock"):
+        if name in ("migproto.agents.controller", "migproto.core.lock"):
             raise ImportError(f"No module named {name!r}")
         return real_import(name)
 

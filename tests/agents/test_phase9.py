@@ -17,10 +17,13 @@ import psycopg
 import pytest
 import requests
 
-from migproto import runner_api, staged
-from migproto.agents import llm as llm_module, loop, roles
-from migproto.agents.budget import ReviewBudget
-from migproto.runlog import RunLog
+from migproto import runner_api
+from migproto.runner import staged
+from migproto.agents import loop
+from migproto.agents.client import llm as llm_module
+from migproto.agents.prompts import roles
+from migproto.agents.client.budget import ReviewBudget
+from migproto.core.runlog import RunLog
 
 from test_config_i import _plan, _runner
 from test_llm import Response

@@ -6,7 +6,7 @@ import json
 import pytest
 
 import eval_policy
-from migproto import staged
+from migproto.runner import staged
 from migration_review import env, scoring, tasks
 from test_verify import FakeRunner
 

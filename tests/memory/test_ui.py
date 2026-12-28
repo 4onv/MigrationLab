@@ -126,16 +126,16 @@ def test_review_endpoints_over_http(tmp_path):
 def test_review_module_loads_only_allowed_cross_owner_modules():
     source = (ROOT / "migproto" / "ui" / "review.py").read_text(encoding="utf-8")
     targets = set(re.findall(r"import_module\(\"([\w.]+)\"\)", source))
-    assert targets == {"migproto.agents.controller", "migproto.agents.request", "migproto.lock", "migproto.runlog"}
+    assert targets == {"migproto.agents.controller", "migproto.agents.prompts.request",
+                       "migproto.core.lock", "migproto.core.runlog"}
     # Lazy only: no module-level import of other owners' code.
-    assert not re.search(r"^(import|from)\s+(migproto\.)?(agents|lock|runlog|\.\.(agents|lock|runlog))",
+    assert not re.search(r"^(import|from)\s+(migproto\.)?(agents|core|\.\.(agents|core))",
                          source, re.M)
 
 
 def test_memory_and_ui_have_no_execution_paths():
-    forbidden = re.compile(r"^\s*(import|from)\s+(psycopg|subprocess|requests|migproto\.(db|staged|"
-                           r"saleor_app|agents|setup_env|checks)|\.\.(db|staged|saleor_app|agents|"
-                           r"setup_env|checks)\b)", re.M)
+    forbidden = re.compile(r"^\s*(import|from)\s+(psycopg|subprocess|requests|(migproto\.|\.\.)"
+                           r"(core|apps|runner|runner_api|dry_run|agents)\b)", re.M)
     for path in list((ROOT / "migproto" / "memory").glob("*.py")) + \
             list((ROOT / "migproto" / "ui").glob("*.py")):
         assert not forbidden.search(path.read_text(encoding="utf-8")), path

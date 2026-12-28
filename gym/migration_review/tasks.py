@@ -1,7 +1,7 @@
-"""Frozen single-step tasks: one per scenario in migproto/scenarios.py.
+"""Frozen single-step tasks: one per scenario in migproto/definitions/scenarios.py.
 
 The prompt is assembled only from the agent-side facts the controller gives its planner
-(migproto/agents/facts.py, migproto/agents/roles.py, migproto/agents/request.py) plus the
+(migproto/agents/prompts/facts.py, migproto/agents/prompts/roles.py, migproto/agents/prompts/request.py) plus the
 runner's deterministic code search of the scenario's OLD app version (roles.gather_hits).
 It never reads proposals/manual/, proposals/scripted/, patches/ or examples/, and it leaves
 out the scenario title and tags (titles such as "... with duplicates" and the tag
@@ -15,10 +15,10 @@ import hashlib
 import json
 from pathlib import Path
 
-from migproto import scenarios
-from migproto.agents import facts, roles
-from migproto.agents.request import scenario_request, scenario_text
-from migproto.config import WORKTREES
+from migproto.agents.prompts import facts, roles
+from migproto.agents.prompts.request import scenario_request, scenario_text
+from migproto.core.config import WORKTREES
+from migproto.definitions import scenarios
 
 TASK_VERSION = 1
 TASKS_FILE = Path(__file__).resolve().parents[1] / "tasks" / "migration_review.jsonl"

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from migproto import preflight
+from migproto.dry_run import preflight
 
 from test_strict import needs_db
 

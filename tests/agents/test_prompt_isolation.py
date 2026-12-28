@@ -9,11 +9,13 @@ import json
 
 import pytest
 
-from migproto import scenarios, staged
-from migproto.agents import facts, loop, roles
-from migproto.agents.budget import ReviewBudget
-from migproto.config import PROPOSALS
-from migproto.runlog import RunLog
+from migproto.agents import loop
+from migproto.agents.client.budget import ReviewBudget
+from migproto.agents.prompts import facts, roles
+from migproto.core.config import PROPOSALS
+from migproto.core.runlog import RunLog
+from migproto.definitions import scenarios
+from migproto.runner import staged
 
 FAKE_SQL = "COMMENT ON TABLE account_user IS 'fake_planner_statement 424242'"
 

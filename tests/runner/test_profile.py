@@ -1,4 +1,4 @@
-from migproto import profile
+from migproto.definitions import profile
 
 
 def test_render_is_generic_numbers_only():

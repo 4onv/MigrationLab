@@ -1,8 +1,8 @@
 """Runner settings for Gym verification, kept apart from the live GPU batches.
 
 Live batches use app ports 8001-8072 and Redis DBs 0-7, so Gym verification uses its own
-ports, Redis DB and lock file. `migproto.config` reads these at import time, so `apply()`
-must run before anything imports `migproto.config` (directly or through migproto.staged).
+ports, Redis DB and lock file. `migproto.core.config` reads these at import time, so `apply()`
+must run before anything imports `migproto.core.config` (directly or through migproto.runner.staged).
 """
 
 import os

@@ -20,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from migproto import evals, runner_api  # noqa: E402
-from migproto.agents import facts, patch, roles  # noqa: E402
-from migproto.agents.budget import ReviewBudget  # noqa: E402
-from migproto.agents.llm import LLM, LLMError  # noqa: E402
+from migproto.agents.client.budget import ReviewBudget  # noqa: E402
+from migproto.agents.client.llm import LLM, LLMError  # noqa: E402
+from migproto.agents.prompts import facts, roles  # noqa: E402
+from migproto.agents.repair import patch  # noqa: E402
 
 WAYS = {"whole plan": 8192, "patch": 8192, "patch, short thinking": 2048}
 

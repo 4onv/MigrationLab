@@ -11,8 +11,8 @@ import json
 
 import pytest
 
-from migproto import scenarios
-from migproto.config import PROPOSALS
+from migproto.definitions import scenarios
+from migproto.core.config import PROPOSALS
 from migration_review import tasks
 
 FORBIDDEN_PATHS = ["proposals/scripted", "proposals/manual", "patches/", "examples/",

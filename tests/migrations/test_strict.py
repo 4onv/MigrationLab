@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from migproto import db, strict
+from migproto.core import db
+from migproto.runner import strict
 
 PAGE = Path(__file__).resolve().parents[2] / "docs" / "cases" / "rename-note.md"
 needs_db = pytest.mark.seed

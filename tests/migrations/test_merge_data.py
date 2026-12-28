@@ -2,7 +2,8 @@
 
 import pytest
 
-from migproto import db, merge_data
+from migproto.core import db
+from migproto.definitions import merge_data
 
 pytestmark = pytest.mark.seed
 

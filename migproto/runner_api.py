@@ -1,7 +1,7 @@
 """Stable entry point for executing a migration plan. The CLI, the agent loop, and the
 planned UI and Gym adapter call `execute_plan`; nothing else starts servers or runs plan SQL.
 
-    from migproto.runlog import RunLog
+    from migproto.core.runlog import RunLog
     from migproto.runner_api import RunContext, execute_plan
 
     log = RunLog("my-caller")
@@ -16,9 +16,10 @@ Raises lock.ExecutionBusy if another MigrationLab execution holds the lock.
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import lock, staged
-from .profile import render as render_profile, scenario_profile  # noqa: F401  (read-only S0 profile)
-from .preflight import (  # noqa: F401  (pre-execution dry run and write probe, no verdict)
+from .core import lock
+from .runner import staged
+from .definitions.profile import render as render_profile, scenario_profile  # noqa: F401  (read-only S0 profile)
+from .dry_run.preflight import (  # noqa: F401  (pre-execution dry run and write probe, no verdict)
     ALL_ERRORS as DRY_RUN_ALL_ERRORS,
     CONTRACT_WRITES as DRY_RUN_CONTRACT_WRITES,
     CUSTOMER_EVENTS as DRY_RUN_CUSTOMER_EVENTS,
@@ -29,8 +30,8 @@ from .preflight import (  # noqa: F401  (pre-execution dry run and write probe, 
     MOVE_LOCKS as DRY_RUN_MOVE_LOCKS,
     dry_run,
 )
-from .config import SEED_DB
-from .runlog import CONTRACT_VERSION, OUTCOMES, RunLog
+from .core.config import SEED_DB
+from .core.runlog import CONTRACT_VERSION, OUTCOMES, RunLog
 
 
 @dataclass

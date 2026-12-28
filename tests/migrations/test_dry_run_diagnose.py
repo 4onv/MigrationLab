@@ -5,7 +5,7 @@ import pytest
 
 from test_strict import needs_db
 
-from migproto import dry_diagnose, preflight
+from migproto.dry_run import dry_diagnose, preflight
 
 FUNC = ("CREATE FUNCTION public.zz_target(old_id bigint) RETURNS bigint LANGUAGE sql STABLE AS "
         "$$ SELECT m.kid FROM public.zz_map m WHERE m.vid = $1 $$")

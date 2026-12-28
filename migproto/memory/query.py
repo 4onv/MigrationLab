@@ -733,7 +733,7 @@ def scenario_activity_overview(conn) -> dict:
     each run's saved summary; a scenario introduced by another worktree gets a safe fallback.
     """
     try:
-        from ..scenarios import SCENARIOS
+        from ..definitions.scenarios import SCENARIOS
     except ImportError:  # pragma: no cover - defensive for partial UI-only checkouts
         SCENARIOS = {}
     groups: dict[str, list[dict]] = {}

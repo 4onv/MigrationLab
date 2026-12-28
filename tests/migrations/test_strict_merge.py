@@ -8,10 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from migproto import db, saleor_tests, scenarios, staged, strict, strict_merge
-from migproto.agents import facts
-from migproto.runlog import RunLog
-from migproto.saleor_app import OpResult
+from migproto.apps.saleor import saleor_tests
+from migproto.core import db
+from migproto.definitions import scenarios
+from migproto.runner import staged, strict, strict_merge
+from migproto.agents.prompts import facts
+from migproto.core.runlog import RunLog
+from migproto.apps.saleor.saleor_app import OpResult
 
 from test_strict import needs_db
 from test_strict_runs import SqlApp

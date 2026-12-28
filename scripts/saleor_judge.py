@@ -1,4 +1,4 @@
-"""Judge plans with Saleor's own tests (see migproto/saleor_tests.py). No model calls.
+"""Judge plans with Saleor's own tests (see migproto/apps/saleor/saleor_tests.py). No model calls.
 
 Usage:
   uv run python scripts/saleor_judge.py --out <new file.jsonl> runs/<review> ...
@@ -21,7 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from migproto import saleor_tests, scenarios  # noqa: E402
+from migproto.apps.saleor import saleor_tests  # noqa: E402
+from migproto.definitions import scenarios  # noqa: E402
 
 
 def review_job(run: Path) -> dict:

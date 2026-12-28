@@ -25,11 +25,13 @@ os.environ.setdefault("MIGPROTO_DRY_RUN_FACTS", "1")
 os.environ.setdefault("MIGPROTO_STATE_GOAL", "1")
 
 from migproto import runner_api  # noqa: E402
-from migproto.agents import facts, loop, roles, swarm  # noqa: E402
-from migproto.agents.budget import ReviewBudget  # noqa: E402
-from migproto.agents.llm import LLM  # noqa: E402
-from migproto.agents.request import load_review_request, scenario_text  # noqa: E402
-from migproto.config import WORKTREES  # noqa: E402
+from migproto.agents import loop  # noqa: E402
+from migproto.agents.client.budget import ReviewBudget  # noqa: E402
+from migproto.agents.client.llm import LLM  # noqa: E402
+from migproto.agents.prompts import facts, roles  # noqa: E402
+from migproto.agents.prompts.request import load_review_request, scenario_text  # noqa: E402
+from migproto.agents.topologies import swarm  # noqa: E402
+from migproto.core.config import WORKTREES  # noqa: E402
 
 
 def prompt_parts(scenario_id: str) -> dict:

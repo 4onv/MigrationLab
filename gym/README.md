@@ -20,7 +20,7 @@ The server tests ran with nemo-gym 0.7.0 installed in a separate venv on **Pytho
 
 ```text
 gym/
-  tasks/migration_review.jsonl     frozen tasks, one per scenario in migproto/scenarios.py (16)
+  tasks/migration_review.jsonl     frozen tasks, one per scenario in migproto/definitions/scenarios.py (16)
   migration_review/                framework-independent core (runner venv, Python 3.12)
     tasks.py                       prompt and task builder (agent-side facts only)
     scoring.py                     extract plan -> facts.plan_validator -> runner -> reward
@@ -37,7 +37,7 @@ gym/
 tests/gym/                         MigrationLab-side tests (no Docker; staged.run mocked)
 ```
 
-Why two environments: nemo-gym 0.7.0 needs Python ≥ 3.13.14, `migproto` pins Python 3.12. The server's `/verify` therefore runs `uv run --project <checkout> python gym/verify_cli.py` as a subprocess and parses its last stdout line. No runner code is duplicated; `verify_cli.py` calls `migproto.runner_api.execute_plan`, which runs `migproto.staged.run` under the repository execution lock (the same entry point the agent controller uses).
+Why two environments: nemo-gym 0.7.0 needs Python ≥ 3.13.14, `migproto` pins Python 3.12. The server's `/verify` therefore runs `uv run --project <checkout> python gym/verify_cli.py` as a subprocess and parses its last stdout line. No runner code is duplicated; `verify_cli.py` calls `migproto.runner_api.execute_plan`, which runs `migproto.runner.staged.run` under the repository execution lock (the same entry point the agent controller uses).
 
 ## Task
 
@@ -104,7 +104,7 @@ MIGPROTO_LLM_THINKING_BUDGET=4096 uv run python gym/eval_policy.py [--tasks add-
 uv run python gym/eval_policy.py --dry-run --tasks add-table    # fake local endpoint, no model
 ```
 
-One task at a time: it sends the task's `responses_create_params.input` to `<base_url>/chat/completions` with the settings `migproto/agents/llm.py` reads from `MIGPROTO_LLM_*` (read through `LLM` itself: temperature, top_p, `chat_template_kwargs`, `thinking_token_budget`). It then scores the reply with `scoring.verify`. Defaults:
+One task at a time: it sends the task's `responses_create_params.input` to `<base_url>/chat/completions` with the settings `migproto/agents/client/llm.py` reads from `MIGPROTO_LLM_*` (read through `LLM` itself: temperature, top_p, `chat_template_kwargs`, `thinking_token_budget`). It then scores the reply with `scoring.verify`. Defaults:
 - `--response-format schema` sends the controller planner's guided-decoding schema for the scenario's builds. The alternatives are `json_object` and `none`.
 - One answer per task, with no correction turn. Transport failures are retried (`--retries 2`) and then recorded as `model_error` with `mask_sample: true`.
 

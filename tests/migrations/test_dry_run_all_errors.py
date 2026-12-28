@@ -3,7 +3,8 @@ import pytest
 
 from test_strict import needs_db
 
-from migproto import plans, preflight
+from migproto.definitions import plans
+from migproto.dry_run import preflight
 
 
 def plan(*sql, later=()):

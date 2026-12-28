@@ -58,8 +58,9 @@ run migproto setup
 step "Check that no different seed database would be replaced"
 if ! run python -c '
 import sys
-from migproto import baseline, db
-from migproto.config import SEED_DB
+from migproto.apps.saleor import baseline
+from migproto.core import db
+from migproto.core.config import SEED_DB
 sys.exit(3 if db.exists(SEED_DB) and not baseline.seed_ready() else 0)
 '; then
   echo "quickstart: stopped before baseline. If the check did not crash above, a different or" >&2

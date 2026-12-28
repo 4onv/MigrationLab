@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from migproto import plans, scenarios
-from migproto.agents.roles import PLAN_SCHEMA, plan_schema
-from migproto.config import PROPOSALS
+from migproto.agents.prompts.roles import PLAN_SCHEMA, plan_schema
+from migproto.core.config import PROPOSALS
+from migproto.definitions import plans, scenarios
 
 SQL_SHAPE, DEPLOY_SHAPE, OTHER_SHAPE = PLAN_SCHEMA["schema"]["properties"]["stages"]["items"]["anyOf"]
 
@@ -173,7 +173,7 @@ def test_scenario_schema_rejects_variant_contradicting_migration():
 
 def test_rename_contract_explains_both_builds_like_other_scenarios():
     # Configuration D: rename prompts state what "migration" deploys, in VARIANT_TEXT's words.
-    from migproto.agents import facts, roles
+    from migproto.agents.prompts import facts, roles
     flat = " ".join(roles.PLAN_CONTRACT.split())
     for key, text in facts.VARIANT_TEXT.items():
         assert f'"{key}" (set "migration": "{key}"' in flat
@@ -183,7 +183,7 @@ def test_rename_contract_explains_both_builds_like_other_scenarios():
 
 def test_planner_tolerates_malformed_investigator_findings():
     # K run 20261018-104946: the investigator returned findings as bare strings.
-    from migproto.agents import roles as r
+    from migproto.agents.prompts import roles as r
 
     seen = {}
 

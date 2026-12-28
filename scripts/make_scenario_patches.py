@@ -1,4 +1,4 @@
-"""Generate the Saleor patch series for the scenario catalogue (migproto/scenarios.py).
+"""Generate the Saleor patch series for the scenario catalogue (migproto/definitions/scenarios.py).
 
 Run inside the runner environment (Linux/WSL) from the repo root after `migproto setup`:
 

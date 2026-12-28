@@ -1,4 +1,4 @@
-"""Fakes for the Run Review tests: same interfaces as RunLog, migproto.lock, run_review."""
+"""Fakes for the Run Review tests: same interfaces as RunLog, migproto.core.lock, run_review."""
 
 import itertools
 import json
@@ -9,7 +9,7 @@ _counter = itertools.count()
 
 
 class FakeRunLog:
-    """Same surface the manager uses from migproto.runlog.RunLog."""
+    """Same surface the manager uses from migproto.core.runlog.RunLog."""
 
     def __init__(self, root, command):
         self.run_id = f"20261017-18{next(_counter):04d}-{command}"

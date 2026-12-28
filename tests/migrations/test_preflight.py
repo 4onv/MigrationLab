@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from migproto import db, preflight
-from migproto.config import PROPOSALS
+from migproto.core import db
+from migproto.core.config import PROPOSALS
+from migproto.dry_run import preflight
 
 
 def _writes(report, point):
@@ -194,7 +195,7 @@ def test_customer_event_probe_refuses_template_before_connecting(monkeypatch):
 
 @pytest.mark.seed
 def test_customer_event_probe_skips_staff_and_case_insensitive_duplicates():
-    from migproto import merge_data
+    from migproto.definitions import merge_data
     name = db.new_run_db("event_selection")
     try:
         db.run_guarded(name, [

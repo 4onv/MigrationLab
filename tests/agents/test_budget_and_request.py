@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from migproto.agents.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
-from migproto.agents.request import load_review_request
+from migproto.agents.client.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
+from migproto.agents.prompts.request import load_review_request
 
 
 def test_parallel_calls_share_allowances_and_reuse_unused_tokens():
@@ -113,7 +113,7 @@ def test_human_feedback_is_marked_as_human_assisted():
 
 
 def test_rename_scenario_text_is_unchanged():
-    from migproto.agents.request import scenario_text
+    from migproto.agents.prompts.request import scenario_text
     text = scenario_text(load_review_request(None, "llm"))
     assert "Table: account_user; old column: note; new column: customer_note.\n" in text
     assert "Application versions: old=old, new=new-staged.\n" in text
@@ -121,7 +121,7 @@ def test_rename_scenario_text_is_unchanged():
 
 def test_human_feedback_is_logged_without_colliding_with_the_event_kind(tmp_path):
     from migproto.agents import loop
-    from migproto.runlog import RunLog
+    from migproto.core.runlog import RunLog
 
     log = RunLog("test", root=tmp_path)
     item = {"kind": "issue", "text": "batch the backfill", "author": "reviewer",
@@ -134,7 +134,7 @@ def test_human_feedback_is_logged_without_colliding_with_the_event_kind(tmp_path
 
 def test_continue_from_loads_the_selected_plan_and_runner_outcome(tmp_path):
     from migproto.agents import loop
-    from migproto.runlog import RunLog
+    from migproto.core.runlog import RunLog
 
     parent = tmp_path / "20261018-010101-agent-loop-llm"
     parent.mkdir()

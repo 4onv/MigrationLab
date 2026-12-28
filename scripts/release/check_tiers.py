@@ -19,7 +19,9 @@ PLUGIN = '''
 import os
 from pathlib import Path
 import psycopg
-from migproto import config, scenarios, ticket_app
+from migproto.apps.tickets import ticket_app
+from migproto.core import config
+from migproto.definitions import scenarios
 
 GONE = os.environ["SIMULATE_MISSING"]
 HERE = Path(__file__).parent

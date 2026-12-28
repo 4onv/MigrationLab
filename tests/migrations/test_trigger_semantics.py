@@ -9,8 +9,8 @@ import uuid
 
 import pytest
 
-from migproto import db
-from migproto.config import PROPOSALS, RUN_DB_PREFIX
+from migproto.core import db
+from migproto.core.config import PROPOSALS, RUN_DB_PREFIX
 
 pytestmark = pytest.mark.postgres
 

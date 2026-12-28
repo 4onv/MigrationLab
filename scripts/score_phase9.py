@@ -30,9 +30,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "arc")]
 
 import phase9 as driver  # noqa: E402
-from migproto.agents import facts, roles, sql_retry  # noqa: E402
-from migproto.agents.budget import usage_details  # noqa: E402
-from migproto.agents.llm import VALIDATION_RETRIES, parse_json  # noqa: E402
+from migproto.agents.prompts import facts, roles  # noqa: E402
+from migproto.agents.repair import sql_retry  # noqa: E402
+from migproto.agents.client.budget import usage_details  # noqa: E402
+from migproto.agents.client.llm import VALIDATION_RETRIES, parse_json  # noqa: E402
 
 # Frozen draft (Phase 5 run, planner-1, first reply): scenario and recorded total tokens.
 SELECTED = {

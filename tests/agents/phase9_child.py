@@ -84,8 +84,9 @@ def dry_run(*_, reports=iter([["one problem"]])):   # the first plan needs one r
 
 def use_env(env, real=phase9.use_env):
     real(env)
-    from migproto import cli, runner_api, staged
-    from migproto.agents import roles
+    from migproto import cli, runner_api
+    from migproto.runner import staged
+    from migproto.agents.prompts import roles
     cli.RunLog = partial(cli.RunLog, root=RUNS)
     staged.run, runner_api.dry_run = staged_run, dry_run
     runner_api.scenario_profile = lambda *_: PROFILE

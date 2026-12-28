@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from migproto import saleor_tests as st
+from migproto.apps.saleor import saleor_tests as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import saleor_judge  # noqa: E402

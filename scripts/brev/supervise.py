@@ -209,7 +209,7 @@ class Supervisor:
 
     def write_request(self, scenario: str) -> Path:
         sys.path.insert(0, str(ROOT))
-        from migproto.agents.request import DEFAULT_REQUEST
+        from migproto.agents.prompts.request import DEFAULT_REQUEST
         request = json.loads(json.dumps(DEFAULT_REQUEST))
         request["request_id"] = f"brev-batch-{self.dir.name[len('brev-batch-'):]}-{scenario}"
         request["scenario"] = scenario
@@ -382,7 +382,7 @@ def parse(argv=None):
                    help="index of the first worker (worker 0 = runner defaults)")
     p.add_argument("--topologies", default="roles,single")
     p.add_argument("--scenarios", default="rename-note",
-                   help="comma-separated scenario ids (migproto/scenarios.py)")
+                   help="comma-separated scenario ids (migproto/definitions/scenarios.py)")
     p.add_argument("--env-file", help="KEY=VALUE file loaded into the review environment "
                                       "(e.g. .env with LANGFUSE_* keys)")
     p.add_argument("--proposals", choices=["llm", "scripted"], default="llm")

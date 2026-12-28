@@ -4,7 +4,7 @@ Interface requests and open decisions from the NeMo Gym work (branch `feat/nemo-
 
 ## For Harsha (runner)
 
-1. **Per-call runner settings instead of import-time env.** `migproto.config` reads `MIGPROTO_PORT_*`, `MIGPROTO_CACHE_URL` at import, so the Gym bridge has to set the environment before importing the runner and run one subprocess per verification. A `runner_api.RunContext(ports=..., cache_url=..., lock_path=...)` (or a `RunnerSlot`) would let one Gym server process verify several sessions in parallel, one slot each (like `supervise.py --workers`). Until then the server keeps `max_concurrency: 1`.
+1. **Per-call runner settings instead of import-time env.** `migproto.core.config` reads `MIGPROTO_PORT_*`, `MIGPROTO_CACHE_URL` at import, so the Gym bridge has to set the environment before importing the runner and run one subprocess per verification. A `runner_api.RunContext(ports=..., cache_url=..., lock_path=...)` (or a `RunnerSlot`) would let one Gym server process verify several sessions in parallel, one slot each (like `supervise.py --workers`). Until then the server keeps `max_concurrency: 1`.
 2. **Decide whether `gym-verify` runs belong in `runs/`.** Every verification writes `runs/<ts>-gym-verify/` (git-ignored). Training-scale rollouts would create thousands. Options: a `--runs-root` for Gym, or pruning after export to `gym/results/`.
 3. **`migproto.lock` at the worktree root is untracked but not git-ignored** (the path was given for this worktree). Consider adding `migproto.lock` to `.gitignore`.
 

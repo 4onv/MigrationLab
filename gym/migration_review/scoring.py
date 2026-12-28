@@ -1,6 +1,6 @@
 """Gym verification: the policy's answer -> plan -> deterministic runner -> reward.
 
-The runner (migproto.runner_api.execute_plan, which runs migproto.staged.run under the
+The runner (migproto.runner_api.execute_plan, which runs migproto.runner.staged.run under the
 execution lock) is the only source of pass/fail. This module only maps the runner's verdict
 and recommendation onto a reward, using the manual expected verdicts in
 proposals/manual/scenarios/ (evaluation side only; never in a task, a prompt or a run record).
@@ -25,10 +25,11 @@ import re
 import traceback
 from pathlib import Path
 
-from migproto import plans, runner_api, scenarios
-from migproto.agents import facts, roles
-from migproto.config import PROPOSALS
-from migproto.runlog import RUNNER, RunLog, agent
+from migproto import runner_api
+from migproto.agents.prompts import facts, roles
+from migproto.core.config import PROPOSALS
+from migproto.core.runlog import RUNNER, RunLog, agent
+from migproto.definitions import plans, scenarios
 
 EXPECTED = PROPOSALS / "manual" / "scenarios"
 COMMAND = "gym-verify"

@@ -48,9 +48,9 @@ def main(argv=None) -> None:
     a = p.parse_args(argv)
     if a.out.exists():
         sys.exit(f"refusing to overwrite {a.out}")
-    os.environ["MIGPROTO_DRY_RUN_FACTS"] = "1"   # read when migproto.preflight is imported
+    os.environ["MIGPROTO_DRY_RUN_FACTS"] = "1"   # read when migproto.dry_run.preflight is imported
     from migproto import runner_api
-    from migproto.agents import swarm
+    from migproto.agents.topologies import swarm
     from replay_candidates import jobs
 
     verdicts = read_verdicts(a.replay)

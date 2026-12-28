@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from ..memory import query, store
-from .. import scenarios
+from ..definitions import scenarios
 from . import tools
 from .review import Busy, ReviewManager, Unavailable
 

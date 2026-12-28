@@ -5,9 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from migproto import cli, runner_api, saleor_tests, scenarios
-from migproto.agents import request
-from migproto.config import PROPOSALS, WORKTREES
+from migproto import cli, runner_api
+from migproto.agents.prompts import request
+from migproto.apps.saleor import saleor_tests
+from migproto.core.config import PROPOSALS, WORKTREES
+from migproto.definitions import scenarios
 
 TICKETS = "tickets-rename-memo"
 

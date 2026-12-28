@@ -2,7 +2,8 @@
 
 import pytest
 
-from migproto import db, merge_data, merge_state
+from migproto.core import db
+from migproto.definitions import merge_data, merge_state
 
 AT = "@rows.test"
 MERGE = """DO $$ DECLARE g record; l record; k int; BEGIN

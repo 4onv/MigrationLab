@@ -3,7 +3,7 @@
 #
 # Core validation from docs/research/serving.md before any controller run:
 #   1. /v1/models reports the served Lightning name.
-#   2. One chat completion, sent with the same fields as migproto/agents/llm.py
+#   2. One chat completion, sent with the same fields as migproto/agents/client/llm.py
 #      (sampling, chat_template_kwargs, json_object response format), returns non-empty
 #      message.content and usage metadata.
 # Exits non-zero if either check fails.

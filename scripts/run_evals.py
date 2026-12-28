@@ -31,7 +31,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from export_traces import clean  # noqa: E402
 
 from migproto import evals  # noqa: E402
-from migproto.agents import context_tool  # noqa: E402
+from migproto.agents.repair import context_tool  # noqa: E402
 
 CASES = ROOT / "docs" / "evals" / "cases.jsonl"
 PER_REVIEW = 2   # cases of one kind from one review, so that no review dominates
@@ -114,9 +114,9 @@ def summary(rows: list[dict]) -> list[dict]:
 
 def run(cases: list[dict], out: Path, repeat: int, at_once: int, label: str) -> list[dict]:
     from migproto import runner_api
-    from migproto.agents import facts, roles
-    from migproto.agents.budget import ReviewBudget
-    from migproto.agents.llm import LLM, LLMError
+    from migproto.agents.client.budget import ReviewBudget
+    from migproto.agents.client.llm import LLM, LLMError
+    from migproto.agents.prompts import facts, roles
     dry_slots, lock, rows = threading.Semaphore(3), threading.Lock(), []
 
     def dry_run(scenario: str, plan: dict) -> dict:

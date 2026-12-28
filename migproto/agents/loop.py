@@ -7,15 +7,20 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from .. import failure_context, plans, runner_api, scenarios
-from .. import strict as strict_checks
-from ..config import PROPOSALS, WORKTREES
-from ..runlog import SCRIPTED, RunLog, agent
-from . import facts as scenario_facts
-from . import context_tool, roles, single, solo, sql_retry, swarm, tracing
-from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
-from .llm import LLM, LLMError, VALIDATION_RETRIES
-from .request import load_review_request, scenario_text
+from .. import runner_api
+from ..definitions import plans, scenarios
+from ..dry_run import failure_context
+from ..runner import strict as strict_checks
+from ..core.config import PROPOSALS, WORKTREES
+from ..core.runlog import SCRIPTED, RunLog, agent
+from .prompts import facts as scenario_facts
+from .client import tracing
+from .prompts import roles
+from .repair import context_tool, sql_retry
+from .topologies import single, solo, swarm
+from .client.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
+from .client.llm import LLM, LLMError, VALIDATION_RETRIES
+from .prompts.request import load_review_request, scenario_text
 
 # Topology `parallel`: independent planners per round, each with its own isolated context.
 PARALLEL_PLANNERS = 3

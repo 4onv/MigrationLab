@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from migproto import scenarios, staged
-from migproto.runlog import RunLog
+from migproto.definitions import scenarios
+from migproto.runner import staged
+from migproto.core.runlog import RunLog
 from migration_review import scoring
 
 ACCEPT = {"plan_id": "p-accept", "recommendation": "accept_as_is", "summary": "s", "stages": [
@@ -202,7 +203,7 @@ def test_runner_exception_is_masked_infrastructure(tmp_path, runner):
 
 
 def test_busy_lock_is_masked(tmp_path, runner, monkeypatch):
-    from migproto import lock
+    from migproto.core import lock
 
     runner()
     monkeypatch.setattr(lock, "execution_lock", _busy)
@@ -211,7 +212,7 @@ def test_busy_lock_is_masked(tmp_path, runner, monkeypatch):
 
 
 def _busy(*a, **k):
-    from migproto import lock
+    from migproto.core import lock
     raise lock.ExecutionBusy(None)
 
 

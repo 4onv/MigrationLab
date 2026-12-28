@@ -71,9 +71,13 @@ SERVING = {"model": "MIGPROTO_LLM_MODEL", "revision": "MIGPROTO_LLM_REVISION",
            "reasoning_parser": "MIGPROTO_REASONING_PARSER"}
 MACHINE = ("hardware", "driver", "cuda")   # may differ from Phase 5; reported, not required
 RECORD_KEYS = {"t", "run_id", "attempt_id", "timestamp", "base_url", "budget", *MACHINE}
-PROMPT_FILES = [f"migproto/{f}.py" for f in (
-    "agents/roles", "agents/facts", "agents/solo", "agents/request", "agents/llm",
-    "plans", "scenarios", "strict", "profile")]
+# Phase 5 recorded these files under the paths on the left; they are now at the paths on the right.
+PROMPT_FILES = {f"migproto/{then}.py": f"migproto/{now}.py" for then, now in (
+    ("agents/roles", "agents/prompts/roles"), ("agents/facts", "agents/prompts/facts"),
+    ("agents/solo", "agents/topologies/solo"), ("agents/request", "agents/prompts/request"),
+    ("agents/llm", "agents/client/llm"), ("plans", "definitions/plans"),
+    ("scenarios", "definitions/scenarios"), ("strict", "runner/strict"),
+    ("profile", "definitions/profile"))}
 # What all eight live reviews must share. The precheck and the scorer both compare it.
 SHARED = ("code_sha256", "protocol_sha256", "serving_sha256", "allocation_id", "concurrency")
 
@@ -216,7 +220,7 @@ class Replay:
 
     def installed(self):
         """Replace `requests` in the LLM client only; the runner's own app requests are untouched."""
-        from migproto.agents import llm
+        from migproto.agents.client import llm
         return patch.object(llm, "requests", SimpleNamespace(
             post=self.post, RequestException=requests.RequestException))
 
@@ -284,7 +288,7 @@ class Replay:
         return self.calls[-1]
 
     def _schema(self) -> dict:
-        from migproto.agents import facts, roles
+        from migproto.agents.prompts import facts, roles
         return roles.plan_schema(
             facts.for_scenario(self.source.config["scenario"], roles.SEARCH_ROOTS).variants)
 
@@ -381,8 +385,8 @@ class Replay:
 def phase5_drift() -> dict:
     """Files behind the prompt, schema and validation that changed since Phase 5."""
     saved = json.loads((RUNS / "arc-batch-20261227-003839" / "source-hashes.json").read_text())
-    return {"changed_files": [f for f in PROMPT_FILES
-                              if saved.get(f) != _sha((ROOT / f).read_bytes())],
+    return {"changed_files": [then for then, now in PROMPT_FILES.items()
+                              if saved.get(then) != _sha((ROOT / now).read_bytes())],
             "schema": "Phase 5 transcripts do not record the response schema, so equality is "
                       "unproven. Review the changed files before approving."}
 
@@ -444,7 +448,7 @@ def read_serving(serving_dir: Path, source: Source) -> tuple[dict, str]:
 
 def check_batch(n: int, now: dict) -> None:
     """Cells start once, in the fixed order, and all share one setup. `now` holds SHARED."""
-    from migproto import lock
+    from migproto.core import lock
     names = {m: cell_name(m) for m in range(1, len(CELLS) + 1)}
     used = [m for m in names if (RUNS / "phase9-live" / names[m]).exists()]
     if n in used:
@@ -465,7 +469,7 @@ def check_batch(n: int, now: dict) -> None:
 def check_machine(env: dict) -> None:
     """Read-only: the app ports are free, the cache answers and the seed database exists."""
     import psycopg
-    from migproto import db
+    from migproto.core import db
     for name in ("MIGPROTO_PORT_OLD", "MIGPROTO_PORT_NEW"):
         try:
             socket.create_connection(("127.0.0.1", int(env[name])), CHECK_TIMEOUT).close()
@@ -540,7 +544,7 @@ def offline_cell(n: int, out: Path) -> int:
     use_env(cell_env(n, phase5_serving(source), base_url))
     from migproto import runner_api
     from migproto.agents import loop
-    from migproto.runlog import RunLog
+    from migproto.core.runlog import RunLog
 
     cell, request = _prepare(n, out, source)
     replay = Replay(source, arm, base_url)
@@ -591,7 +595,7 @@ def _precheck(n: int, endpoint: str, serving_dir: Path, approved_dir: Path, allo
     serving, key = read_serving(serving_dir, source)
     env = cell_env(n, serving, base_url)
     use_env({**env, "MIGPROTO_LLM_API_KEY": key})
-    from migproto import lock
+    from migproto.core import lock
 
     replay = Replay(source, arm, base_url, forward=requests.post, approved=approved["fingerprint"])
     if replay.fingerprint() != approved["fingerprint"]:

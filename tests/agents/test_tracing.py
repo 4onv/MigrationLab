@@ -5,11 +5,13 @@ import uuid
 import pytest
 import requests
 
-from migproto import staged
-from migproto.agents import loop, roles, tracing
-from migproto.agents.budget import BudgetExceeded, ReviewBudget
-from migproto.agents.llm import LLM
-from migproto.runlog import RunLog
+from migproto.runner import staged
+from migproto.agents import loop
+from migproto.agents.client import tracing
+from migproto.agents.prompts import roles
+from migproto.agents.client.budget import BudgetExceeded, ReviewBudget
+from migproto.agents.client.llm import LLM
+from migproto.core.runlog import RunLog
 
 
 class Response:

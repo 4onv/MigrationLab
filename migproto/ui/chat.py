@@ -14,8 +14,8 @@ import os
 import re
 from pathlib import Path
 
+from ..definitions.scenarios import SCENARIOS
 from ..memory import query
-from ..scenarios import SCENARIOS
 
 FACTS_LIMIT = 12_000
 RUN_RE = re.compile(r"(?<![\w-])(\d{8}-\d{6}-[a-z-]+)(?![\w-])")
@@ -569,8 +569,8 @@ def answer(question: str, conn=None, runs_root=None, llm=None, *, facts=None) ->
     configured = bool(os.environ.get("MIGPROTO_LLM_BASE_URL") and os.environ.get("MIGPROTO_LLM_MODEL"))
     model = endpoint = None
     if llm is None and configured:
-        budget_mod = importlib.import_module("migproto.agents.budget")
-        llm_mod = importlib.import_module("migproto.agents.llm")
+        budget_mod = importlib.import_module("migproto.agents.client.budget")
+        llm_mod = importlib.import_module("migproto.agents.client.llm")
         llm = llm_mod.LLM(timeout=120, budget=budget_mod.ReviewBudget(
             max_revisions=0, max_model_calls=2, max_total_tokens=20_000, max_wall_seconds=120))
         llm.thinking_budget = int(os.environ.get("MIGPROTO_CHAT_THINKING_BUDGET", "1024"))

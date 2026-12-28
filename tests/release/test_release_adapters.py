@@ -9,9 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from migproto import db, scenarios, staged
-from migproto.adapters import DjangoMigrationEngine, PostgresAdapter
-from migproto.runlog import RunLog
+from migproto.core import db
+from migproto.core.runlog import RunLog
+from migproto.definitions import scenarios
+from migproto.runner import staged
+from migproto.runner.adapters import DjangoMigrationEngine, PostgresAdapter
 
 RUN_DB = "migproto_run_fake"
 TARGET = "0107_rename_user_note_customer_note"

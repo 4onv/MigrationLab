@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 
 from score_scenarios import target  # noqa: E402
 
-from migproto import scenarios  # noqa: E402
+from migproto.definitions import scenarios  # noqa: E402
 
 NOTE_LIMIT = 255   # what shorten-note asks for
 FIELDS = ("total_tokens", "prompt_tokens", "completion_tokens", "model_calls")
@@ -64,7 +64,7 @@ def limit_enforced(run_dir: Path, plan_id: str | None) -> bool | None:
     stages = json.loads(path.read_text())["stages"]
     if any(st["kind"] == "deploy_new" and st.get("migration") != "state_only" for st in stages):
         return None   # that build changes the column itself, which this replay does not run
-    from migproto import db
+    from migproto.core import db
     name = db.new_run_db("rescore")
     try:
         for st in stages:

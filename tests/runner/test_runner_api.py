@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from migproto import lock, runner_api, staged
-from migproto.runlog import RunLog
+from migproto import runner_api
+from migproto.core import lock
+from migproto.core.runlog import RunLog
+from migproto.runner import staged
 
 PKG = Path(runner_api.__file__).parent
 

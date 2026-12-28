@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from migproto.agents import facts, roles, sql_retry
+from migproto.agents.prompts import facts, roles
+from migproto.agents.repair import sql_retry
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))

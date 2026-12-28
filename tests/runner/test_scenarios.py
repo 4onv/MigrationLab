@@ -2,9 +2,14 @@
 
 import pytest
 
-from migproto import checks, plans, scenarios, staged  # noqa: F401  (staged.recommendation)
-from migproto.config import WORKTREES
-from migproto.saleor_app import AppServer, create_customer_request, token_expired
+from migproto.apps.saleor.saleor_app import (
+    AppServer,
+    create_customer_request,
+    token_expired,
+)
+from migproto.core.config import WORKTREES
+from migproto.definitions import plans, scenarios
+from migproto.runner import checks, staged  # noqa: F401  (staged.recommendation)
 
 
 def plan(*stages):

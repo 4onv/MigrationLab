@@ -45,7 +45,9 @@ def tier(item) -> str:
 
 def missing(required, artifacts=()) -> list[str]:
     """One line for each missing prerequisite. Reads only: a query, or whether a path exists."""
-    from migproto import config, db, scenarios, ticket_app  # noqa: F401 - scenarios registers its worktrees
+    from migproto.apps.tickets import ticket_app
+    from migproto.core import config, db
+    from migproto.definitions import scenarios  # noqa: F401 - registers its worktrees
 
     out = []
     if {"postgres", "seed"} & set(required):

@@ -4,10 +4,11 @@ import re
 
 import pytest
 
-from migproto import strict_move
-from migproto.agents import facts, loop
-from migproto.config import SEED_DB
-from migproto.profile import profile_db
+from migproto.runner import strict_move
+from migproto.agents import loop
+from migproto.agents.prompts import facts
+from migproto.core.config import SEED_DB
+from migproto.definitions.profile import profile_db
 
 from test_strict_reviews import review  # noqa: F401 - fixture
 
@@ -44,6 +45,6 @@ def test_agents_get_this_cases_rules_and_no_answers(review, monkeypatch, topolog
 
 @pytest.mark.seed
 def test_the_profile_describes_both_columns():
-    from migproto import scenarios
+    from migproto.definitions import scenarios
     found = profile_db(SEED_DB, scenarios.get("move-columns").change)
     assert [c["column"] for c in found["columns"]] == ["note", "language_code"]

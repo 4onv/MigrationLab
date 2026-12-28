@@ -7,7 +7,7 @@
 
 For each task: send its responses_create_params input messages to the OpenAI-compatible
 endpoint (chat completions, with the sampling, chat_template_kwargs and thinking_token_budget
-settings that migproto/agents/llm.py reads from MIGPROTO_LLM_*), then score the answer with
+settings that migproto/agents/client/llm.py reads from MIGPROTO_LLM_*), then score the answer with
 migration_review.scoring.verify (the deterministic runner). Writes gym/results/<timestamp>/:
 config.json, results.jsonl (one line per task), answers/<task_id>.json (request settings and
 the raw reply), summary.json.
@@ -99,8 +99,8 @@ class FakeEndpoint:
 # --- model call --------------------------------------------------------------------------------
 
 def settings_from_env() -> dict:
-    """The request settings migproto/agents/llm.py would use (read through LLM itself)."""
-    from migproto.agents.llm import LLM
+    """The request settings migproto/agents/client/llm.py would use (read through LLM itself)."""
+    from migproto.agents.client.llm import LLM
 
     llm = LLM()
     return {"base_url": llm.base_url, "model": llm.model, "api_key": llm.api_key,
@@ -118,8 +118,8 @@ def response_format(mode: str, scenario_id: str) -> dict | None:
         return None
     if mode == "json_object":
         return {"type": "json_object"}
-    from migproto import scenarios
-    from migproto.agents import roles
+    from migproto.definitions import scenarios
+    from migproto.agents.prompts import roles
 
     variants = tuple(scenarios.get(scenario_id).variants)
     return {"type": "json_schema", "json_schema": roles.plan_schema(variants)}
@@ -289,7 +289,7 @@ def main(argv=None) -> int:
                     help="answer from a local fake endpoint instead of MIGPROTO_LLM_BASE_URL")
     ap.add_argument("--out", type=Path, default=RESULTS)
     args = ap.parse_args(argv)
-    env.apply()   # before migproto.config is imported: Gym ports, Redis DB and lock
+    env.apply()   # before migproto.core.config is imported: Gym ports, Redis DB and lock
     if args.dry_run:
         import os
 

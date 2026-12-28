@@ -4,8 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from migproto import checks
-from migproto.runlog import CONTRACT_VERSION, RunLog
+from migproto import agents
+from migproto.agents import loop
+from migproto.agents.prompts import roles
+from migproto.runner import checks
+from migproto.core.runlog import CONTRACT_VERSION, RunLog
 
 
 @pytest.fixture
@@ -139,13 +142,15 @@ def test_case_app_version(steps, expected):
 
 
 def test_agents_never_create_observations():
-    for path in (Path(checks.__file__).parent / "agents").glob("*.py"):
+    files = list(Path(agents.__file__).parent.rglob("*.py"))
+    assert Path(loop.__file__) in files and Path(roles.__file__) in files
+    for path in files:
         text = path.read_text()
         assert not re.search(r"\.check\(|\.skip\(", text), f"{path} records an observation"
 
 
 def test_runlogs_started_in_the_same_second_get_separate_directories(tmp_path, monkeypatch):
-    import migproto.runlog as runlog
+    import migproto.core.runlog as runlog
     from datetime import datetime as real
 
     class Frozen(real):

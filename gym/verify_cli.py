@@ -30,7 +30,7 @@ def main(argv=None) -> int:
     except (ValueError, KeyError, TypeError) as exc:
         print(json.dumps({"error": f"bad request: {exc}"}))
         return 2
-    from migration_review import scoring   # after env.apply: migproto.config reads env on import
+    from migration_review import scoring   # after env.apply: migproto.core.config reads env on import
 
     with contextlib.redirect_stdout(sys.stderr):
         result = scoring.verify(scenario_id, req.get("output_text"), model=req.get("model"))

@@ -8,8 +8,10 @@ import socket
 
 import pytest
 
-from migproto import cli, config, db, ticket_checks, ticket_app
-from migproto.runlog import RunLog
+from migproto import cli
+from migproto.apps.tickets import ticket_checks, ticket_app
+from migproto.core import config, db
+from migproto.core.runlog import RunLog
 
 pytestmark = [pytest.mark.postgres, pytest.mark.tickets]
 PLANS = config.PROPOSALS / "scripted" / "tickets-rename-memo"

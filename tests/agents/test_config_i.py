@@ -2,10 +2,11 @@
 
 import threading
 
-from migproto import staged
-from migproto.agents import loop, roles
-from migproto.agents.budget import ReviewBudget
-from migproto.runlog import RunLog
+from migproto.agents import loop
+from migproto.agents.client.budget import ReviewBudget
+from migproto.agents.prompts import roles
+from migproto.core.runlog import RunLog
+from migproto.runner import staged
 
 
 def _plan(plan_id="p", recommendation=None):

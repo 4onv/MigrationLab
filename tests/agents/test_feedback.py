@@ -1,6 +1,7 @@
 import json
 
-from migproto.agents import loop, roles
+from migproto.agents import loop
+from migproto.agents.prompts import roles
 
 
 def _record(i):
@@ -118,8 +119,8 @@ def test_feedback_fits_the_prompt_cap_by_dropping_optional_parts_first():
 
 def test_backfill_termination_precheck():
     import pytest
-    from migproto import plans
-    from migproto.agents import facts
+    from migproto.definitions import plans
+    from migproto.agents.prompts import facts
 
     def plan(sql, repeat=True):
         return {"stages": [{"id": "b", "kind": "sql", "phase": "expand", "sql": [sql],
@@ -146,8 +147,8 @@ def test_backfill_termination_precheck():
 
 def test_sql_quoting_precheck():
     import pytest
-    from migproto import plans
-    from migproto.agents import facts
+    from migproto.definitions import plans
+    from migproto.agents.prompts import facts
 
     def plan(*sql):
         return {"stages": [{"id": "e", "kind": "sql", "phase": "expand", "sql": list(sql)}]}
@@ -165,8 +166,8 @@ def test_sql_quoting_precheck():
 
 def test_sql_syntax_precheck_uses_the_postgresql_parser():
     import pytest
-    from migproto import plans
-    from migproto.agents import facts
+    from migproto.definitions import plans
+    from migproto.agents.prompts import facts
 
     def plan(*sql):
         return {"stages": [{"id": "e", "kind": "sql", "phase": "expand", "sql": list(sql)}]}
@@ -194,8 +195,8 @@ def test_sql_syntax_precheck_uses_the_postgresql_parser():
 
 def test_trigger_when_precheck():
     import pytest
-    from migproto import plans
-    from migproto.agents import facts
+    from migproto.definitions import plans
+    from migproto.agents.prompts import facts
 
     def plan(*sql):
         return {"stages": [{"id": "e", "kind": "sql", "phase": "expand", "sql": list(sql)}]}

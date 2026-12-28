@@ -1,6 +1,6 @@
 import pytest
 
-from migproto.agents import tracing
+from migproto.agents.client import tracing
 
 
 @pytest.fixture(autouse=True)

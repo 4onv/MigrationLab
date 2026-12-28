@@ -8,7 +8,7 @@ target. <new-dir> must be new or empty. All inputs are validated before anything
 Needs the local Postgres from `migproto setup` with the seed template (`migproto baseline`).
 Reads run directories read-only. Writes, under <new-dir>:
   seed/account_user.jsonl      start-state rows of the table every scenario changes
-  scenarios/scenarios.json     every scenario definition now in migproto/scenarios.py
+  scenarios/scenarios.json     every scenario definition now in migproto/definitions/scenarios.py
   reviews/reviews.jsonl        one row per recorded Nemotron 3.5 Lightning review
   reviews/plans/<run_id>.json  the final plan of each review that saved one
   MANIFEST.json                counts and SHA-256 per file
@@ -26,8 +26,9 @@ from pathlib import Path
 import safe_export
 from safe_export import ExportError
 
-from migproto import db, scenarios
-from migproto.config import SEED_DB
+from migproto.core import db
+from migproto.core.config import SEED_DB
+from migproto.definitions import scenarios
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = "nemotron-3.5-lightning"

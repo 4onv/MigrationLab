@@ -11,10 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from migproto import db, staged, strict, traffic
-from migproto.config import ADMIN_EMAIL
-from migproto.runlog import RunLog
-from migproto.saleor_app import AppServer, OpResult
+from migproto.core import db
+from migproto.runner import staged, strict, traffic
+from migproto.core.config import ADMIN_EMAIL
+from migproto.core.runlog import RunLog
+from migproto.apps.saleor.saleor_app import AppServer, OpResult
 
 from test_strict import ADD, COPY, STALE_COPY, needs_db
 

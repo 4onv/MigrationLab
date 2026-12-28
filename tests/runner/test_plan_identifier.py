@@ -4,9 +4,12 @@ import re
 
 import pytest
 
-from migproto import cli, db, plans, runner_api, scenarios, staged
-from migproto.config import PROPOSALS, ROOT
-from migproto.runlog import RunLog
+from migproto import cli, runner_api
+from migproto.core import db
+from migproto.core.config import PROPOSALS, ROOT
+from migproto.core.runlog import RunLog
+from migproto.definitions import plans, scenarios
+from migproto.runner import staged
 
 LIMIT = plans.MAX_PLAN_ID_BYTES
 

@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from migproto.agents import patch
+from migproto.agents.repair import patch
 
 PLAN = {"plan_id": "p", "recommendation": "staged_rollout", "stages": [
     {"id": "a", "kind": "sql", "phase": "expand", "sql": ["SELECT 1", "SELEC 2"]},

@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from migproto import db, preflight
+from migproto.core import db
+from migproto.dry_run import preflight
 
 pytestmark = pytest.mark.seed
 

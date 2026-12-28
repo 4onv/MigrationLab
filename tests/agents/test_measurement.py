@@ -5,11 +5,13 @@ import json
 import pytest
 import requests
 
-from migproto import plans, staged
-from migproto.agents import facts, loop, roles
-from migproto.agents.budget import ReviewBudget
-from migproto.agents.llm import LLM
-from migproto.runlog import RunLog
+from migproto.definitions import plans
+from migproto.runner import staged
+from migproto.agents import loop
+from migproto.agents.prompts import facts, roles
+from migproto.agents.client.budget import ReviewBudget
+from migproto.agents.client.llm import LLM
+from migproto.core.runlog import RunLog
 
 from test_config_i import FakeLLM, _plan, _runner  # noqa: E402
 from test_llm import Response  # noqa: E402

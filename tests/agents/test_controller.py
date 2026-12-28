@@ -1,10 +1,11 @@
 import json
 
-from migproto.agents.budget import ReviewBudget
-from migproto.agents.llm import LLM
-from migproto import staged
-from migproto.agents import loop, roles
-from migproto.runlog import RunLog
+from migproto.agents.client.budget import ReviewBudget
+from migproto.agents.client.llm import LLM
+from migproto.runner import staged
+from migproto.agents import loop
+from migproto.agents.prompts import roles
+from migproto.core.runlog import RunLog
 
 
 def test_scripted_revision_preserves_both_attempts(monkeypatch, tmp_path):
@@ -160,8 +161,8 @@ def test_agreed_reject_stops_without_revision(monkeypatch, tmp_path):
 
 
 def test_accept_as_is_must_match_plan_shape():
-    from migproto import plans, scenarios
-    from migproto.agents import facts
+    from migproto.definitions import plans, scenarios
+    from migproto.agents.prompts import facts
     import pytest
     validate = facts.plan_validator(facts.for_scenario("add-optional-column", roles.SEARCH_ROOTS))
     with pytest.raises(plans.PlanError, match="accept_as_is"):
@@ -180,8 +181,8 @@ def test_accept_as_is_must_match_plan_shape():
 def test_scenario_plan_validator_rejects_variant_that_contradicts_migration():
     # Seen on Lightning (drop-column, backfill-then-required): "migration": "state_only" with
     # "variant": "apply" made the runner deploy the apply build.
-    from migproto import plans
-    from migproto.agents import facts
+    from migproto.definitions import plans
+    from migproto.agents.prompts import facts
     import pytest
 
     def plan(**deploy):

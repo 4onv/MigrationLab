@@ -2,7 +2,7 @@
 
 Only the controller's inner _run_review is replaced, so no Saleor server or database starts.
 Everything between the UI and it is real: ReviewManager's lazy imports of
-migproto.agents.controller and migproto.lock, the flock on MIGPROTO_LOCK_PATH, RunLog,
+migproto.agents.controller and migproto.core.lock, the flock on MIGPROTO_LOCK_PATH, RunLog,
 loop.run_review's tracing wrapper, summary and store ingestion.
 """
 
@@ -13,8 +13,8 @@ import time
 
 import pytest
 
-from migproto import lock, runlog
 from migproto.agents import controller, loop
+from migproto.core import lock, runlog
 from migproto.memory import store
 from migproto.ui.review import ReviewManager
 

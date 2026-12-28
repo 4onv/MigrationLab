@@ -7,7 +7,8 @@ import pytest
 from test_dry_run_all_errors import plan
 from test_strict import needs_db
 
-from migproto import db, failure_context, preflight
+from migproto.core import db
+from migproto.dry_run import failure_context, preflight
 
 DUPLICATE = plan(
     "CREATE TABLE zz_ctx (a int, b int, c int REFERENCES account_user (id), "

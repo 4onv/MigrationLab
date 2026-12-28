@@ -7,11 +7,12 @@ import time
 
 import pytest
 
-from migproto import cli, lock
+from migproto import cli
+from migproto.core import lock
 
 HOLDER = """
 import sys, time
-from migproto import lock
+from migproto.core import lock
 lock.acquire("holder", run_id="r-holder")
 print("held", flush=True)
 time.sleep(float(sys.argv[1]))

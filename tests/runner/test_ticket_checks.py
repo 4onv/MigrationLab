@@ -6,9 +6,10 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-import migproto
-from migproto import plans, scenarios, ticket_checks as tc
-from migproto.runlog import RunLog
+from migproto.apps import tickets
+from migproto.apps.tickets import ticket_checks as tc
+from migproto.definitions import plans, scenarios
+from migproto.core.runlog import RunLog
 
 SEED = {1: "plain", 2: None, 3: "", 4: "Ünï ✓ 配達"}
 EXPAND = {"id": "expand", "kind": "sql", "phase": "expand",
@@ -112,10 +113,10 @@ class Run:
     def __init__(self, tmp_path, monkeypatch, seed=SEED, version="tickets-new", table=None):
         self.table = table or Table(seed)
         monkeypatch.setattr(tc.db, "query", self.table.query)
-        app = ModuleType("migproto.ticket_app")
+        app = ModuleType("migproto.apps.tickets.ticket_app")
         app.source_hash = lambda v: f"hash-{v}"
-        monkeypatch.setitem(sys.modules, "migproto.ticket_app", app)
-        monkeypatch.setattr(migproto, "ticket_app", app, raising=False)
+        monkeypatch.setitem(sys.modules, "migproto.apps.tickets.ticket_app", app)
+        monkeypatch.setattr(tickets, "ticket_app", app, raising=False)
         self.log = RunLog("tickets", tmp_path)
         self.old = Server(self.table, "memo", True)
         self.new = Server(self.table, "internal_memo")

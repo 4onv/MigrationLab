@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from migproto import preflight
+from migproto.dry_run import preflight
 
 from test_strict import needs_db
 from test_strict_move import GOOD, SQL, changed
@@ -39,7 +39,7 @@ def test_the_good_plan_raises_no_flag(flags):
 
 def test_the_swarm_can_rank_and_remember_a_real_dry_run(flags):
     """The two halves together: what the dry run writes is what the swarm reads."""
-    from migproto.agents import swarm
+    from migproto.agents.topologies import swarm
     _, report = flags(GOOD)
     entry = {"key": "k", "plan": GOOD, "report": report, "votes": 1, "planners": [1]}
     assert [c["key"] for c in swarm.rank([entry], set())] == ["k"]
