@@ -7,7 +7,8 @@
 | Try the project | [README](../README.md#try-it-without-a-gpu) |
 | Run Tickets, Saleor, a model or the tests | [Running guide](guides/running.md) |
 | See what comes next | [Roadmap](roadmap.md) |
-| Contribute with any hardware | [Contributing guide](guides/contributing.md) |
+| Contribute | [Contribution rules](../CONTRIBUTING.md) |
+| Find a first task for any hardware | [Contributing guide](guides/contributing.md) |
 | See how a failed plan was repaired | [Walkthrough](guides/walkthrough.md) |
 | Understand how the parts fit together | [Architecture](architecture.md) |
 | Use the review UI | [UI guide](guides/ui.md) |

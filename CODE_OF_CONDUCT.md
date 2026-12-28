@@ -1,10 +1,3 @@
-<!--
-DRAFT, not in force. Before moving this file to the repository root:
-1. The maintainer confirms a private contact, tests it and replaces CONDUCT-CONTACT-PENDING.
-2. The maintainer decides who handles a report about the maintainer, and replaces ALTERNATE-CONTACT-PENDING.
-3. This comment is removed.
--->
-
 # Code of conduct
 
 We want people of any background and experience level to be able to take part without being harassed or belittled.
@@ -30,16 +23,14 @@ It applies in this repository's issues, pull requests, reviews and discussions, 
 
 ## Report a problem
 
-Contact the maintainer privately: `CONDUCT-CONTACT-PENDING`. **Do not open a public issue.** If the report is about the maintainer, use `ALTERNATE-CONTACT-PENDING`.
+**Do not open a public issue.** Report the content or the account to GitHub, using [its abuse reporting steps](https://docs.github.com/en/communities/maintaining-your-community-on-github/reporting-abuse-or-spam). GitHub handles the report, and this also works if it is about the maintainer. The project has no private conduct contact of its own.
 
-Say what happened, where, and who was involved. Include links or screenshots if you have them. You can also report abusive content directly to GitHub.
+The maintainer can also act on what they see in the repository.
 
 Security vulnerabilities go through [SECURITY.md](SECURITY.md) instead.
 
 ## What happens next
 
-The person handling the report reviews it and may ask questions. They share details only with people who need them to handle it, or where the law requires it.
-
-Depending on what happened, the response may be a private note, a warning, removal of content, or a temporary or permanent ban.
+Depending on what happened, the maintainer's response may be a private note, a warning, removal of content, or a temporary or permanent ban.
 
 This is a small project and does not promise response times.

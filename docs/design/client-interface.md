@@ -184,8 +184,9 @@ Steps 1 to 3 change structure and should not change behavior, apart from new sna
 
 ## Decisions for Harsha
 
+Phase 9 is paused (2026-12-28), so this work does not wait for it.
+
 | Question | Recommendation |
 |---|---|
 | Which app proves it? | **Node.js with plain SQL files.** It shares no language, framework or migration tool with Django. A Python app would be easier to install, but would prove less |
 | Must an app offer a small JSON API? | **Yes, for version 1.** Supporting GraphQL or custom logins in `client.toml` would turn it into a programming language. Those apps can use a Python implementation, as Saleor does |
-| Phase 9 or this first? | **Decide before step 1 is merged.** Phase 9 is [on hold for code changes](../release/v0.1.0/starter-issues.md), because it fingerprints every file in `migproto/`. Either run Phase 9 first from a fixed commit, or accept repeating its offline check |

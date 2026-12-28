@@ -45,7 +45,7 @@ References to update if the internal documents are excluded:
 - **Documents:** `research/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `research/results/results-scenarios.md:53`, `research/results/model-validation.md:298`, `research/results/serving.md:20`, `research/evaluation/gym/README.md:3,36`
 - **Code and tests:** `migproto/memory/adapter.py:183`, `migproto/memory/query.py:3`, `scripts/brev/serve_lightning.sh:63`, `tests/memory/test_v1.py:1`, `tests/memory/fixtures/v1-synthetic-staged/summary.json:2`
 
-Do not edit `migproto/**/*.py` before Phase 9 is scored, because its source hashes cover those files. Check whether a test depends on the fixture text before changing it.
+Phase 9 is paused, so `migproto/**/*.py` can be edited. Check whether a test depends on the fixture text before changing it.
 
 ## Review before publishing
 

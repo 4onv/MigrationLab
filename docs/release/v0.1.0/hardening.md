@@ -78,11 +78,11 @@ See [configuring private reporting](https://docs.github.com/en/code-security/sec
 
 | Item | State | Date and evidence |
 |---|---|---|
-| Write the policy: [proposed/SECURITY.md](proposed/SECURITY.md) | Drafted | 2026-12-27, not in force |
-| Replace `FALLBACK-CONTACT-PENDING`, and test that the contact works | Pending | |
+| Write the policy: [SECURITY.md](../../../SECURITY.md) | Done | 2026-12-28, at the repository root |
+| Choose a fallback contact | Done | 2026-12-28, Harsha chose GitHub reporting only, with no published email |
 | Enable private vulnerability reporting | Pending | |
 | From a second account without access, confirm that **Report a vulnerability** appears. Send a harmless test report, confirm the notification arrives, then close it | Pending | |
-| Remove the draft comment, move the policy to the repository root and confirm GitHub shows it in the Security tab | Pending | |
+| Confirm GitHub shows the policy in the Security tab | Pending | |
 
 ## 7. Credentials and Git history
 

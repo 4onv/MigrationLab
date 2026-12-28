@@ -1,13 +1,13 @@
 # pglast licensing options
 
-**Decision pending.** The project declares `pglast>=8.6` as a direct runtime dependency and locks version 8.6. Its release metadata declares GPL-3.0-or-later. The proposed MIT license concerns original MigrationLab files for which the project has permission to grant a license. How that license interacts with the distribution of a potential covered combination is a separate question. [PyPI release metadata](https://pypi.org/project/pglast/8.6/)
+**Decision pending.** The project declares `pglast>=8.6` as a direct runtime dependency and locks version 8.6. Its release metadata declares GPL-3.0-or-later. Harsha chose Apache-2.0 for the project's own code on 2026-12-28, replacing the earlier MIT proposal. That license concerns original MigrationLab files for which the project has permission to grant a license. How that license interacts with the distribution of a potential covered combination is a separate question. [PyPI release metadata](https://pypi.org/project/pglast/8.6/)
 
 ## Release choices
 
 | Option | Decide or verify before release |
 |---|---|
 | Publish only the approved original source and dependency metadata, with separate dependency installation | Review the actual imports, dependency relationship and artifacts with the rights holders and qualified counsel. Verify that the source archive and any project wheel contain only the approved files. A separately downloaded dependency, package manager, optional extra or subprocess boundary does not decide whether the works form a covered combination. |
-| Distribute a build containing pglast | Inventory the actual wheel, image or installer and any native components. If the distribution is a covered combination, review GPLv3 section 5 for the terms of the combined source work and section 6 for corresponding source when covered object code is conveyed. Confirm permission from the relevant rights holders, preserve notices and verify how recipients obtain the matching source. This can require choosing different release terms from the proposed MIT-only release. [GPLv3 text](https://opensource.org/license/gpl-3.0) |
+| Distribute a build containing pglast | Inventory the actual wheel, image or installer and any native components. If the distribution is a covered combination, review GPLv3 section 5 for the terms of the combined source work and section 6 for corresponding source when covered object code is conveyed. Confirm permission from the relevant rights holders, preserve notices and verify how recipients obtain the matching source. This can require choosing different release terms from an Apache-only release. [GPLv3 text](https://opensource.org/license/gpl-3.0) |
 | Replace pglast to pursue a permissively licensed release | Verify the replacement and bundled grammar or native code licenses. Replace every required behavior below, rerun the controls and inspect the release artifacts before changing dependency metadata. Confirm third-party notices and data rights separately. |
 
 ## Replacement scope

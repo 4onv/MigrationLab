@@ -17,7 +17,7 @@ The project supports two Django and PostgreSQL applications: Saleor, the referen
 | 7 | [Test execution lock contention and handoff](#7-test-execution-lock-contention-and-handoff) | `help wanted` | No |
 | 8 | [Profile evidence ingest and queries](#8-profile-evidence-ingest-and-queries) | `help wanted` | No |
 
-**Phase 9 hold.** Its source hashes cover every `migproto/**/*.py` file. Do not merge Python changes from issue 6 into the campaign checkout until Phase 9 is scored.
+**No Phase 9 hold.** The experiment is paused, so Python changes can go ahead.
 
 Before opening these, confirm that the test commands work in a fresh clone.
 

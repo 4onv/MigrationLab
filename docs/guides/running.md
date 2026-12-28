@@ -4,7 +4,7 @@ Run every command from the repository root. Command blocks use a POSIX shell unl
 
 ## Platforms
 
-Linux is the verified reference. The other rows are targets that have not been run yet, and the [CI draft](../release/v0.1.0/proposed/.github/workflows/cpu.yml) that covers Linux, macOS and Windows is inactive. [Reports from your machine](contributing.md#test-your-platform) are welcome.
+Linux is the verified reference. The other rows are targets that nobody has checked by hand yet, although [CI](../../.github/workflows/cpu.yml) runs the CPU tests on Linux, macOS and Windows. [Reports from your machine](contributing.md#test-your-platform) are welcome.
 
 | Platform | Scope | Status |
 |---|---|---|

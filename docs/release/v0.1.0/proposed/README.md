@@ -142,7 +142,7 @@ Phase 5 ran `solo`, a single agent, on Qwen3.8-27B-FP8. It compared current sett
 
 ## Contributing
 
-No GPU or model is needed. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+No GPU or model is needed. Start with [CONTRIBUTING.md](../../../../CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](../../../../SECURITY.md).
 
 ## License
 

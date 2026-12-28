@@ -44,6 +44,8 @@ No other application, framework or database is supported yet. **Our next goal is
 
 ## How to contribute
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the rules. **We most want help supporting other databases and applications:** see the [roadmap](docs/roadmap.md) and the [client interface design](docs/design/client-interface.md), and tell us what would not work for your app.
+
 The [contributing guide](docs/guides/contributing.md) starts with a task that needs no installation and covers [CPU and memory profiling](docs/guides/contributing.md#profile-evidence-ingest-and-queries), [concurrency tests](docs/guides/contributing.md#pick-a-task), and [optional model resources](docs/guides/contributing.md#resources-to-investigate).
 
 ## How it works
@@ -83,4 +85,4 @@ These samples are small and show no advantage for several agents. Read the [full
 | Find anything else, or see where files belong | [Documentation index](docs/README.md) |
 | Change the code | [Maintainer and agent rules](AGENTS.md) |
 
-The license decision is pending. See the [publication decisions](docs/release/publication.md).
+**License:** there is no license file yet. Apache-2.0 is planned. See the [publication decisions](docs/release/publication.md). Please report security problems [privately](SECURITY.md).

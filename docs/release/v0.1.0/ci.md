@@ -1,11 +1,11 @@
 # v0.1.0 CPU CI and dependency pins
 
-Status: draft, 2026-12-28. The files are in `proposed/`. Activation and testing on GitHub-hosted runners are pending.
+Status: active since 2026-12-28, by Harsha's decision. The workflow and Dependabot files are in `.github/`. The dependency pins are still a draft.
 
-| Draft | Purpose |
+| File | Purpose |
 |---|---|
-| [cpu.yml](proposed/.github/workflows/cpu.yml) | CPU test matrix and Linux lint on every pull request |
-| [dependabot.yml](proposed/.github/dependabot.yml) | Weekly update pull requests for uv packages and GitHub Actions |
+| [cpu.yml](../../../.github/workflows/cpu.yml) | CPU test matrix and Linux lint on every pull request and every push to `main` |
+| [dependabot.yml](../../../.github/dependabot.yml) | Weekly update pull requests for uv packages and GitHub Actions |
 | [pyproject.toml.txt](proposed/pyproject.toml.txt) | Direct dependencies pinned to the versions in `uv.lock` |
 
 ## What the workflow does

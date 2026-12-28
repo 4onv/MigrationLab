@@ -2,7 +2,7 @@
 
 Start with a recorded review, or contribute CPU tests, profiling, documentation or accessibility work. These tasks need no model, GPU or paid service.
 
-The license and contribution terms are still [pending](../release/publication.md). Ask the maintainer how to share your work before preparing a large change.
+Read the [contribution rules](../../CONTRIBUTING.md) first, including the note on the license. To help with the next goal, supporting any database and any client application, start with the [roadmap](../roadmap.md).
 
 ## Start without installing anything
 
@@ -99,8 +99,6 @@ PY
 
 For a benchmark report, record workload size, repeats, Python and SQLite versions, and units. Check evidence correctness separately. If you report process memory (RSS), label it separately because it also includes SQLite and other native memory.
 
-Changes to `migproto/**/*.py` may have to wait for the [Phase 9 hold](../release/v0.1.0/starter-issues.md). Tests and measurements can go ahead.
-
 ## Optional integration work
 
 With Linux and Docker [already running](running.md#before-you-start), start with [Tickets](running.md#tickets). It is the smaller setup and has no second judge. [Saleor](running.md#saleor) is a larger setup, supports model reviews and needs both judges for a pass. A useful report includes the expected failing plan as well as the passing one.
@@ -134,4 +132,4 @@ Checked 2026-12-28. Quotas change, and open weights do not imply free hosting.
 - What you did not run, and "unknown" for anything you did not record
 - For model runs, the exact model, provider, settings, calls and tokens
 
-Remove credentials, usernames, home paths and private data. Keep each pull request to one change. The [draft contribution rules](../release/v0.1.0/proposed/CONTRIBUTING.md) have more detail and are not yet in force.
+Remove credentials, usernames, home paths and private data. Keep each pull request to one change. The [contribution rules](../../CONTRIBUTING.md) have more detail.

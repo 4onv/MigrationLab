@@ -1,11 +1,3 @@
-<!--
-DRAFT, not in force. Before moving this file to the repository root:
-1. v0.1.0 is released.
-2. Private vulnerability reporting is enabled and tested on GitHub.
-3. The maintainer confirms a private fallback contact and replaces FALLBACK-CONTACT-PENDING.
-4. This comment is removed.
--->
-
 # Security policy
 
 MigrationLab is a local research tool that runs database migrations against disposable databases. It is not designed for production databases or for running SQL from people you do not trust.
@@ -14,15 +6,17 @@ MigrationLab is a local research tool that runs database migrations against disp
 
 | Version | Security fixes |
 |---|---|
-| v0.1.x | Yes, in the latest release |
-| Anything earlier, including unreleased commits | No |
+| The latest commit on `main` | Yes |
+| Anything older | No |
+
+There is no release yet.
 
 ## Report a vulnerability
 
 **Please do not open a public issue, discussion or pull request for a suspected vulnerability.**
 
 1. Open this repository's **Security** tab on GitHub and choose **Report a vulnerability**. Only you, the maintainers and anyone they invite can see the report. GitHub's [reporting guide](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability) shows the steps.
-2. If that button is missing or you cannot use it, contact the maintainer privately: `FALLBACK-CONTACT-PENDING`.
+2. If you cannot use that button, open an issue that says only that you need a private way to report a security problem. Do not include any details.
 
 Include:
 

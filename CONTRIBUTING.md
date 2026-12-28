@@ -1,11 +1,3 @@
-<!--
-DRAFT, not in force. Links are written for the repository root. Before moving this file there:
-1. The maintainer chooses the license, and "License" below is updated.
-2. SECURITY.md and CODE_OF_CONDUCT.md are in force, with working private contacts.
-3. The CPU test tier passes in a fresh clone.
-4. This comment is removed.
--->
-
 # Contributing to MigrationLab
 
 MigrationLab runs database migration plans while an old and a new version of an app share one database, and records what breaks. You can contribute without a GPU, a model or a paid service. The [contributing guide](docs/guides/contributing.md) has a first task that needs no installation and more ideas for any hardware.
@@ -54,10 +46,14 @@ If you cannot run these, say so in the pull request. A maintainer will decide wh
 - failure cases for exports
 - UI accessibility
 
+**Where help is most wanted**
+
+The next goal is to work with any database and any client application, not only PostgreSQL and Django. Read the [roadmap](docs/roadmap.md) and comment on the [client interface design](docs/design/client-interface.md) before writing code.
+
 **Open an issue first**
 
 - a new scenario, or a change to a check
-- another application, or a database or ORM adapter. The project supports Saleor and the staged-only Tickets example, both on Django and PostgreSQL. Anything else needs a real use case, someone to help maintain it, and the maintainer's approval
+- another application, database or migration tool. The interfaces for these are still being designed, so agree on the approach first
 - any new dependency or model
 
 **Out of scope**
@@ -126,7 +122,9 @@ This is a small project and does not promise response times.
 
 ## License
 
-`LICENSE-DECISION-PENDING`. The terms for contributions will be stated here once the license is chosen.
+**There is no license file yet.** Apache-2.0 is the planned license for the project's own code. Until the file is added, you do not have general permission to reuse the code, so please ask before preparing a large change.
+
+By opening a pull request, you confirm that you have the right to submit the work and agree that it can be released under Apache-2.0.
 
 ## Conduct
 

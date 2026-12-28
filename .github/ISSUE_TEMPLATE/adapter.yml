@@ -1,11 +1,11 @@
-name: Database or ORM adapter
-description: Propose support for another database or migration tool
+name: Database, app or migration tool
+description: Propose support for another database, client application or migration tool
 title: "[Adapter]: "
 body:
   - type: markdown
     attributes:
       value: |
-        PostgreSQL with Django is the only supported pair. Two applications use it: Saleor, the reference implementation, and Tickets, a small staged-only example. A new adapter needs a real use case, someone to help maintain it, and the maintainer's approval. **Please wait for a decision before writing code.**
+        Supporting more databases and applications is the project's next goal, but only PostgreSQL with two Django apps works today. The interfaces are still being designed. Read docs/roadmap.md and docs/design/client-interface.md first. **Please wait for a reply before writing code.**
 
         Issues are public. Do not include credentials, private schemas or real data.
   - type: dropdown
@@ -14,8 +14,9 @@ body:
       label: What would it add?
       options:
         - Database
-        - ORM or migration tool
-        - Both
+        - Client application or framework
+        - Migration tool
+        - More than one
     validations:
       required: true
   - type: input

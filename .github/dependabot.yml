@@ -1,4 +1,3 @@
-# DRAFT, inactive: GitHub only reads the root .github/dependabot.yml.
 # There is no npm entry because the project has no package.json. Add one only if that changes.
 version: 2
 updates:

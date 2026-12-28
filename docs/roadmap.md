@@ -32,7 +32,7 @@ The [client interface design](design/client-interface.md) is proposed and awaiti
 
 ### What waits
 
-Saleor, the strict checks, the dry run and the agents stay on PostgreSQL until this works. Changes to `migproto/**/*.py` alter the Phase 9 code digest, so repeat its offline check afterwards.
+Saleor, the strict checks, the dry run and the agents stay on PostgreSQL until this works. Changes to `migproto/**/*.py` alter the code digest of Phase 9, which is paused. Its offline check must be repeated before it resumes.
 
 ## Alongside it: the research question
 
