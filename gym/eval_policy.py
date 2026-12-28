@@ -35,7 +35,6 @@ from importlib import metadata
 from pathlib import Path
 
 import requests
-
 from migration_review import env
 
 GYM = Path(__file__).resolve().parent
@@ -118,8 +117,8 @@ def response_format(mode: str, scenario_id: str) -> dict | None:
         return None
     if mode == "json_object":
         return {"type": "json_object"}
-    from migproto.definitions import scenarios
     from migproto.agents.prompts import roles
+    from migproto.definitions import scenarios
 
     variants = tuple(scenarios.get(scenario_id).variants)
     return {"type": "json_schema", "json_schema": roles.plan_schema(variants)}

@@ -6,11 +6,11 @@ command line. Model replies come from REPLIES. The profile, dry run, runner, dat
 sockets are fakes, and any other connection fails.
 """
 
-from functools import partial
 import json
-from pathlib import Path
 import socket
 import sys
+from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 
 import psycopg
@@ -85,8 +85,8 @@ def dry_run(*_, reports=iter([["one problem"]])):   # the first plan needs one r
 def use_env(env, real=phase9.use_env):
     real(env)
     from migproto import cli, runner_api
-    from migproto.runner import staged
     from migproto.agents.prompts import roles
+    from migproto.runner import staged
     cli.RunLog = partial(cli.RunLog, root=RUNS)
     staged.run, runner_api.dry_run = staged_run, dry_run
     runner_api.scenario_profile = lambda *_: PROFILE

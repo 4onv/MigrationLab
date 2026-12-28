@@ -5,19 +5,17 @@ import json
 import threading
 
 import pytest
+from test_config_i import _runner  # noqa: E402
+from test_prompt_isolation import FORBIDDEN_PATHS, _scripted_answers, _verdict_labels  # noqa: E402
 
 from migproto import runner_api
-from migproto.definitions import scenarios
-from migproto.runner import staged
 from migproto.agents import loop
+from migproto.agents.client.budget import ReviewBudget
 from migproto.agents.prompts import roles
 from migproto.agents.topologies import swarm
-from migproto.agents.client.budget import ReviewBudget
 from migproto.core.runlog import RunLog
-
-from test_config_i import _runner  # noqa: E402
-from test_prompt_isolation import (  # noqa: E402
-    FORBIDDEN_PATHS, _scripted_answers, _verdict_labels)
+from migproto.definitions import scenarios
+from migproto.runner import staged
 
 REQUEST = {"change": {"description": "rename note"}, "agent_topology": "swarm"}
 
@@ -379,8 +377,8 @@ def test_v2_repairs_again_while_allowed_and_only_the_better_half(v2, monkeypatch
 
 
 def test_agents_are_told_the_size_limits():
-    from migproto.definitions import plans
     from migproto.agents.prompts import facts
+    from migproto.definitions import plans
     assert f"at most {plans.MAX_STAGES} stages" in facts.PLAN_SCHEMA_TEXT
     assert f"at most {plans.MAX_STATEMENTS} strings" in facts.PLAN_SCHEMA_TEXT
 

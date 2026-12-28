@@ -7,8 +7,8 @@ import pytest
 from migproto import agents
 from migproto.agents import loop
 from migproto.agents.prompts import roles
-from migproto.runner import checks
 from migproto.core.runlog import CONTRACT_VERSION, RunLog
+from migproto.runner import checks
 
 
 @pytest.fixture
@@ -150,8 +150,9 @@ def test_agents_never_create_observations():
 
 
 def test_runlogs_started_in_the_same_second_get_separate_directories(tmp_path, monkeypatch):
-    import migproto.core.runlog as runlog
     from datetime import datetime as real
+
+    import migproto.core.runlog as runlog
 
     class Frozen(real):
         @classmethod

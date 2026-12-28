@@ -6,8 +6,17 @@ import subprocess
 import time
 
 from ...core import db
-from ...core.config import (BRANCHES, PATCHES, ROOT, SALEOR_CLONE, SALEOR_COMMIT, SALEOR_REPO, VENDOR,
-                            VENV, WORKTREES)
+from ...core.config import (
+    BRANCHES,
+    PATCHES,
+    ROOT,
+    SALEOR_CLONE,
+    SALEOR_COMMIT,
+    SALEOR_REPO,
+    VENDOR,
+    VENV,
+    WORKTREES,
+)
 from ...core.runlog import MANUAL, RunLog
 
 
@@ -63,7 +72,9 @@ def ensure_worktrees(log: RunLog) -> None:
     if not WORKTREES["old"].exists():
         sh(log, ["git", "worktree", "add", "-q", "--detach", str(WORKTREES["old"]), "pinned"],
            cwd=SALEOR_CLONE)
-    from ...definitions import scenarios  # registers scenario variant worktrees in WORKTREES
+    from ...definitions import (
+        scenarios,  # registers scenario variant worktrees in WORKTREES
+    )
 
     branches = dict(BRANCHES)
     for version in scenarios.variant_versions():

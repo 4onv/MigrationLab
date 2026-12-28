@@ -3,7 +3,11 @@ import json
 import pytest
 import requests
 
-from migproto.agents.client.budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
+from migproto.agents.client.budget import (
+    BudgetExceeded,
+    PreDispatchBudgetRefusal,
+    ReviewBudget,
+)
 from migproto.agents.client.llm import LLM, LLMError
 
 
@@ -262,8 +266,8 @@ def test_thinking_budget_is_sent_and_recorded(monkeypatch):
 
 
 def test_advisory_precheck_retries_then_lets_the_last_reply_through(monkeypatch):
-    from migproto.definitions import plans
     from migproto.agents.prompts.facts import PreCheckError
+    from migproto.definitions import plans
 
     def run(replies, retries=2):
         it = iter(Response(r) for r in replies)
@@ -293,8 +297,8 @@ def test_advisory_precheck_retries_then_lets_the_last_reply_through(monkeypatch)
 
 
 def test_plan_validator_runs_hard_checks_before_prechecks():
-    from migproto.definitions import plans
     from migproto.agents.prompts import facts
+    from migproto.definitions import plans
     sc = facts.for_scenario(None, [])
     validate = facts.plan_validator(sc)
     plan = {"plan_id": "p", "stages": [

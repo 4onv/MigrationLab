@@ -5,13 +5,13 @@ import uuid
 import pytest
 import requests
 
-from migproto.runner import staged
 from migproto.agents import loop
 from migproto.agents.client import tracing
-from migproto.agents.prompts import roles
 from migproto.agents.client.budget import BudgetExceeded, ReviewBudget
 from migproto.agents.client.llm import LLM
+from migproto.agents.prompts import roles
 from migproto.core.runlog import RunLog
+from migproto.runner import staged
 
 
 class Response:
@@ -130,7 +130,9 @@ def test_tracing_failure_on_exit_never_breaks_a_call(monkeypatch):
 def sdk(monkeypatch):
     from langfuse import Langfuse
     from opentelemetry.sdk.trace import TracerProvider
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
 
     key = f"pk-lf-unit-{uuid.uuid4().hex}"
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", key)
