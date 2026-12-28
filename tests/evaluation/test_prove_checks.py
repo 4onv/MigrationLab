@@ -1,4 +1,4 @@
-"""When does a run prove a check? (scripts/prove_checks.py)"""
+"""When does a run prove a check? (scripts/evaluation/prove_checks.py)"""
 
 import importlib.util
 import json
@@ -10,7 +10,7 @@ from migproto.definitions import plans
 from migproto.runner import strict
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("prove_checks", ROOT / "scripts/prove_checks.py")
+spec = importlib.util.spec_from_file_location("prove_checks", ROOT / "scripts/evaluation/prove_checks.py")
 prove = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prove)
 

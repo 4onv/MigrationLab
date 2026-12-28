@@ -1,7 +1,7 @@
 """Export the recorded Nemotron 3.5 Lightning runs and Brev batch records for the hosted UI.
 
 Usage:
-    uv run python scripts/export_demo_runs.py [--src runs] --out <new-dir>
+    uv run python scripts/export/export_demo_runs.py [--src runs] --out <new-dir>
 
 Writes <new-dir>/ and <new-dir>.tar.xz beside it. The directory must be new or empty, the archive
 must not exist, and both must be outside the committed snapshots, so demo/runs.tar.xz (which
@@ -27,7 +27,7 @@ from pathlib import Path
 import safe_export
 from safe_export import ExportError
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PROVENANCE = "agent:nemotron-3.5-lightning"
 RUN_FILES = ["summary.json", "events.jsonl", "request.json", "plan-*.json", "sql/*.sql",
              "agents/*.json"]

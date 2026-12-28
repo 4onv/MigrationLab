@@ -9,7 +9,7 @@ import pytest
 
 from migproto.apps.saleor import saleor_tests as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "evaluation"))
 import saleor_judge  # noqa: E402
 
 PLAN = {"plan_id": "p", "summary": "s", "stages": [

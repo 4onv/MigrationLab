@@ -31,7 +31,7 @@ from test_solo_sql_retry import FIXED, _broken
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "arc" / "phase9.py"
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "evaluation"))
 import score_phase9 as scorer  # noqa: E402
 
 phase9 = scorer.driver

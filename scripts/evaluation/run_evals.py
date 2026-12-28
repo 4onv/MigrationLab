@@ -1,7 +1,7 @@
 """Small evals cut from real reviews: one model call each, graded in seconds.
 
-  uv run python scripts/run_evals.py cut --out docs/evals/cases.jsonl      # from runs/
-  uv run python scripts/run_evals.py run --out runs/evals/<new>.jsonl --repeat 2
+  uv run python scripts/evaluation/run_evals.py cut --out docs/evals/cases.jsonl      # from runs/
+  uv run python scripts/evaluation/run_evals.py run --out runs/evals/<new>.jsonl --repeat 2
 
 A case is the exact prompt of a moment that went wrong in a strict review:
 
@@ -25,8 +25,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "export")]
 
 from export_traces import clean  # noqa: E402
 

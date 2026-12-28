@@ -1,5 +1,5 @@
 """The move-columns case: whole plans under its strict checks, on the real database. The two Saleor
-versions are stand-ins that write with SQL; scripts/prove_checks.py runs the real ones."""
+versions are stand-ins that write with SQL; scripts/evaluation/prove_checks.py runs the real ones."""
 
 import json
 import re

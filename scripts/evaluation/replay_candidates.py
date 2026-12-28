@@ -1,6 +1,6 @@
 """Run every candidate plan of saved swarm reviews through the real runner (no model calls).
 
-Usage: .venv/bin/python scripts/replay_candidates.py --out <new file.jsonl> [--workers 3] runs/<review> ...
+Usage: .venv/bin/python scripts/evaluation/replay_candidates.py --out <new file.jsonl> [--workers 3] runs/<review> ...
 
 A swarm review executes only the plan it chose. This executes all of them, to separate three
 causes of a failure: no planner had a good plan, the choice missed it, or the repair did not
@@ -20,7 +20,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 

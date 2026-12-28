@@ -12,7 +12,7 @@ from migproto.agents.prompts import facts, roles
 from migproto.agents.repair import sql_retry
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "evaluation"))
 import score_phase9 as phase9  # noqa: E402
 
 BROKEN = "CREATE TEMP TRIGGER test BEFORE UPDATE ON account_user EXECUTE FUNCTION target()"

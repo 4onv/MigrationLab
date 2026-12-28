@@ -1,4 +1,4 @@
-"""scripts/rescore_runs.py: separate axes, unknown stays unknown, never overwrites."""
+"""scripts/evaluation/rescore_runs.py: separate axes, unknown stays unknown, never overwrites."""
 
 import importlib.util
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "rescore_runs", Path(__file__).resolve().parents[2] / "scripts" / "rescore_runs.py")
+    "rescore_runs", Path(__file__).resolve().parents[2] / "scripts" / "evaluation" / "rescore_runs.py")
 rescore = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rescore)
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from migproto import cli, runner_api
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "evaluation"))
 import replay_candidates  # noqa: E402
 
 

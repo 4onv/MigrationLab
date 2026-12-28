@@ -1,8 +1,8 @@
 """Compare the dry run with the real runner on saved swarm plans (no model calls).
 
-Usage: uv run python scripts/dry_run_accuracy.py --replay <replay.jsonl> --out <new.jsonl> <review folder> ...
+Usage: uv run python scripts/evaluation/dry_run_accuracy.py --replay <replay.jsonl> --out <new.jsonl> <review folder> ...
 
---replay is the output of scripts/replay_candidates.py for the same folders; repeat it for more
+--replay is the output of scripts/evaluation/replay_candidates.py for the same folders; repeat it for more
 files. Reruns today's dry run on every plan and counts the bad plans it misses and the good plans
 it wrongly flags. Evaluation side only: never show the output to agents.
 """
@@ -15,8 +15,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "evaluation")]
 
 
 def tally(rows: list[dict]) -> dict:

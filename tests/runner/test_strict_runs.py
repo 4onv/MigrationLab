@@ -1,5 +1,5 @@
 """Whole plans under the strict checks, on the real database. The two Saleor versions are stand-ins
-that write the same columns with SQL; scripts/prove_checks.py runs the real ones."""
+that write the same columns with SQL; scripts/evaluation/prove_checks.py runs the real ones."""
 
 import json
 import subprocess
@@ -246,7 +246,7 @@ def test_a_lost_server_is_still_not_the_plans_fault(run, monkeypatch):
         run(GOOD, strict=True)
 
 
-# --- proving the checks (scripts/prove_checks.py) ----------------------------------------------
+# --- proving the checks (scripts/evaluation/prove_checks.py) ----------------------------------------------
 
 def test_the_seed_decides_which_notes_the_clients_start_from(run):
     def starts(seed):

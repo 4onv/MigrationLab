@@ -1,7 +1,7 @@
 """Show saved agent reviews as a local page, and optionally send them to Langfuse.
 
-  uv run python scripts/export_traces.py                 # runs/traces/index.html
-  uv run python scripts/export_traces.py --langfuse      # also upload finished reviews
+  uv run python scripts/export/export_traces.py                 # runs/traces/index.html
+  uv run python scripts/export/export_traces.py --langfuse      # also upload finished reviews
 
 Reads runs/*-agent-loop-llm*/ and never writes into them. The page opens straight from disk.
 
@@ -21,7 +21,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import requests  # noqa: E402
@@ -29,7 +29,7 @@ import requests  # noqa: E402
 from migproto import evals  # noqa: E402
 
 NOTES = ROOT / "docs" / "evals" / "not-counted.json"
-PAGE = ROOT / "scripts" / "traces_page.html"
+PAGE = ROOT / "scripts" / "export" / "traces_page.html"
 LIMIT = 3_000_000   # bytes per request
 
 

@@ -1,7 +1,7 @@
 """Shared safety rules for the export scripts, plus a read-only pattern scan.
 
 Usage (scan only; writes nothing and unpacks nothing to disk):
-    uv run python scripts/safe_export.py examples dataset demo/runs.tar.xz
+    uv run python scripts/export/safe_export.py examples dataset demo/runs.tar.xz
 
 An exporter reads and validates its whole source into a Bundle in memory, then calls publish().
 publish() scans the bundle, builds it in a private temporary directory beside the target,
@@ -23,7 +23,7 @@ import tempfile
 import zlib
 from pathlib import Path, PurePosixPath
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 # Recorded results, committed snapshots and evaluation inputs: never an export destination.
 PROTECTED = (".git", "dataset", "demo", "docs", "examples", "patches", "proposals", "runs",
              "vendor")

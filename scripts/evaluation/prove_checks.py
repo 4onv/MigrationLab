@@ -4,7 +4,7 @@ Each bad plan must fail on the check named for it, with its SQL running fine, so
 proves nothing (unless that failure is what the check named for it is about). Two good plans that work differently must pass several times on different data.
 Never show the plans in proposals/strict/ or these results to evaluated agents.
 
-    uv run python scripts/prove_checks.py [--case rename-note] [--good-runs 5] [--only NAME ...]
+    uv run python scripts/evaluation/prove_checks.py [--case rename-note] [--good-runs 5] [--only NAME ...]
 
 Writes runs/prove-checks-<time>/results.jsonl. Runs with 100,000 customers take turns; the small
 ones run beside them on their own ports.
@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PLANS = ROOT / "proposals" / "strict"
 LARGE, SMALL = 100_000, 3_000
 # bad plan -> the check that must catch it, and how many customers it needs

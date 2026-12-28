@@ -1,8 +1,8 @@
 """Judge plans with Saleor's own tests (see migproto/apps/saleor/saleor_tests.py). No model calls.
 
 Usage:
-  uv run python scripts/saleor_judge.py --out <new file.jsonl> runs/<review> ...
-  uv run python scripts/saleor_judge.py --out <new file.jsonl> --plan rename-note=plan.json ...
+  uv run python scripts/evaluation/saleor_judge.py --out <new file.jsonl> runs/<review> ...
+  uv run python scripts/evaluation/saleor_judge.py --out <new file.jsonl> --plan rename-note=plan.json ...
 
 For a review it judges the last plan the runner executed, next to the runner's verdict, which
 stays as it was. A review without an executed plan is recorded as such. About 2 minutes for a bad
@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from migproto.apps.saleor import saleor_tests  # noqa: E402

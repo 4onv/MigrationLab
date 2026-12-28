@@ -37,7 +37,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "runs"
 PROTOCOL = ROOT / "docs" / "decisions" / "phase9-fixed-draft-pairs.md"
-SCORER = ROOT / "scripts" / "score_phase9.py"
+SCORER = ROOT / "scripts" / "evaluation" / "score_phase9.py"
 CHECK_TIMEOUT = 5   # seconds, for each precheck request
 sys.path.insert(0, str(ROOT))
 

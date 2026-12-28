@@ -1,6 +1,6 @@
 """Whole new plan against correcting only the broken stages, on saved plans with an SQL error.
 
-Usage: uv run python scripts/compare_fixes.py --out <new.jsonl> --plans 10 <review folder> ...
+Usage: uv run python scripts/evaluation/compare_fixes.py --out <new.jsonl> --plans 10 <review folder> ...
 
 Each way starts from the same broken plan and repeats fix and dry run until the dry run is clean or
 the token limit is reached (prompt and reply tokens, as a review counts them; no fix starts past
@@ -16,7 +16,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from migproto import evals, runner_api  # noqa: E402

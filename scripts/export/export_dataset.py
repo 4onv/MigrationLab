@@ -1,6 +1,6 @@
 """Export an open dataset: seed rows, scenario catalogue, recorded Lightning reviews.
 
-Usage: uv run python scripts/export_dataset.py [--runs runs] --out <new-dir>
+Usage: uv run python scripts/export/export_dataset.py [--runs runs] --out <new-dir>
 
 The committed dataset/ is a historical snapshot (226 reviews, 14 scenarios) and is never a valid
 target. <new-dir> must be new or empty. All inputs are validated before anything is written.
@@ -30,7 +30,7 @@ from migproto.core import db
 from migproto.core.config import SEED_DB
 from migproto.definitions import scenarios
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MODEL = "nemotron-3.5-lightning"
 SEED_COLUMNS = ("id", "email", "first_name", "last_name", "note", "is_staff", "is_active")
 

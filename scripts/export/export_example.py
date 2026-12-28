@@ -1,14 +1,14 @@
 """Copy a small, sanitized subset of a saved run into a new examples/<name>/.
 
 Usage:
-    uv run python scripts/export_example.py runs/<run-dir> <fixture-name> --kind <kind>
+    uv run python scripts/export/export_example.py runs/<run-dir> <fixture-name> --kind <kind>
 
 Sanitization: absolute repository and home paths are replaced, model transcripts are
 reduced to per-call metadata (latency, token usage, errors) without prompts, and server
 logs are not copied. Outcomes and provenance fields are copied unchanged.
 
 The fixture name must be new: an existing fixture is never replaced. The source is validated
-and scanned before anything is written (scripts/safe_export.py).
+and scanned before anything is written (scripts/export/safe_export.py).
 """
 
 import argparse
@@ -19,7 +19,7 @@ from pathlib import Path
 import safe_export
 from safe_export import ExportError
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT = "migproto.events/v0"   # records from before events named their contract
 
 COPY_PATTERNS = [

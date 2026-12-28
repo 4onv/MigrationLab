@@ -1,6 +1,6 @@
 """Re-score saved agent reviews on separate axes, into new files (evaluation side only).
 
-Usage: uv run python scripts/rescore_runs.py --out <new dir> [--label H] runs/brev-batch-<ts> ...
+Usage: uv run python scripts/evaluation/rescore_runs.py --out <new dir> [--label H] runs/brev-batch-<ts> ...
 
 `scripts/brev/score_scenarios.py` gives one match/no-match per review, which mixes three
 questions. This reports them separately, from files the runs already wrote:
@@ -25,7 +25,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "brev"))
 sys.path.insert(0, str(ROOT))
 

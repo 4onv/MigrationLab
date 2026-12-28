@@ -3,7 +3,7 @@
 Usage (server and tunnel up, MIGPROTO_LLM_* set as for a review):
   .venv/bin/python scripts/arc/planner_sweep.py --out runs/sweep-<ts> --thinking 2048,8192,24576 \\
       --scenarios rename-note,shorten-note --planners 6 --at-once 24
-Then: scripts/replay_candidates.py --out <file.jsonl> runs/sweep-<ts>/*
+Then: scripts/evaluation/replay_candidates.py --out <file.jsonl> runs/sweep-<ts>/*
 
 Each (scenario, thinking limit) becomes a folder in the layout of a swarm review: one
 swarm-1-<n>.json per distinct plan with its dry run, and calls.json with tokens and seconds.

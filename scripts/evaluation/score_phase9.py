@@ -1,12 +1,12 @@
 """Score the Phase 9 frozen-draft pairs from saved review folders. Offline: no model, no database.
 
 Usage (one --pair per frozen draft; write - for a review that has no run folder):
-  uv run python scripts/score_phase9.py \\
+  uv run python scripts/evaluation/score_phase9.py \\
       --pair runs/20261227-003848-agent-loop-llm runs/<A review> runs/<B review> \\
       --pair runs/20261227-003854-agent-loop-llm runs/<A review> runs/<B review> \\
       --pair runs/20261227-003851-agent-loop-llm runs/<A review> runs/<B review> \\
       --pair runs/20261227-003900-agent-loop-llm runs/<A review> runs/<B review> \\
-      [--cells runs/phase9-live] [--saleor <output of scripts/saleor_judge.py>]
+      [--cells runs/phase9-live] [--saleor <output of scripts/evaluation/saleor_judge.py>]
 
 --cells holds the driver's cell folders. Every review needs its live replay.json from there.
 
@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "arc")]
 
 import phase9 as driver  # noqa: E402
@@ -542,7 +542,7 @@ def main(argv=None) -> int:
                    metavar=("SOURCE", "A_RUN", "B_RUN"))
     p.add_argument("--cells", type=Path, default=driver.RUNS / "phase9-live",
                    help="the driver's cell folders (default: runs/phase9-live)")
-    p.add_argument("--saleor", type=Path, help="JSON lines written by scripts/saleor_judge.py")
+    p.add_argument("--saleor", type=Path, help="JSON lines written by scripts/evaluation/saleor_judge.py")
     a = p.parse_args(argv)
     pairs = [(Path(s), *(None if r == "-" else Path(r) for r in runs)) for s, *runs in a.pair]
     try:

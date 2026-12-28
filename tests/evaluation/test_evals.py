@@ -185,7 +185,7 @@ def test_context_lookups_are_unknown_unless_enabled(tmp_path, enabled, expected)
 
 def test_prompts_with_the_context_tool_never_become_eval_cases(tmp_path, monkeypatch):
     # `run_evals run` grades a bare plan, so an offer, its retry and the tool result do not fit.
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts" / "evaluation"))
     import run_evals
     from migproto.agents.repair import context_tool
 
