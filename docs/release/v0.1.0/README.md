@@ -18,10 +18,10 @@ At `b1747e9`, Gitleaks 8.30.1 accounted for 22 origin tips and 292 commits, incl
 ```bash
 gitleaks version
 gitleaks git --log-opts="--all --full-history -m" --redact=100 --ignore-gitleaks-allow .
-uv run --offline --no-sync python scripts/safe_export.py examples dataset demo/runs.tar.xz
+uv run --offline --no-sync python scripts/export/safe_export.py examples dataset demo/runs.tar.xz
 ```
 
-The extended scan checked 292 commit messages with zero findings, 1,507 blobs, 762 working files at scan time and 5,317 demo archive members. Review classified all seven `generic-api-key` matches as false positives. Six were the placeholder at `.env.example:7` across five historical blobs and the current file. The seventh was the `prompt_token_count` algorithm name in `migproto/agents/compatible.py:63`. Default exclusions included 21 PNGs and two SVGs. The read-only snapshot scanner checked 5,589 text files with zero findings and zero unscanned files. These scans produced no confirmed credential. Their coverage and rules cannot prove that secrets are absent. The archive still needs excerpt and redistribution review.
+The extended scan checked 292 commit messages with zero findings, 1,507 blobs, 762 working files at scan time and 5,317 demo archive members. Review classified all seven `generic-api-key` matches as false positives. Six were the placeholder at `.env.example:7` across five historical blobs and the current file. The seventh was the `prompt_token_count` algorithm name in `migproto/agents/client/compatible.py:63`. Default exclusions included 21 PNGs and two SVGs. The read-only snapshot scanner checked 5,589 text files with zero findings and zero unscanned files. These scans produced no confirmed credential. Their coverage and rules cannot prove that secrets are absent. The archive still needs excerpt and redistribution review.
 
 ## Local verification
 
@@ -60,10 +60,10 @@ The Compose command uses a cached `postgres:15-alpine` image. The full quickstar
 
 ### Exports
 
-The [dataset](../../../scripts/export_dataset.py) and [demo](../../../scripts/export_demo_runs.py) exporters require explicit `--out` paths outside protected snapshots. Demo also writes a sibling `<out>.tar.xz`. The [example exporter](../../../scripts/export_example.py) takes a fresh fixture name. The [shared checks](../../../scripts/safe_export.py) validate input, sanitize output and verify its checksums before publication.
+The [dataset](../../../scripts/export/export_dataset.py) and [demo](../../../scripts/export/export_demo_runs.py) exporters require explicit `--out` paths outside protected snapshots. Demo also writes a sibling `<out>.tar.xz`. The [example exporter](../../../scripts/export/export_example.py) takes a fresh fixture name. The [shared checks](../../../scripts/export/safe_export.py) validate input, sanitize output and verify its checksums before publication.
 
 ```bash
-uv run python scripts/export_dataset.py --out /tmp/migproto-dataset-export
-uv run python scripts/export_demo_runs.py --out /tmp/migproto-demo-export
-uv run python scripts/export_example.py runs/RUN_DIR NEW_FIXTURE --kind KIND
+uv run python scripts/export/export_dataset.py --out /tmp/migproto-dataset-export
+uv run python scripts/export/export_demo_runs.py --out /tmp/migproto-demo-export
+uv run python scripts/export/export_example.py runs/RUN_DIR NEW_FIXTURE --kind KIND
 ```

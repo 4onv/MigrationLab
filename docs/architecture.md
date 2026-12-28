@@ -48,22 +48,26 @@ local machine.
 
 | Part | Job | Code |
 |---|---|---|
-| Scenarios | The change, both app versions and the checks that apply | [Scenario registry](../migproto/scenarios.py), `patches/` |
+| Scenarios | The change, both app versions and the checks that apply | [Scenario registry](../migproto/definitions/scenarios.py), `patches/` |
 | Controller | Asks for plans, enforces the budget, feeds failures back | `migproto/agents/loop.py` |
-| Dry run | Tries a plan on a database copy and lists problems | `migproto/preflight.py` |
-| Runner | Executes a plan and decides the verdict | [Runner API](../migproto/runner_api.py), [staged execution](../migproto/staged.py) |
-| Second judge | Runs Saleor's own tests on the plan's database, after the review | `migproto/saleor_tests.py`, `scripts/saleor_judge.py` |
-| Run record | Every event, check, plan and failed attempt | `migproto/runlog.py` |
+| Dry run | Tries a plan on a database copy and lists problems | `migproto/dry_run/preflight.py` |
+| Runner | Executes a plan and decides the verdict | [Runner API](../migproto/runner_api.py), [staged execution](../migproto/runner/staged.py) |
+| Second judge | Runs Saleor's own tests on the plan's database, after the review | `migproto/apps/saleor/saleor_tests.py`, `scripts/evaluation/saleor_judge.py` |
+| Run record | Every event, check, plan and failed attempt | `migproto/core/runlog.py` |
 | Evidence and UI | Search and replay of finished runs; the UI can also start reviews | `migproto/memory/`, `migproto/ui/` |
 | Model serving | Starts Qwen on ARC and runs batches of reviews | `scripts/arc/` |
+
+Imports between these packages go one way: `core` ← `definitions` ← `apps` ← `runner` ← `dry_run` ←
+`runner_api.py` ← `agents`. The runner never imports the dry run or the agents, so nothing above it
+can change a verdict. The [repository map](README.md#inside-migproto) lists every package.
 
 ## Application boundary
 
 Both apps use PostgreSQL and Django. The shared staged path validates the plan, runs its stages,
 enforces the retirement gate, owns cleanup and decides the verdict. The selected application
 provides its seed, server processes and compatibility checks. Saleor uses the main
-[scenario registry](../migproto/scenarios.py) and its own [checks](../migproto/checks.py). Tickets
-uses a distinct staged-only scenario and [check suite](../migproto/ticket_checks.py). Its runner
+[scenario registry](../migproto/definitions/scenarios.py) and its own [checks](../migproto/runner/checks.py). Tickets
+uses a distinct staged-only scenario and [check suite](../migproto/apps/tickets/ticket_checks.py). Its runner
 requires the mandatory checks to run. Agent reviews, Gym verification and the independent second
 judge are Saleor paths. See [adapter design and Tickets results](release/v0.1.0/adapters.md).
 

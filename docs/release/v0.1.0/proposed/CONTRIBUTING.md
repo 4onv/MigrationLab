@@ -26,7 +26,7 @@ This runs the unit and replay tests, without Docker or a database. Do not export
 Tickets is a small Django and PostgreSQL example written in this project. The [README](README.md#try-it-without-a-gpu) shows how to install its locked environment, start PostgreSQL and run a plan. With both in place, run its end-to-end tests:
 
 ```bash
-uv run --no-sync pytest -q tests/runner/test_ticket_runs.py
+uv run --no-sync pytest -q tests/apps/test_ticket_runs.py
 ```
 
 ### Full integration tests
@@ -76,10 +76,10 @@ Changes must not weaken these. If your change touches one of these areas, add a 
 
 | Area | Test |
 |---|---|
-| SQL guard and plan validation | `tests/runner/test_guard_and_schema.py` |
+| SQL guard and plan validation | `tests/core/test_guard_and_schema.py` |
 | Single execution path and verdicts | `tests/runner/test_runner_api.py` |
-| One run at a time | `tests/runner/test_lock.py` |
-| Answers hidden from agents | `tests/agents/test_prompt_isolation.py`, `tests/gym/test_task_isolation.py` |
+| One run at a time | `tests/core/test_lock.py` |
+| Answers hidden from agents | `tests/agents/prompts/test_prompt_isolation.py`, `tests/gym/test_task_isolation.py` |
 
 A new or changed check also needs a known bad plan that it catches and a valid plan that it accepts.
 

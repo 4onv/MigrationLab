@@ -1,6 +1,6 @@
 # Proof of the strict checks (move-columns case)
 
-Run on 2026-12-25 with `scripts/prove_checks.py --case move-columns` (code of commit `a4092d6`), on the
+Run on 2026-12-25 with `scripts/evaluation/prove_checks.py --case move-columns` (code of commit `a4092d6`), on the
 real old and new Saleor versions, one laptop, synthetic customers only. Raw results:
 [move-columns-proof.jsonl](move-columns-proof.jsonl). Never show this page to evaluated agents.
 
@@ -37,7 +37,7 @@ the `recommendation` field, which the agent loop also removes, was taken out.
 
 - Only these nine mistakes were tried. Other bad plans may still pass. The other form of forgotten
   deletions (the row stays behind) and a copy that revives a deleted customer are tested only with
-  stand-in apps (`tests/migrations/test_strict_move.py`).
+  stand-in apps (`tests/runner/test_strict_move.py`).
 - One machine, up to 100,000 customers, light scripted traffic, autovacuum off on `account_user`.
 - Customers are changed through `customerUpdate`, `customerCreate` and `customerDelete` only.
 - The owner approved the rules and answers. The checks, the bad plans and one good plan were

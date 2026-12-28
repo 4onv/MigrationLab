@@ -3,8 +3,8 @@
 ## See what the agents did
 
 ```bash
-uv run python scripts/export_traces.py              # local page: runs/traces/index.html
-uv run python scripts/export_traces.py --langfuse   # also send finished reviews to Langfuse
+uv run python scripts/export/export_traces.py              # local page: runs/traces/index.html
+uv run python scripts/export/export_traces.py --langfuse   # also send finished reviews to Langfuse
 ```
 
 Both read the saved run folders, so reviews do not have to run with tracing on. The page shows what
@@ -41,7 +41,7 @@ after a failed run.
 
 ```bash
 MIGPROTO_DRY_RUN_FACTS=1 MIGPROTO_DRY_RUN_RACE=1 MIGPROTO_LLM_THINKING_BUDGET=8192 \
-  uv run python scripts/run_evals.py run --out runs/evals/<name>.jsonl --repeat 2
+  uv run python scripts/evaluation/run_evals.py run --out runs/evals/<name>.jsonl --repeat 2
 ```
 
 It needs `MIGPROTO_LLM_BASE_URL`, `_MODEL` and `_API_KEY`, and the local database. A reply counts as

@@ -42,19 +42,19 @@ FOR EACH ROW EXECUTE FUNCTION check_customer();
 
 Use `runs/phase6-offline-counterfactual-leab6r9_` as input and
 `runs/phase6-local-dry-runs-oxf3qskl` as prior evidence. With approval for local
-database work, use the existing `migproto/preflight.py` path on isolated
+database work, use the existing `migproto/dry_run/preflight.py` path on isolated
 245-customer clones. Reproduce the missing `public.zz_merge_target` relation
 and the duplicate email from lowercasing. Separate each first error from
 potential `ALL_ERRORS` cascades. Verify a minimal failing control and a good
 control for each. Record why saved drafts qualify or fail eligibility and
-check the guard cases in `tests/agents/test_solo_sql_retry.py`. Stop if a
+check the guard cases in `tests/agents/repair/test_solo_sql_retry.py`. Stop if a
 failure or good control cannot be reproduced.
 
 ## Phase 8 — Improve advisory feedback
 
 Implement only a signal backed by those controls, such as dependency
 readiness or duplicate-key preconditions supported by observations in
-`migproto/agents/facts.py` and actual runtime diagnostics. Make it opt-in.
+`migproto/agents/prompts/facts.py` and actual runtime diagnostics. Make it opt-in.
 Report the failing condition and leave the repair to the planner. Keep
 reference answers and second-judge results out of prompts. Verify the
 controls and preserve mandatory data, foreign-key and retirement checks.

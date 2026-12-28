@@ -59,7 +59,7 @@ scenarios are development scenarios, and the pilots differ in settings.
 1. **The runner can pass a plan that does not make the change.** For shorten-note it never
    checks that the 255-character limit exists. Both swarm passes leave the column accepting a
    300-character note, and so does the only earlier pass (`20261018-104955`, Nemotron `single`).
-   `scripts/rescore_runs.py --replay` now measures this. The runner's own verdict is unchanged.
+   `scripts/evaluation/rescore_runs.py --replay` now measures this. The runner's own verdict is unchanged.
 2. **One bad plan could end a whole swarm review.** A trigger without `WHERE` rewrote every row
    for each row, and the dry run waited 300 s and then crashed. Fixed: that plan now fails its
    dry run after 120 s. The pilot 1 result stays an ERROR.

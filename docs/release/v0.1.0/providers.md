@@ -60,13 +60,13 @@ Keep these results apart from the vLLM results. The prompt, decoding, sampling a
 - Ollama can silently cut a prompt that exceeds its context window. Set the window on the server; the client cannot see it.
 - Thinking cannot be controlled. It counts toward the output limit where the provider counts it, so allow room for it.
 - `Retry-After` and rate limits are not handled. Retries are immediate.
-- The dashboard chat always sets a thinking budget, so with another provider it sends nothing and answers from recorded facts. `scripts/compare_fixes.py` is refused for the same reason.
+- The dashboard chat always sets a thinking budget, so with another provider it sends nothing and answers from recorded facts. `scripts/evaluation/compare_fixes.py` is refused for the same reason.
 - **Do not use `gym/eval_policy.py` with this setting.** It builds its own vLLM request and bypasses this client's checks. The ARC batch scripts are also for vLLM only.
 
 ## Tests
 
 ```bash
-uv run --offline --no-sync --no-env-file pytest -q tests/agents/test_compatible_transport.py tests/agents/test_llm.py
+uv run --offline --no-sync --no-env-file pytest -q tests/agents/client/test_compatible_transport.py tests/agents/client/test_llm.py
 ```
 
 The tests replace `requests.post` and block other `requests` traffic. They cover the default request and metadata, each provider's request, refused settings, budgets, missing usage, retries, tracing and key redaction. Before calling a provider supported, make one small approved live call and record the model, date and result here.

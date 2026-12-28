@@ -522,7 +522,7 @@ verdicts.
   characters or one duplicate last name was a runner failure after an attempt.
 - **Arms:** `roles` (investigator, planner, tester, one planner per round) and `single` (D1).
   Both use I's D6 (revise from the best attempt, keep unimplicated stages) and two additions:
-  - **Schema/data profile** (`MIGPROTO_SCHEMA_PROFILE=1`, `migproto/profile.py`): measured
+  - **Schema/data profile** (`MIGPROTO_SCHEMA_PROFILE=1`, `migproto/definitions/profile.py`): measured
     read-only at S0 on a throwaway clone (seed template plus the scenario's `prepare_sql`). It
     is the same generic profile for every scenario: the table's row count, and for each
     existing column the change names, its type, nullability, default, NULL count, distinct
@@ -564,7 +564,7 @@ below. It never changes their verdicts.
   shows directly.
 - **Arms:** `roles` and `single`, exactly as in J (D6, schema/data profile, repeated-failure
   notice), plus:
-  - **Pre-execution dry run** (`MIGPROTO_PREFLIGHT=1`, `migproto/preflight.py`). Before every
+  - **Pre-execution dry run** (`MIGPROTO_PREFLIGHT=1`, `migproto/dry_run/preflight.py`). Before every
     runner execution, the controller runs the plan on a throwaway clone of S0 (seed template
     plus `prepare_sql`). It executes the SQL stages in order and the deploy_new stage's
     Django migration, without application servers, and records per stage whether it executed

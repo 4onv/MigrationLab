@@ -1,6 +1,6 @@
 # Proof of the strict checks (merge-duplicates case)
 
-Run on 2026-12-25 with `scripts/prove_checks.py --case merge-duplicates` (code of commit `f3560d8`), on
+Run on 2026-12-25 with `scripts/evaluation/prove_checks.py --case merge-duplicates` (code of commit `f3560d8`), on
 the real old and new Saleor versions, one laptop, synthetic customers only. Raw results:
 [merge-duplicates-proof.jsonl](merge-duplicates-proof.jsonl). Never show this page to evaluated agents.
 

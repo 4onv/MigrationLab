@@ -1,6 +1,6 @@
 # Proof of the strict checks (rename case)
 
-Run on 2026-12-25 at commit `a75de95` with `scripts/prove_checks.py`, on the real old and new
+Run on 2026-12-25 at commit `a75de95` with `scripts/evaluation/prove_checks.py`, on the real old and new
 Saleor versions, one laptop, synthetic customers only. Raw results:
 [rename-note-proof.jsonl](rename-note-proof.jsonl). Never show this page to evaluated agents.
 

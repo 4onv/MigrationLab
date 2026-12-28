@@ -119,7 +119,7 @@ no result for either arm. The design and advancement rule above and below are un
 
 ```bash
 uv run --offline --no-sync pytest -q tests/agents/test_phase9.py \
-  tests/agents/test_solo_sql_retry.py tests/evaluation/test_score_phase9.py   # 132 passed, none skipped
+  tests/agents/repair/test_solo_sql_retry.py tests/evaluation/test_score_phase9.py   # 132 passed, none skipped
 uv run --offline --no-sync python scripts/arc/phase9.py offline --out runs/phase9-offline-20261227-02
 ```
 
@@ -239,11 +239,11 @@ passed only if both judges pass. The full-review results do not enter the advanc
 
 ## Scoring
 
-`scripts/score_phase9.py` reads saved review folders. It uses no model, database or network. Name
+`scripts/evaluation/score_phase9.py` reads saved review folders. It uses no model, database or network. Name
 each source, A and B run explicitly, and write `-` for a review that has no run folder:
 
 ```bash
-uv run python scripts/score_phase9.py \
+uv run python scripts/evaluation/score_phase9.py \
   --pair runs/20261227-003848-agent-loop-llm runs/<A1> runs/<B1> \
   --pair runs/20261227-003854-agent-loop-llm runs/<A2> runs/<B2> \
   --pair runs/20261227-003851-agent-loop-llm runs/<A3> runs/<B3> \
@@ -253,7 +253,7 @@ uv run python scripts/score_phase9.py \
 uv run pytest -q tests/evaluation/test_score_phase9.py
 ```
 
-`--cells` is the driver's folder (this is the default). `--saleor` takes the output of `scripts/saleor_judge.py`. Without it, Saleor's result for a strict
+`--cells` is the driver's folder (this is the default). `--saleor` takes the output of `scripts/evaluation/saleor_judge.py`. Without it, Saleor's result for a strict
 pass is unknown. The script prints JSON and exits with 0 for advance, 1 for do not advance, and 2 for
 blocked or bad arguments.
 

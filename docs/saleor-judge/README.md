@@ -7,7 +7,7 @@ only if **both** judges pass, and the two results are always reported separately
 ## How it works
 
 Saleor's CI (`test-migrations-compatibility.yml`) applies a pull request's migrations, then runs
-the old version's tests on that database. `migproto/saleor_tests.py` does the same with a staged
+the old version's tests on that database. `migproto/apps/saleor/saleor_tests.py` does the same with a staged
 plan:
 
 1. Start from an empty database with the old version's schema.
@@ -25,7 +25,7 @@ the `account_user` table. Saleor's full suite is not run.
 - **Agents never see the result,** and it never changes the runner's verdict.
 
 ```bash
-uv run python scripts/saleor_judge.py --out docs/saleor-judge/<name>.jsonl runs/<review> ...
+uv run python scripts/evaluation/saleor_judge.py --out docs/saleor-judge/<name>.jsonl runs/<review> ...
 ```
 
 It needs no model or GPU. On the runner laptop a passing plan takes about 4 minutes and a failing
@@ -56,7 +56,7 @@ one version at a time. They cannot see existing rows change, or a write from one
 reach the other. Only the runner checks that, so this judge cannot replace it.
 
 It also shares the runner's gap on `shorten-note`: a plan that never enforces the new limit can
-pass. `scripts/rescore_runs.py --replay` measures that separately.
+pass. `scripts/evaluation/rescore_runs.py --replay` measures that separately.
 
 ## The Qwen pilot reviews
 

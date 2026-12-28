@@ -56,7 +56,7 @@ uv run --no-sync pytest -q tests/memory/test_example_guide.py tests/memory/test_
 **Files**
 
 - `migproto/ui/static/app.js`
-- `tests/memory/test_ui.py`
+- `tests/ui/test_ui.py`
 
 **Acceptance**
 
@@ -67,7 +67,7 @@ uv run --no-sync pytest -q tests/memory/test_example_guide.py tests/memory/test_
 **Tests.** Add assertions for the label and headers to `test_ui.py`. These tests read the source and do not run a browser, so also check the page by hand and say which browser you used.
 
 ```bash
-uv run --no-sync pytest -q tests/memory/test_ui.py
+uv run --no-sync pytest -q tests/ui/test_ui.py
 ```
 
 ---
@@ -103,12 +103,12 @@ uv run --no-sync pytest -q tests/release/test_doc_links.py
 
 **Label:** `good first issue`
 
-**Problem.** `docker_ready` in `migproto/setup_env.py:25` runs `docker info` directly. If Docker is not installed, `migproto setup` reports only a missing file. If Docker is stopped, setup tries to start the `docker-desktop` user service, which does not suit Docker Engine users, and can then wait about three minutes.
+**Problem.** `docker_ready` in `migproto/apps/saleor/setup_env.py:25` runs `docker info` directly. If Docker is not installed, `migproto setup` reports only a missing file. If Docker is stopped, setup tries to start the `docker-desktop` user service, which does not suit Docker Engine users, and can then wait about three minutes.
 
 **Files**
 
-- `migproto/setup_env.py`
-- `tests/runner/test_setup_env.py` (new)
+- `migproto/apps/saleor/setup_env.py`
+- `tests/apps/test_setup_env.py` (new)
 
 **Acceptance**
 
@@ -120,7 +120,7 @@ uv run --no-sync pytest -q tests/release/test_doc_links.py
 **Tests.** Replace `subprocess.run` and `time.sleep` with fakes. Cover a missing command, a service that cannot start, a service that becomes ready, and Docker already running. No test may call the real Docker.
 
 ```bash
-uv run --no-sync pytest -q tests/runner/test_setup_env.py
+uv run --no-sync pytest -q tests/apps/test_setup_env.py
 ```
 
 ---
@@ -136,7 +136,7 @@ uv run --no-sync pytest -q tests/runner/test_setup_env.py
 - `migproto/ui/static/app.js`
 - `migproto/ui/static/index.html`
 - `migproto/ui/static/style.css`, if needed
-- `tests/memory/test_ui.py`
+- `tests/ui/test_ui.py`
 
 **Acceptance**
 
@@ -149,7 +149,7 @@ uv run --no-sync pytest -q tests/runner/test_setup_env.py
 **Tests.** Add source assertions to `test_ui.py`. In the pull request, list a manual keyboard check: open, Tab, Shift+Tab, Escape and focus return for both, with the browser used.
 
 ```bash
-uv run --no-sync pytest -q tests/memory/test_ui.py
+uv run --no-sync pytest -q tests/ui/test_ui.py
 ```
 
 ---
@@ -158,13 +158,13 @@ uv run --no-sync pytest -q tests/memory/test_ui.py
 
 **Label:** `help wanted`
 
-**Problem.** Tracing is off by default and `migproto/agents/tracing.py` imports Langfuse only when it is used. Even so, `pyproject.toml` installs Langfuse and its OpenTelemetry packages for everyone, including people who only replay recorded runs.
+**Problem.** Tracing is off by default and `migproto/agents/client/tracing.py` imports Langfuse only when it is used. Even so, `pyproject.toml` installs Langfuse and its OpenTelemetry packages for everyone, including people who only replay recorded runs.
 
 **Files**
 
 - `pyproject.toml` and `uv.lock`
-- `tests/agents/test_tracing.py`
-- `migproto/agents/tracing.py`, only if a test shows it is needed
+- `tests/agents/client/test_tracing.py`
+- `migproto/agents/client/tracing.py`, only if a test shows it is needed
 - the tracing notes in `README.md` and `migproto/agents/AGENTS.md`
 
 **Acceptance**
@@ -180,6 +180,6 @@ uv run --no-sync pytest -q tests/memory/test_ui.py
 **Tests.** Simulate a missing package and confirm that a review continues. In a separate environment without development packages, confirm that `import migproto.cli` works and `import langfuse` fails.
 
 ```bash
-uv run --no-sync pytest -q tests/agents/test_tracing.py
+uv run --no-sync pytest -q tests/agents/client/test_tracing.py
 uv run --no-sync pytest -q tests --tier=cpu
 ```

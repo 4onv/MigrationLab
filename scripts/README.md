@@ -2,13 +2,23 @@
 
 Run these from the repository root. For installation and the supported local commands, start with the [project README](../README.md).
 
+| Folder | Holds |
+| --- | --- |
+| `evaluation/` | Judges, scorers and comparisons of recorded runs |
+| `export/` | Exporters and the shared safety code they all use |
+| `release/` | Release and publication checks |
+| `demo/` | Builds the demo video |
+| `arc/`, `brev/` | Model serving and batches |
+
+Loose files here are the two launchers and two one-off tools: [count model parameters](count_params.py) and [regenerate the Saleor patches](make_scenario_patches.py).
+
 | Task | Entry points |
 | --- | --- |
 | Watch recorded runs | [Replay launcher](replay_examples.sh) opens the bundled examples in a read-only UI. |
 | Run a scripted Saleor review | [Quickstart](quickstart.sh) runs the local Saleor setup, baseline and scripted review without a model. |
-| Check or score a migration | [Saleor judge](saleor_judge.py) runs Saleor's regression tests. [Check controls](prove_checks.py) exercises the project's own checks. [Rescore](rescore_runs.py) and [replay candidates](replay_candidates.py) work from recorded runs. |
-| Evaluate or compare runs | [Evaluation driver](run_evals.py), [dry-run accuracy](dry_run_accuracy.py) and [Phase 9 scorer](score_phase9.py). Follow the [Phase 9 protocol](../docs/decisions/phase9-fixed-draft-pairs.md) for the offline gate and live approval requirements. |
-| Export evidence | [Example](export_example.py), [dataset](export_dataset.py), [demo runs](export_demo_runs.py) and [traces](export_traces.py). Use a fresh destination and review the data before sharing. |
+| Check or score a migration | [Saleor judge](evaluation/saleor_judge.py) runs Saleor's regression tests. [Check controls](evaluation/prove_checks.py) exercises the project's own checks. [Rescore](evaluation/rescore_runs.py) and [replay candidates](evaluation/replay_candidates.py) work from recorded runs. |
+| Evaluate or compare runs | [Evaluation driver](evaluation/run_evals.py), [dry-run accuracy](evaluation/dry_run_accuracy.py) and [Phase 9 scorer](evaluation/score_phase9.py). Follow the [Phase 9 protocol](../docs/decisions/phase9-fixed-draft-pairs.md) for the offline gate and live approval requirements. |
+| Export evidence | [Example](export/export_example.py), [dataset](export/export_dataset.py), [demo runs](export/export_demo_runs.py) and [traces](export/export_traces.py). Use a fresh destination and review the data before sharing. |
 | Check release readiness | [Tier checks](release/check_tiers.py), [publication checks](release/check_publication.py) and [inventory](release/inventory.py) support local review of the [release package](../docs/release/v0.1.0/). |
 | Run approved ARC experiments | [ARC scripts](arc/) serve the model, run batches and implement the Phase 9 driver. Verify the allocation and follow the [ARC guide](../docs/guides/serving-arc.md) before starting a job. |
 

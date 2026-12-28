@@ -6,10 +6,21 @@ Adds to the root `AGENTS.md`, which holds the rules on evidence, compute, hidden
 
 - **The runner decides.** Run plans only through `migproto.runner_api`. Never set, soften or reinterpret a verdict here. A clean dry run is not a pass.
 - **Keep answers out of prompts,** search results and feedback. `tests/agents/prompts/test_prompt_isolation.py` tests this.
-- **Every model call goes through the review's budget** (`budget.py`), including repair and selector calls.
+- **Every model call goes through the review's budget** (`client/budget.py`), including repair and selector calls.
 - **Keep comparisons fair.** Put new behaviour behind a setting that is off by default, record it in the run configuration in `loop.py`, and change one thing at a time. Give every arm the same settings, except those that apply to only one topology.
 - **Extend `loop.py`,** the only controller.
 - **Do not silently revert recorded decisions:** history compaction, invalid revisions as `FAIL`, old-version search, `parallel` and revising from the best attempt are in `docs/decisions/single-history.md`; `swarm` and `solo` are in `docs/decisions/swarm.md`.
+
+## Where things are
+
+`loop.py` runs a review and calls the rest. Imports go one way: `client` ← `prompts` ← `topologies` ← `repair` ← `loop.py`.
+
+| Folder | Holds |
+|---|---|
+| `client/` | Model client, other providers, review budget, tracing |
+| `prompts/` | Review request, scenario facts, role prompts and reply schemas |
+| `topologies/` | Side-effect-free parts of `single`, `solo` and `swarm`. `roles` is in `prompts/roles.py`; `parallel` is in `loop.py` |
+| `repair/` | One-statement retry, changed-stage repair and the failure lookup |
 
 ## Topologies
 

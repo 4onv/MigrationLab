@@ -18,7 +18,7 @@ generated tokens of `single` per matched review, with no significant difference 
 
 ## What it does
 
-Each round (code: `migproto/agents/swarm.py`, `loop._run_swarm`):
+Each round (code: `migproto/agents/topologies/swarm.py`, `loop._run_swarm`):
 
 1. **Explore:** up to `MIGPROTO_SWARM_SIZE` (default 6) isolated planner calls at once, each
    asked to look hardest at a different general concern. The concerns are the same for every
@@ -98,7 +98,7 @@ of 110 attempts in H `single` and 3 of 38 in K `single`, and lost one pass in ea
 ## Swarm version 2 and the comparison on 2026-12-25 (written before any of its results)
 
 **Why version 2.** Every candidate plan of the first ten swarm reviews was run through the real
-runner (`scripts/replay_candidates.py`).
+runner (`scripts/evaluation/replay_candidates.py`).
 
 - The choice was not the problem: whenever a round had a good plan, a good plan was executed.
 - The plans were: several first rounds had none (0 of 3, 0 of 5, 0 of 6). After the runner's
@@ -242,7 +242,7 @@ minutes per review. All arms get the same dry run with the race and up to 3 chec
 ### Partial fixes: tested and not used (2026-12-26)
 
 Idea: when the dry run stops on an SQL error, the model returns only the stages it changes
-(`migproto/agents/patch.py`, `scripts/compare_fixes.py`). Tested on 8 broken first plans of the trial
+(`migproto/agents/repair/patch.py`, `scripts/evaluation/compare_fixes.py`). Tested on 8 broken first plans of the trial
 above. Each way repeated fix and dry run until it had used 60,000 tokens.
 
 | Way | Plans | Ran to the end | Clean dry run | Replies whose SQL parsed and kept the rules |

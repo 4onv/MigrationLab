@@ -93,4 +93,4 @@ uv run migproto setup                      # builds patches/<scenario>/<variant>
 uv run migproto baseline --rebuild-seed --skip-pytest --seed-source olist --olist-dir vendor/olist/raw --seed-limit 10000
 uv run migproto staged --scenario <scenario> --plan proposals/scripted/<scenario>/<plan>.json [--keep-db]
 ```
-Patches are regenerated with `python3 scripts/make_scenario_patches.py`. Scenario definitions are in `migproto/scenarios.py`.
+Patches are regenerated with `python3 scripts/make_scenario_patches.py`. Scenario definitions are in `migproto/definitions/scenarios.py`.

@@ -17,7 +17,7 @@ No service, secret, Docker or Saleor checkout is needed. Leave `UV_PROJECT_ENVIR
 | `--tier` | Contains | Needs | Tests |
 |---|---|---|---|
 | `unit` | Every test without a marker below | Python environment | 1,267 |
-| `replay` | `test_adapter.py`, `test_ui.py` and `test_replay_examples.py` in `tests/memory/` | Same | 59 |
+| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` in `tests/ui/` | Same | 59 |
 | `cpu` | `unit` and `replay` | Same | 1,326 |
 | `integration` | Tests marked `postgres`, `seed`, `saleor` or `tickets` | All four, on a trusted local machine | 184 |
 | `local` | Tests marked `local_artifacts` | Saved Phase 5 runs that are not in git. One test also needs Saleor | 5 |

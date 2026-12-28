@@ -52,7 +52,7 @@ The working tree mixes tracked edits with untracked files for Phase 9, failure c
 - **A fresh clone differs from this tree.** For example, the edited [index.html](../../migproto/ui/static/index.html) loads `story.css` and `story.js`, which are untracked. Committing only tracked edits would break that page.
 - **Stage files by name.** Never use `git add -A`, and never stash, reset or reformat existing work. The maintainer chooses the reviewed snapshot for later packages.
 - **Phase 9 hashes its code.** [`source_hashes`](../../scripts/arc/phase9.py) covers every `migproto/**/*.py` file and the driver. The protocol and scorer are also tied to the results. Leave all of these unchanged in the campaign checkout from first launch through scoring. A source change before launch needs a new offline check and approval.
-- **Worktrees do not isolate services.** They share the Postgres port, the `migproto_seed` database, the cache and the default app ports. The default [lock](../../migproto/lock.py) sits under each checkout's `runs/`, so it does not stop two worktrees from colliding. Run database work serially, and never during a live campaign.
+- **Worktrees do not isolate services.** They share the Postgres port, the `migproto_seed` database, the cache and the default app ports. The default [lock](../../migproto/core/lock.py) sits under each checkout's `runs/`, so it does not stop two worktrees from colliding. Run database work serially, and never during a live campaign.
 
 ## Order of work
 
@@ -138,7 +138,7 @@ env -u UV_PROJECT_ENVIRONMENT PYTHONDONTWRITEBYTECODE=1 \
 
 - `tests/memory/test_replay_examples.py`
 - `tests/memory/test_adapter.py`
-- `tests/memory/test_ui.py`
+- `tests/ui/test_ui.py`
 
 Report whether installation used the network.
 
@@ -183,7 +183,7 @@ the clean clone, plus loopback traffic for the UI and recorder tests. No Docker,
 database server, model, real endpoint, ARC, Brev or paid service.
 
 Run tests/memory/test_replay_examples.py, tests/memory/test_adapter.py and
-tests/memory/test_ui.py in the worktree. Then do the plan's clean-clone check in a
+tests/ui/test_ui.py in the worktree. Then do the plan's clean-clone check in a
 temporary directory: a local clone at BASE with only the three changed files copied in.
 
 Do not commit unless I explicitly authorized it in this conversation. If I did, stage
@@ -202,7 +202,7 @@ Do not start Package 2.
 
 ## Package 2: test tiers and CPU CI
 
-**Problem.** The database fixtures in [test_merge_data.py](../../tests/migrations/test_merge_data.py) and [test_merge_state.py](../../tests/migrations/test_merge_state.py) have no availability check. [test_preflight.py](../../tests/migrations/test_preflight.py) checks only the connection, although it also needs the seed and the Saleor environment. Some Gym and Phase 9 tests skip without local worktrees or untracked runs.
+**Problem.** The database fixtures in [test_merge_data.py](../../tests/definitions/test_merge_data.py) and [test_merge_state.py](../../tests/definitions/test_merge_state.py) have no availability check. [test_preflight.py](../../tests/dry_run/test_preflight.py) checks only the connection, although it also needs the seed and the Saleor environment. Some Gym and Phase 9 tests skip without local worktrees or untracked runs.
 
 **Tasks**
 
@@ -221,9 +221,9 @@ Finish this before creating any dataset, example or demo archive.
 
 | Script | Current risk |
 |---|---|
-| [export_dataset.py](../../scripts/export_dataset.py) | Writes to `dataset/` by default. After the seed is read, it opens `reviews.jsonl` with `w`. With no matching runs it leaves that file empty and keeps old plans |
-| [export_example.py](../../scripts/export_example.py) | Deletes the target before checking the source. The name is not confined to `examples/`. Call errors are written without the text sanitizer |
-| [export_demo_runs.py](../../scripts/export_demo_runs.py) | Deletes an existing output directory and overwrites the archive beside it |
+| [export_dataset.py](../../scripts/export/export_dataset.py) | Writes to `dataset/` by default. After the seed is read, it opens `reviews.jsonl` with `w`. With no matching runs it leaves that file empty and keeps old plans |
+| [export_example.py](../../scripts/export/export_example.py) | Deletes the target before checking the source. The name is not confined to `examples/`. Call errors are written without the text sanitizer |
+| [export_demo_runs.py](../../scripts/export/export_demo_runs.py) | Deletes an existing output directory and overwrites the archive beside it |
 
 **Tasks**
 
@@ -260,15 +260,15 @@ The aim is to find where Saleor assumptions decide behavior, not to make every f
 
 | Area | Current assumption | Change |
 |---|---|---|
-| [scenarios.py](../../migproto/scenarios.py) | Global `APP_LABEL`, `TABLE` and `PREVIOUS_MIGRATION`. Import fills `WORKTREES` | Each scenario selects one canonical `app_id` with its own migration settings, and keeps its own cases and protected data |
-| [config.py](../../migproto/config.py), [setup_env.py](../../migproto/setup_env.py) | One Saleor clone, environment and `SEED_DB` | Application-owned source, environment and seed names |
-| [seed.py](../../migproto/seed.py) | `all_rows` accepts only `note` and `customer_note` in `account_user` | Application-owned readers with fixed identifiers |
-| [saleor_app.py](../../migproto/saleor_app.py) | `manage` and `AppServer` combine processes with Saleor GraphQL | Small process and operation interface. Saleor's client stays here |
-| [staged.py](../../migproto/staged.py) | Direct `account_user` reads and branches on column names | Call the selected application and keep stage order and gates |
-| [checks.py](../../migproto/checks.py) | `run_case` uses customer methods. A new app without note support is logged as a skip but returns success | Declare supported operations and reject a missing mandatory one before execution |
-| [scope.py](../../migproto/scope.py) | `app_identity`, `schema_state` and `snapshot_id` assume Saleor | Record `app_id` and a source hash per bundled version |
-| [strict.py](../../migproto/strict.py), [traffic.py](../../migproto/traffic.py) | Scenario flags such as `rename_hooks` select Saleor strict checks | Keep these Saleor-only and refuse strict mode elsewhere |
-| [request.py](../../migproto/agents/request.py), [roles.py](../../migproto/agents/roles.py), [facts.py](../../migproto/agents/facts.py) | Saleor target, prompts and search paths. `target.app` is not checked | Reject a target that disagrees with the scenario. Keep Saleor prompts byte-identical |
+| [scenarios.py](../../migproto/definitions/scenarios.py) | Global `APP_LABEL`, `TABLE` and `PREVIOUS_MIGRATION`. Import fills `WORKTREES` | Each scenario selects one canonical `app_id` with its own migration settings, and keeps its own cases and protected data |
+| [config.py](../../migproto/core/config.py), [setup_env.py](../../migproto/apps/saleor/setup_env.py) | One Saleor clone, environment and `SEED_DB` | Application-owned source, environment and seed names |
+| [seed.py](../../migproto/apps/saleor/seed.py) | `all_rows` accepts only `note` and `customer_note` in `account_user` | Application-owned readers with fixed identifiers |
+| [saleor_app.py](../../migproto/apps/saleor/saleor_app.py) | `manage` and `AppServer` combine processes with Saleor GraphQL | Small process and operation interface. Saleor's client stays here |
+| [staged.py](../../migproto/runner/staged.py) | Direct `account_user` reads and branches on column names | Call the selected application and keep stage order and gates |
+| [checks.py](../../migproto/runner/checks.py) | `run_case` uses customer methods. A new app without note support is logged as a skip but returns success | Declare supported operations and reject a missing mandatory one before execution |
+| [scope.py](../../migproto/apps/saleor/scope.py) | `app_identity`, `schema_state` and `snapshot_id` assume Saleor | Record `app_id` and a source hash per bundled version |
+| [strict.py](../../migproto/runner/strict.py), [traffic.py](../../migproto/runner/traffic.py) | Scenario flags such as `rename_hooks` select Saleor strict checks | Keep these Saleor-only and refuse strict mode elsewhere |
+| [request.py](../../migproto/agents/prompts/request.py), [roles.py](../../migproto/agents/prompts/roles.py), [facts.py](../../migproto/agents/prompts/facts.py) | Saleor target, prompts and search paths. `target.app` is not checked | Reject a target that disagrees with the scenario. Keep Saleor prompts byte-identical |
 | [Gym tasks](../../gym/migration_review/tasks.py) | `build_all` lists every scenario, and a test requires one frozen task for each | Select Saleor explicitly so the frozen tasks stay unchanged |
 | [UI server](../../migproto/ui/server.py), [evals.py](../../migproto/evals.py) | No application field. Evals also classifies failures by check name | Show the application, and keep other applications out of Saleor scores |
 

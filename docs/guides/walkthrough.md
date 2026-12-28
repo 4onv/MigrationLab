@@ -82,11 +82,11 @@ All reviews from this batch are in the [Phase 5 pilot](../decisions/phase5-solo-
 
 | Data | Provenance |
 |---|---|
-| Customer rows (245 in `account_user`) | **Synthetic only.** 200 customers from [`seed.py`](../../migproto/seed.py) (deterministic, `random.Random(42)`), plus Saleor's `populatedb` sample data and its local superuser. No real personal data. Each run records a snapshot hash (`seed:61e4e7a7f3caa544`) |
-| Added customers | **Synthetic only.** The strict checks add 100,000 by default ([`traffic.py`](../../migproto/traffic.py)) |
+| Customer rows (245 in `account_user`) | **Synthetic only.** 200 customers from [`seed.py`](../../migproto/apps/saleor/seed.py) (deterministic, `random.Random(42)`), plus Saleor's `populatedb` sample data and its local superuser. No real personal data. Each run records a snapshot hash (`seed:61e4e7a7f3caa544`) |
+| Added customers | **Synthetic only.** The strict checks add 100,000 by default ([`traffic.py`](../../migproto/runner/traffic.py)) |
 | Optional Olist seed | `baseline --seed-source olist` uses review comments from the public Kaggle "Brazilian E-Commerce Public Dataset by Olist" as note text. The user downloads it; it is not committed. No reported result uses it |
 | Saleor | Pinned at `0c0e2697`. The old and new versions for each scenario come from [`patches/`](../../patches) |
-| Saleor scenarios (16) | Written for this project in [`scenarios.py`](../../migproto/scenarios.py). Every schema change was **introduced on purpose**; none is an upstream Saleor bug |
+| Saleor scenarios (16) | Written for this project in [`scenarios.py`](../../migproto/definitions/scenarios.py). Every schema change was **introduced on purpose**; none is an upstream Saleor bug |
 | Expected outcomes and scripted plans | Written by hand in `proposals/`. Labels are used only for scoring, and both are hidden from evaluated agents |
 | Recorded examples | Sanitized exports of real runs, described in [`examples/`](../../examples/README.md) |
 | Published dataset | A historical snapshot of the Nemotron work: 14 scenarios and 226 reviews, failures included. See its [datasheet](../../dataset/README.md) |

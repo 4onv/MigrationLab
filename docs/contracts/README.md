@@ -15,14 +15,14 @@ Every v1 record carries `"contract_version": "migproto.contracts/v1"`.
 
 | ID | Format | Status | Source |
 |---|---|---|---|
-| `run_id` | run directory name, `YYYYMMDD-HHMMSS-<command>`, e.g. `20261017-123652-agent-loop-llm` | exists (directory only, not inside records) | `migproto/runlog.py` |
-| `attempt_id` | `<run_id>/a<N>`. `N` is the loop attempt (1-based). The standalone `staged` command is `a1` | proposed | `migproto/agents/loop.py`, `migproto/staged.py` |
+| `run_id` | run directory name, `YYYYMMDD-HHMMSS-<command>`, e.g. `20261017-123652-agent-loop-llm` | exists (directory only, not inside records) | `migproto/core/runlog.py` |
+| `attempt_id` | `<run_id>/a<N>`. `N` is the loop attempt (1-based). The standalone `staged` command is `a1` | proposed | `migproto/agents/loop.py`, `migproto/runner/staged.py` |
 | `plan_id` | plan's own id, prefixed by the loop with `a<N>-` (e.g. `a1-rename-note-001`) | exists | `migproto/agents/loop.py::_tag` |
 | `stage_id` | plan stage `id` | exists | plan JSON |
 | `observation_id` | `<attempt_id>/<check name>#<seq>`, `seq` = 0-based line index in `events.jsonl` | proposed | runner |
-| `step` | 0-based index in a check's `steps` array | exists (positional) | `migproto/checks.py::run_case` |
+| `step` | 0-based index in a check's `steps` array | exists (positional) | `migproto/runner/checks.py::run_case` |
 | `claim_id` | `<attempt_id>/<role>/<k>` | proposed | agents |
-| `app_version` | `old`, `new-staged`, `new-unsafe` plus pinned commit and patch set, see below | partial | `migproto/config.py::WORKTREES`, `setup` run `worktree` events |
+| `app_version` | `old`, `new-staged`, `new-unsafe` plus pinned commit and patch set, see below | partial | `migproto/core/config.py::WORKTREES`, `setup` run `worktree` events |
 
 `app_version` note: `git am` re-creates the experimental commits, so their hashes differ between machines. Identify new versions by worktree name plus the SHA-256 of the files in `patches/<version>/`. The old version is `old@0c0e2697cc72aa999f7786ae8aeda7665bd4285f`. Inside check steps, `"app": "old"` means the old version and `"app": "new"` means `new-staged` (for `staged`/`agent-loop`) or `new-unsafe` (for `unsafe`).
 
@@ -51,13 +51,13 @@ flowchart LR
   FinalReport --> ReviewUI
 ```
 
-`Controller` is today `migproto/agents/loop.py::run`. `Runner` is `migproto/staged.py::run` plus `migproto/checks.py`. `EventsLog` is `runs/<run_id>/events.jsonl` written through `migproto/runlog.py::RunLog`.
+`Controller` is today `migproto/agents/loop.py::run`. `Runner` is `migproto/runner/staged.py::run` plus `migproto/runner/checks.py`. `EventsLog` is `runs/<run_id>/events.jsonl` written through `migproto/core/runlog.py::RunLog`.
 
 ## 1. Review request
 
 | | |
 |---|---|
-| Status | **proposed**. The scenario is hard-coded today in `migproto/agents/roles.py::SCENARIO` and `migproto/config.py` |
+| Status | **proposed**. The scenario is hard-coded today in `migproto/agents/prompts/roles.py::SCENARIO` and `migproto/core/config.py` |
 | Producer | UI (Run Review) or CLI |
 | Consumer | controller (`migproto/agents/loop.py`) |
 | Owner of new fields | Owner 2 (agents) proposes, Harsha approves |
@@ -85,8 +85,8 @@ flowchart LR
 
 | | |
 |---|---|
-| Status | **exists**, validated by `migproto/plans.py::validate_plan` (unknown keys rejected) |
-| Producer | planner role (`migproto/agents/roles.py::plan`) or scripted file (`proposals/scripted/plan_v*.json`) |
+| Status | **exists**, validated by `migproto/definitions/plans.py::validate_plan` (unknown keys rejected) |
+| Producer | planner role (`migproto/agents/prompts/roles.py::plan`) or scripted file (`proposals/scripted/plan_v*.json`) |
 | Consumer | runner (`staged.py::run`) |
 
 Allowed keys: `plan_id`, `summary`, `write_consistency`, `revision_notes`, `provenance`, `stages[]`. Stage keys: `id`, `kind` (`sql` / `deploy_new` / `retire_old`), `phase` (`expand` / `backfill` / `contract`, sql only), `description`, `sql[]`, `repeat_until_zero_rows`. Exactly one `deploy_new` and one `retire_old`, at least one `expand` and one `contract` sql stage. Real example (live run, attempt 2, SQL abbreviated, from `examples/live-ordering-revision/plan-a2-a2-rename-note-002.json`):

@@ -21,7 +21,7 @@ The `--tier` option comes from [tests/conftest.py](../../../tests/conftest.py), 
 | Tier | Contents | In CI |
 |---|---|---|
 | `unit` | Tests with no service or local-file marker | Yes |
-| `replay` | `test_adapter.py`, `test_ui.py` and `test_replay_examples.py` in `tests/memory/` | Yes |
+| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` in `tests/ui/` | Yes |
 | `integration` | Marked `postgres`, `seed` or `saleor` | No |
 | `local` | Marked `local_artifacts`: files that are not in Git | No |
 

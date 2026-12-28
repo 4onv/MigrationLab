@@ -1,6 +1,6 @@
 # Test case: rename a column
 
-**Status: approved by the owner on 2026-12-25.** The checks are built (`migproto/strict.py`) and [proven](rename-note-proof.md).
+**Status: approved by the owner on 2026-12-25.** The checks are built (`migproto/runner/strict.py`) and [proven](rename-note-proof.md).
 The owner wrote rows 1 to 4, 10 and 12. For rows 5 to 9 and 11 an AI proposed the answer and the
 owner agreed; rows 6 to 9 first said something else and were corrected to match decision A.
 

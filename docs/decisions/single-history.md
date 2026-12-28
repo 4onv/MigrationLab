@@ -1,9 +1,9 @@
 # Decision record: single-agent history, invalid revisions, scenario search
 
 Status: decided by Harsha on 2026-10-17 (branch `feat/single-history`, based on
-`brev/lightning-serving` at `b9009bf`). The code is in `migproto/agents/single.py`, `loop.py`,
+`brev/lightning-serving` at `b9009bf`). The code is in `migproto/agents/topologies/single.py`, `loop.py`,
 `roles.gather_hits` and `facts.old_version`; the tests are in
-`tests/agents/test_single_history.py`. If you want to change one of these, record the new
+`tests/agents/topologies/test_single_history.py`. If you want to change one of these, record the new
 decision here instead of silently reverting it.
 
 ## Why

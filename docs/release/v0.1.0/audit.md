@@ -17,7 +17,7 @@ Licenses below are what each package or file declares. This document draws no le
 | 5 | All 35 patch files carry an author email header, and 9 also have a co-author or sign-off trailer | Keep, or regenerate with a neutral identity. Git history needs its own review |
 | 6 | A clean checkout of the commit differs from this working tree | Choose the exact release snapshot |
 
-`pglast` is imported at module level in `migproto/agents/swarm.py:22` and `migproto/dry_diagnose.py:5-6`, and inside functions in `migproto/agents/facts.py:363,402`, `migproto/agents/sql_retry.py:76`, `migproto/plans.py:129,151` and `migproto/dry_move_locks.py:54`. Removing it would be a code change with test impact, not a packaging edit.
+`pglast` is imported at module level in `migproto/agents/topologies/swarm.py:22` and `migproto/dry_run/dry_diagnose.py:5-6`, and inside functions in `migproto/agents/prompts/facts.py:364,403`, `migproto/agents/repair/sql_retry.py:76`, `migproto/definitions/plans.py:152,174` and `migproto/dry_run/dry_move_locks.py:54`. Removing it would be a code change with test impact, not a packaging edit.
 
 ## Python dependencies
 
@@ -78,7 +78,7 @@ uv run --offline --no-sync python scripts/release/inventory.py
 
 | Item | Version evidence | Declared license | Note |
 |---|---|---|---|
-| Saleor | Commit `0c0e2697`, `migproto/config.py:10-11` | BSD-3-Clause (`vendor/saleor/LICENSE`) | Cloned by `setup` into ignored `vendor/`. Not committed |
+| Saleor | Commit `0c0e2697`, `migproto/core/config.py:10-11` | BSD-3-Clause (`vendor/saleor/LICENSE`) | Cloned by `setup` into ignored `vendor/`. Not committed |
 | Saleor's own dependencies | Saleor's lock at that commit | Not inventoried | Installed locally into `vendor/venv`. Review separately if ever redistributed |
 | Postgres image | `postgres:15-alpine`, `docker-compose.yml:5` | Unknown here | Mutable tag, no digest |
 | Valkey image | `valkey:8.1-alpine`, `docker-compose.yml:20` | Unknown here | Mutable tag, no digest |
@@ -87,7 +87,7 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | NVIDIA CUDA compiler packages | 13.0.88.*, `scripts/brev/serve_lightning.sh:33-34` | Unknown here | Historical Brev script |
 | `uv` | Unpinned, `render.yaml:10`. `scripts/brev/serve_lightning.sh:23` pipes a remote installer to a shell | Unknown here | |
 | Qwen3.8-27B-FP8, Nemotron 3.5 Lightning | Revisions pinned in `docs/research/model-inventory.md:9,18` | Unknown here | Weights not committed. Check terms covering published outputs |
-| Olist dataset | User download, `migproto/olist.py:3-4` | CC BY-NC-SA 4.0, as the code states | Not committed. The test fixture says it is hand-written synthetic text (`tests/runner/test_olist.py:1-2`) |
+| Olist dataset | User download, `migproto/apps/saleor/olist.py:3-4` | CC BY-NC-SA 4.0, as the code states | Not committed. The test fixture says it is hand-written synthetic text (`tests/apps/test_olist.py:1-2`) |
 
 ## JavaScript, CI, Docker and desktop
 
@@ -100,7 +100,7 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | Previews | Three tracked HTML files in `docs/history/ui-preview/`. No other tracked text file refers to them |
 | CI | **None.** The repository has no `.github/workflows/`. Local `.github/modernize/` holds an editor tool's runtime hooks, including telemetry scripts. It is untracked and ignored by its own nested `.gitignore` |
 | Docker | One Compose file with two loopback-only services and local default credentials. No Dockerfile or application image |
-| Desktop | No desktop app. `migproto/setup_env.py:31` tries to start the `docker-desktop` user service when Docker is down, which will not suit Docker Engine users |
+| Desktop | No desktop app. `migproto/apps/saleor/setup_env.py:31` tries to start the `docker-desktop` user service when Docker is down, which will not suit Docker Engine users |
 | Hosting | `render.yaml` serves a public read-only replay from `examples/` and `demo/runs.tar.xz` |
 
 ## Data, recorded output and notices
@@ -110,7 +110,7 @@ Do not edit or regenerate published data. Each row needs a redistribution decisi
 | Material | Question |
 |---|---|
 | `dataset/` | No data license is stated. It holds seed rows, scenarios, 226 reviews and 213 model-written plans. The seed includes 45 users from Saleor's sample-data command |
-| `demo/runs.tar.xz` | Contents not inspected. The exporter copies agent JSON and strips home paths (`scripts/export_demo_runs.py:10-16`). Check for Saleor excerpts, and confirm the counts: `README.md:266` says 226 reviews, `README.md:286` says 227 |
+| `demo/runs.tar.xz` | Contents not inspected. The exporter copies agent JSON and strips home paths (`scripts/export/export_demo_runs.py:10-16`). Check for Saleor excerpts, and confirm the counts: `README.md:266` says 226 reviews, `README.md:286` says 227 |
 | `examples/` | Contains recorded model output, and source search results in `examples/*/agents/search_hits.json` |
 | `patches/` | Diffs against Saleor files. Needs Saleor's notice, separate from the license for original code |
 | `gym/tasks/migration_review.jsonl` | Task prompts include search hits from Saleor's source (`gym/README.md:55`) |
@@ -126,13 +126,13 @@ Tracked status is inferred: a file on disk that is neither ignored nor listed as
 |---|---|---|
 | Local home paths | `docs/history/team/04-gym.md:10`; `gym/resources_server/migproto_review/configs/migproto_review.yaml:9` | Replace with a placeholder. The YAML path also breaks other machines |
 | Local home paths in evidence | `docs/research/dry-run-accuracy-20261225.jsonl:29,33,47,61,69,70,107`; `docs/research/dry-run-accuracy-20261225-2.jsonl:28,29,47,61,66,70,107` | Publish a redacted copy with a note, or leave out of the release. Do not silently rewrite evidence |
-| Not a leak | `scripts/export_demo_runs.py:35` | This is the sanitizer's pattern. Keep |
+| Not a leak | `scripts/export/export_demo_runs.py:35` | This is the sanitizer's pattern. Keep |
 | Author emails | Header of every `patches/**/*.patch` | Decide with row 5 above. Regeneration must keep `git am` working |
 | CSV files | Three in `tests/fixtures/olist-mini/` | Intentional synthetic fixtures. Keep |
 | SQLite | `data/memory.sqlite` | Ignored local store. Never include it in an archive |
 | Local output | `runs/`, `demo/runs/`, `vendor/`, `gym/**/__pycache__/` | Already ignored. Keep on disk |
 | Agent tool folders | `.claude/`, which is untracked and visible; `.agent-logs/` and `.superpowers/`, which appear to be hidden by nested ignore files | Not reviewed. Exclude from release |
-| Private addresses | Pattern check found one IP-like match, in `tests/runner/test_guard_and_schema.py` | Confirm it is a test value |
+| Private addresses | Pattern check found one IP-like match, in `tests/core/test_guard_and_schema.py` | Confirm it is a test value |
 
 ### Internal documents and historical records
 

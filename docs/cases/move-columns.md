@@ -91,6 +91,6 @@ At least two good plans that work differently must pass, five times each on diff
 ## Where it is
 
 - The new app version: `patches/move-columns/`. It passes Saleor's own account tests.
-- The checks: `migproto/strict_move.py`. Run one plan with
+- The checks: `migproto/runner/strict_move.py`. Run one plan with
   `uv run migproto staged --scenario move-columns --strict --plan FILE`.
 - The proof: [move-columns-proof.md](move-columns-proof.md). Never show it, or this page, to agents.

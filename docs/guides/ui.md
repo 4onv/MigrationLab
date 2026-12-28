@@ -151,7 +151,7 @@ The new run appears in `runs/` and its events show live on the page.
 Saleor ran on ports 8091/8092 with Redis DB 9 so it would not collide with live batches.
 Run `20261017-213756-agent-loop-scripted`: PASS in 65.2 s, 64 checks, attempt 1 had 9
 failed checks and attempt 2 had 0 (both kept in `summary.json`). The run was ingested and
-its Replay page loaded. `uv run pytest tests/memory/test_review_controller.py` covers the
+its Replay page loaded. `uv run pytest tests/ui/test_review_controller.py` covers the
 same UI path (lazy import of the real controller and lock, flock on
 `MIGPROTO_LOCK_PATH`) with only `loop._run_review` stubbed so the suite does not start
 Saleor. LLM mode from the UI has not been exercised.
@@ -178,4 +178,4 @@ Saleor. LLM mode from the UI has not been exercised.
 | `migproto/memory/adapter.py`, `store.py` | Load run folders into the evidence database |
 | `migproto/memory/query.py` | Queries behind each page, including the Batches reader |
 
-Tests: `uv run pytest -q tests/memory`. These need no Docker or Postgres.
+Tests: `uv run pytest -q tests/memory tests/ui`. These need no Docker or Postgres.

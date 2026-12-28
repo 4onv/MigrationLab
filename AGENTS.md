@@ -41,15 +41,15 @@ Never expose these through prompts, tools, feedback or file access:
 
 - `proposals/scripted/`, `proposals/manual/`, `proposals/strict/`, `patches/`, and held-out scenarios
 - answers in `docs/cases/`, and `examples/` outcomes
-- results of the second judge and `scripts/prove_checks.py`, and the scores and cases in `docs/evals/`
+- results of the second judge and `scripts/evaluation/prove_checks.py`, and the scores and cases in `docs/evals/`
 
 ## Development rules
 
-- Before adding docs or tests, check the [repository layout guide](docs/README.md).
-- Extend `migproto/staged.py`, `checks.py` and `agents/loop.py`. Do not create competing runners or loops. Every plan runs through `runner_api.execute_plan`.
+- Before adding a module, script, doc or test, check the [repository layout guide](docs/README.md). Imports between packages go one way, as shown there.
+- Extend `migproto/runner/staged.py`, `migproto/runner/checks.py` and `migproto/agents/loop.py`. Do not create competing runners or loops. Every plan runs through `runner_api.execute_plan`.
 - Mandatory verification (`checks.MANDATORY_AFTER_DEPLOY`, preservation, column agreement, retirement gate, schema validation) stays in runner code. Agents may add tests, never remove or weaken them.
-- The dry run (`preflight.py`) informs agents and ranking. It never decides a verdict.
-- SQL runs only on `127.0.0.1` databases named `migproto_run_*`, never on a production database. The SQL guard in `db.py` is a denylist, not a security sandbox.
+- The dry run (`migproto/dry_run/`) informs agents and ranking. It never decides a verdict.
+- SQL runs only on `127.0.0.1` databases named `migproto_run_*`, never on a production database. The SQL guard in `migproto/core/db.py` is a denylist, not a security sandbox.
 - Change Saleor only through `patches/` (regenerate with `git format-patch pinned..<branch>`), following `vendor/saleor/AGENTS.md`. Never commit `vendor/`.
 - Never commit real keys. `saleor` and `admin@example.com` / `admin` are Saleor's local defaults, not credentials.
 - Before merging runner or loop changes, run `uv run pytest` and `uv run migproto agent-loop --proposals scripted`. Keep the path `setup` → `baseline` → `unsafe` → `agent-loop` working.
@@ -68,14 +68,14 @@ uv run migproto agent-loop --proposals scripted # no model needed, about 1 min
 uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]
 uv run migproto ui                              # http://127.0.0.1:8765/
 uv run pytest                                   # full suite; prerequisites, including the tickets environment, are in docs/release/v0.1.0/tiers.md
-uv run pytest -q --tier=cpu tests/agents tests/memory # no Docker or Postgres needed
+uv run pytest -q --tier=cpu tests/agents tests/memory tests/ui # no Docker or Postgres needed
 ```
 
 - **Live model:** set `MIGPROTO_LLM_MODEL` (required), `MIGPROTO_LLM_BASE_URL` and `MIGPROTO_LLM_API_KEY` in the process environment. `.env` is not loaded automatically.
 - **Do not export `UV_PROJECT_ENVIRONMENT`.** If it leaks into `uv run migproto`, uv syncs the runner's packages into Saleor's venv.
 - **Exit codes:** 0 `PASS` or `REPRODUCED`; 1 `FAIL` or `INCOMPLETE`; 2 `ERROR` or another execution holds the lock.
 - **Parallel workers** each need their own app ports, Redis database and `MIGPROTO_LOCK_PATH`; the batch scripts set these. Large strict runs take turns, because Postgres lives in a small memory disk.
-- **Run records** go to `runs/`, which git ignores. Promote one to a fixture with `scripts/export_example.py`.
+- **Run records** go to `runs/`, which git ignores. Promote one to a fixture with `scripts/export/export_example.py`.
 
 ## Where to look
 
@@ -83,6 +83,7 @@ uv run pytest -q --tier=cpu tests/agents tests/memory # no Docker or Postgres ne
 |---|---|
 | changing or running agent code, or choosing review settings | `migproto/agents/AGENTS.md` |
 | learning how the parts fit together | `docs/architecture.md` |
+| finding where a module, script or test belongs | `docs/README.md` |
 | changing a record, claim or summary format | `docs/contracts/README.md` |
 | comparing `solo` and `swarm`, or changing their rules | `docs/decisions/swarm.md` |
 | changing single-agent history or how revisions work | `docs/decisions/single-history.md` |

@@ -47,10 +47,10 @@ Keep existing behavior for wall timeout, server overrun, transport failure,
 an invalid initial response and absence of an eligible draft. Preserve earlier
 attempts in the result and never reuse them as recovery drafts.
 
-Add mocked coverage in `tests/agents/test_solo.py` for the three pilot paths,
+Add mocked coverage in `tests/agents/topologies/test_solo.py` for the three pilot paths,
 one execution at most, no eligible draft, and recovery after an earlier
 attempt. Cover refusal classification and unchanged hard stops in
-`tests/agents/test_budget_and_request.py` and `tests/agents/test_llm.py`.
+`tests/agents/client/test_budget_and_request.py` and `tests/agents/client/test_llm.py`.
 Run `uv run pytest` and `uv run migproto agent-loop --proposals scripted` before
 merging.
 

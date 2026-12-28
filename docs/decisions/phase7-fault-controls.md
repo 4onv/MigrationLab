@@ -22,7 +22,7 @@ The first error and the later errors of both saved drafts are identical to Phase
 | B minimal good: separate the duplicates, then lowercase | none | 12, then 0 |
 
 The good controls isolate one precondition. They are not valid merges and the dry run still flags
-them. The complete good plans in `tests/migrations/test_dry_run_merge.py` stay clean. A has 13 groups because
+them. The complete good plans in `tests/dry_run/test_dry_run_merge.py` stay clean. A has 13 groups because
 the dry run signs up one more customer before `retire_old`.
 
 ## First errors and cascades
@@ -45,7 +45,7 @@ All 29 Phase 5 planner replies, revalidated: 12 pass validation and need no retr
 9 were cut off, and 3 have several failing entries (2, 3 and 78; the last also fails another
 pre-check). This matches Phase 6. The two assembled drafts now parse, so their execution errors
 are outside that retry: it handles syntax errors only. All 26 guard tests in
-`tests/agents/test_solo_sql_retry.py` pass.
+`tests/agents/repair/test_solo_sql_retry.py` pass.
 
 ## What this supports
 
