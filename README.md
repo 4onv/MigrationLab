@@ -50,6 +50,12 @@ The [contributing guide](docs/guides/contributing.md) starts with a task that ne
 
 ## How it works
 
+![Architecture: an agent proposes a staged plan; a dry run on a separate database copy gives advice; the runner executes the plan with the old and new app on one shared throwaway database and decides; failed checks return to the agent; passing plans go to Saleor's own tests; every attempt is recorded](docs/images/architecture-current.svg)
+
+The diagram shows a model review of Saleor. A plan written by hand goes straight to the runner. Tickets has no second judge.
+
+The runner takes a plan through five stages:
+
 1. **Expand:** add the new structure beside the old one.
 2. **Backfill:** copy existing data and keep both places in sync.
 3. **Deploy:** start the new app while the old one is still running.

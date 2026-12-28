@@ -164,6 +164,12 @@ class TicketServer:
         if not self.alive():
             return
         try:
+            self._end_process()
+        finally:
+            self._wait_closed()
+
+    def _end_process(self) -> None:
+        try:
             self.proc.terminate()
             self.proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -173,6 +179,13 @@ class TicketServer:
             self.proc.kill()
             self.proc.wait(timeout=10)
             raise
+
+    def _wait_closed(self, timeout: float = 5) -> None:
+        """Windows can keep the port open briefly after the process ends. If it stays open, the
+        runner's own port check reports it."""
+        deadline = time.monotonic() + timeout
+        while _port_open(self.port) and time.monotonic() < deadline:
+            time.sleep(0.05)
 
     def alive(self) -> bool:
         """Whether the process this object started is running, whoever else holds the port."""

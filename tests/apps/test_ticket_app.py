@@ -174,6 +174,17 @@ def test_interrupted_stop_still_kills_the_server(server, monkeypatch):
     assert_stopped(server)
 
 
+def test_stop_waits_until_the_port_closes(server, monkeypatch):
+    """On Windows the port can stay open briefly after the process has ended."""
+    server.start()
+    real, answers = ticket_app._port_open, [True, True]
+    monkeypatch.setattr(ticket_app, "_port_open",
+                        lambda port: answers.pop() if answers else real(port))
+    server.stop()
+    assert not answers
+    assert_stopped(server)
+
+
 def test_server_that_ignores_terminate_is_killed(server, app, monkeypatch):
     app("stubborn")
     server.start()
