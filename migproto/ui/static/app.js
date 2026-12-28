@@ -186,9 +186,6 @@ const excerpt = (value, limit = 280) => {
 };
 const reviewUnavailableReason = (reason) => {
   const text = String(reason || "");
-  if (/fcntl|execution lock unavailable/i.test(text)) {
-    return "Live review requires Linux or macOS because the execution lock uses fcntl. Recorded replay remains available.";
-  }
   if (/controller not available/i.test(text)) {
     return "The live-review controller is not connected. Recorded replay remains available.";
   }

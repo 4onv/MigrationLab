@@ -14,8 +14,8 @@ Loose files here are the two launchers and two one-off tools: [count model param
 
 | Task | Entry points |
 | --- | --- |
-| Watch recorded runs | [Replay launcher](replay_examples.sh) opens the bundled examples in a read-only UI. |
-| Run a scripted Saleor review | [Quickstart](quickstart.sh) runs the local Saleor setup, baseline and scripted review without a model. |
+| Watch recorded runs | Use [`migproto replay`](../docs/guides/running.md#replay-recorded-runs) on any targeted platform. The [Bash launcher](replay_examples.sh) is the older POSIX reference and serves the same bundled examples read-only. |
+| Run a scripted Saleor review | [Quickstart](quickstart.sh) runs the local Saleor setup, baseline and scripted review without a model. Start Docker first. |
 | Check or score a migration | [Saleor judge](evaluation/saleor_judge.py) runs Saleor's regression tests. [Check controls](evaluation/prove_checks.py) exercises the project's own checks. [Rescore](evaluation/rescore_runs.py) and [replay candidates](evaluation/replay_candidates.py) work from recorded runs. |
 | Evaluate or compare runs | [Evaluation driver](evaluation/run_evals.py), [dry-run accuracy](evaluation/dry_run_accuracy.py) and [Phase 9 scorer](evaluation/score_phase9.py). Follow the [Phase 9 protocol](../docs/decisions/phase9-fixed-draft-pairs.md) for the offline gate and live approval requirements. |
 | Export evidence | [Example](export/export_example.py), [dataset](export/export_dataset.py), [demo runs](export/export_demo_runs.py) and [traces](export/export_traces.py). Use a fresh destination and review the data before sharing. |

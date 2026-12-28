@@ -2,7 +2,9 @@
 
 import ast
 import json
+import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -76,7 +78,10 @@ def app(tmp_path, monkeypatch):
     (tmp_path / "old").mkdir()
     (tmp_path / "old" / "manage.py").write_text(FAKE_MANAGE)
     monkeypatch.setattr(ticket_app, "APP_DIR", tmp_path)
-    monkeypatch.setattr(ticket_app, "VENV_PY", Path(sys.executable))
+    # The stand-in only needs the standard library. On Windows, launch it directly
+    # so the process under test is the server instead of a venv launcher.
+    python = sys._base_executable if os.name == "nt" else sys.executable
+    monkeypatch.setattr(ticket_app, "VENV_PY", Path(python))
     set_mode = (tmp_path / "old" / "mode").write_text
     set_mode("ok")
     return set_mode
@@ -172,10 +177,15 @@ def test_interrupted_stop_still_kills_the_server(server, monkeypatch):
 def test_server_that_ignores_terminate_is_killed(server, app, monkeypatch):
     app("stubborn")
     server.start()
+    if os.name == "nt":
+        # TerminateProcess cannot be ignored. Leave the server alive to exercise kill on timeout.
+        monkeypatch.setattr(server.proc, "terminate", lambda: None)
     wait = server.proc.wait
     monkeypatch.setattr(server.proc, "wait", lambda timeout: wait(timeout=min(timeout, 1)))
     server.stop()
     assert_stopped(server)
+    if os.name != "nt":
+        assert server.proc.returncode == -signal.SIGKILL
 
 
 def test_occupied_port_is_refused_and_left_alone(server):
@@ -196,7 +206,8 @@ def test_manage_returns_output_and_isolates_the_environment(app, tmp_path, monke
     assert seen["args"] == ["migrate", "tickets"]
     assert seen["env"]["TICKETS_DB_NAME"] == DB
     assert "leak" not in seen["env"].values()
-    assert "# exit=3" in log.read_text() and "café" in log.read_text()
+    logged = log.read_text(encoding="utf-8")
+    assert "# exit=3" in logged and "café" in logged
 
 
 def test_manage_timeout_and_missing_environment_are_explicit(app, tmp_path, monkeypatch):
@@ -248,7 +259,7 @@ def test_application_sources_parse_and_use_only_django_and_the_standard_library(
     allowed = {"settings", "tickets", "django"} | sys.stdlib_module_names
     for root in ("old", "new", "immediate"):
         for path in (ticket_app.APP_DIR / root).rglob("*.py"):
-            for node in ast.walk(ast.parse(path.read_text(), str(path))):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), str(path))):
                 names = []
                 if isinstance(node, ast.Import):
                     names = [a.name for a in node.names]

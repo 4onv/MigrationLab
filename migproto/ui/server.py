@@ -11,6 +11,8 @@ import json
 import os
 import re
 import threading
+from contextlib import ExitStack
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -173,15 +175,20 @@ def counterpart(runs_root, run_id: str, conn=None) -> dict | None:
     return {"run": profile, "counterparts": ready, "reason": reason}
 
 
-def make_handler(conn, lock, review: ReviewManager | None = None, runs_root=None, chat_answer=None):
+def make_handler(conn, lock, review: ReviewManager | None = None, runs_root=None, chat_answer=None,
+                 *, offline_chat=False):
     runs_root = Path(runs_root) if runs_root is not None else store.ROOT / "runs"
     from .chat import build_facts
-    if chat_answer is None:
+    if offline_chat:
+        from .chat import answer
+        chat_answer = partial(answer, allow_model=False)
+    elif chat_answer is None:
         from .chat import answer as chat_answer
 
     def availability():
         value = review.available() if review else {"ok": False, "reason": "controller not available"}
-        return {**value, "llm_available": bool(os.environ.get("MIGPROTO_LLM_MODEL"))}
+        return {**value, "llm_available": bool(not offline_chat
+                                              and os.environ.get("MIGPROTO_LLM_MODEL"))}
 
     def run_dir(run_id):
         if not run_id or not RUN_ID.match(run_id):
@@ -338,24 +345,39 @@ def make_handler(conn, lock, review: ReviewManager | None = None, runs_root=None
     return Handler
 
 
-def serve(host="127.0.0.1", port=8765, db=None, runs_root=None, read_only=False) -> None:
+class ReplayHTTPServer(ThreadingHTTPServer):
+    # Finish requests before closing the temporary SQLite connection. Incomplete HTTP
+    # requests time out, so an idle client cannot keep the server open after Ctrl+C.
+    daemon_threads = False
+
+    def get_request(self):
+        request, address = super().get_request()
+        request.settimeout(2)
+        return request, address
+
+
+def serve(host="127.0.0.1", port=8765, db=None, runs_root=None, read_only=False, *,
+          offline_chat=False) -> None:
     """`runs_root` (default runs/) is read for runs to ingest and for brev-batch-* records.
 
     `read_only` (public hosting): no ReviewManager, so nothing can start a review or record a
     decision; replay pages and evidence chat only."""
     runs_root = Path(runs_root) if runs_root is not None else store.ROOT / "runs"
-    conn = store.connect(db)
-    lock = threading.Lock()
-    ingested = store.ingest_all(conn, sources=(store.ROOT / "examples", runs_root))
-    review = None if read_only else ReviewManager(conn, lock, runs_root=runs_root)
-    server = ThreadingHTTPServer((host, port), make_handler(conn, lock, review, runs_root))
-    print(f"evidence store: {db or store.DEFAULT_DB} ({len(ingested)} runs ingested)")
-    avail = review.available() if review else {"ok": False, "reason": "read-only deployment"}
-    print(f"Run Review: {'available' if avail['ok'] else 'disabled: ' + avail['reason']}")
-    print(f"Replay Recorded Run: http://{host}:{port}/")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+    with ExitStack() as cleanup:
+        conn = store.connect(db)
+        if offline_chat and read_only:
+            cleanup.callback(conn.close)
+        lock = threading.Lock()
+        ingested = store.ingest_all(conn, sources=(store.ROOT / "examples", runs_root))
+        review = None if read_only else ReviewManager(conn, lock, runs_root=runs_root)
+        handler = make_handler(conn, lock, review, runs_root, offline_chat=offline_chat)
+        server_class = ReplayHTTPServer if offline_chat and read_only else ThreadingHTTPServer
+        server = cleanup.enter_context(server_class((host, port), handler))
+        print(f"evidence store: {db or store.DEFAULT_DB} ({len(ingested)} runs ingested)")
+        avail = review.available() if review else {"ok": False, "reason": "read-only deployment"}
+        print(f"Run Review: {'available' if avail['ok'] else 'disabled: ' + avail['reason']}")
+        print(f"Replay Recorded Run: http://{host}:{port}/", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

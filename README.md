@@ -15,19 +15,21 @@ Plans can be written by hand or by a language model. Only the runner decides pas
 **Replay recorded runs.** You need only [`uv`](https://docs.astral.sh/uv/). This runs no migration and calls no model.
 
 ```bash
-env -u UV_PROJECT_ENVIRONMENT uv sync --locked   # once; may download packages
-bash scripts/replay_examples.sh                  # Ctrl+C stops it; --port N picks another port
+env -u UV_PROJECT_ENVIRONMENT uv sync --locked                       # once, may download packages
+env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay       # Ctrl+C stops it, --port N picks another port
 ```
 
 Open http://127.0.0.1:8765/#/run/agent-repair-move-columns to see a failed attempt and its repair.
 
-**Run the tests without Docker or a database:**
+These commands are for Linux, macOS and WSL2. On native Windows, use the [PowerShell steps](docs/guides/running.md#native-windows). Linux is the verified reference. The others are targets we have not run yet, so [test reports](docs/guides/contributing.md#test-your-platform) are welcome. See [platform scope](docs/guides/running.md#platforms).
+
+**Run the tests without Docker or a database** (Windows has a [smaller set](docs/guides/running.md#native-windows)):
 
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 ```
 
-**Run a real migration on your machine.** Both options need Linux and Docker with Compose. Neither calls a model.
+**Run a real migration on your machine.** Both options need Linux and a running Docker with Compose. [WSL2](docs/guides/running.md#wsl2) is an untested target. Neither option calls a model.
 
 | | Tickets | Saleor |
 |---|---|---|
@@ -39,6 +41,10 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 | Second judge | None | Saleor's own tests, run separately |
 
 No other application, framework or database is supported.
+
+## How to contribute
+
+The [contributing guide](docs/guides/contributing.md) starts with a task that needs no installation and covers [CPU and memory profiling](docs/guides/contributing.md#profile-evidence-ingest-and-queries), [concurrency tests](docs/guides/contributing.md#pick-a-task), and [optional model resources](docs/guides/contributing.md#resources-to-investigate).
 
 ## How it works
 

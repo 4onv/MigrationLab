@@ -20,7 +20,7 @@ MARKERS = {
 }
 INTEGRATION_REQUIRES = ("postgres", "seed", "saleor", "tickets")
 REPLAY = {"tests/memory/test_adapter.py", "tests/ui/test_ui.py",
-          "tests/memory/test_replay_examples.py"}
+          "tests/memory/test_replay_examples.py", "tests/ui/test_portable_replay.py"}
 TIERS = {"unit": {"unit"}, "replay": {"replay"}, "cpu": {"unit", "replay"},
          "integration": {"integration"}, "local": {"local"},
          "all": {"unit", "replay", "integration", "local"}}
@@ -72,7 +72,7 @@ def missing(required, artifacts=()) -> list[str]:
                 for p in paths if not p.is_file()]
     if "tickets" in required and not ticket_app.VENV_PY.is_file():
         out.append(f"tickets: {ticket_app.VENV_PY} does not exist; run: uv venv --python 3.12 "
-                   "apps/tickets/.venv && uv pip install --python apps/tickets/.venv/bin/python "
+                   f'apps/tickets/.venv && uv pip install --python "{ticket_app.VENV_PY}" '
                    "-r apps/tickets/requirements.lock")
     return out + [f"local_artifacts: {p} does not exist; it is local and not in git"
                   for p in sorted(set(artifacts)) if not (ROOT / p).exists()]

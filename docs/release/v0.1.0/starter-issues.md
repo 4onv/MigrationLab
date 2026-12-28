@@ -2,7 +2,7 @@
 
 Status: draft, 2026-12-27. No issue has been opened. The gaps were found by reading the working tree, so recheck line numbers against the release commit.
 
-None of these needs a GPU, a model, Docker, Saleor or the Tickets environment. They leave out work already done or under way: the replay and quickstart scripts, export safety, model transport, database adapters, the Tickets example, the replay data format, test tiers and CPU CI.
+None of these needs a GPU or model. Issue 4 needs Docker and the Saleor setup on the target machine. The other issues use the runner's CPU test environment.
 
 The project supports two Django and PostgreSQL applications: Saleor, the reference implementation, and Tickets, a small staged-only example with no second judge. A third application is not a starter issue.
 
@@ -11,11 +11,13 @@ The project supports two Django and PostgreSQL applications: Saleor, the referen
 | 1 | [Explain the five recorded examples](#1-explain-the-five-recorded-examples) | `good first issue` | No |
 | 2 | [Label the run table for screen readers](#2-label-the-run-table-for-screen-readers) | `good first issue` | No |
 | 3 | [Test relative links in the docs](#3-test-relative-links-in-the-docs) | `good first issue` | No |
-| 4 | [Explain Docker failures in setup](#4-explain-docker-failures-in-setup) | `good first issue` | **Yes** |
+| 4 | [Verify first Saleor setup on macOS or WSL2](#4-verify-first-saleor-setup-on-macos-or-wsl2) | `good first issue` | No |
 | 5 | [Manage keyboard focus in the drawer and tour](#5-manage-keyboard-focus-in-the-drawer-and-tour) | `help wanted` | No |
 | 6 | [Make Langfuse an optional dependency](#6-make-langfuse-an-optional-dependency) | `help wanted` | Only if needed |
+| 7 | [Test execution lock contention and handoff](#7-test-execution-lock-contention-and-handoff) | `help wanted` | No |
+| 8 | [Profile evidence ingest and queries](#8-profile-evidence-ingest-and-queries) | `help wanted` | No |
 
-**Phase 9 hold.** Its source hashes cover every `migproto/**/*.py` file. Do not merge issue 4, or any Python change from issue 6, into the campaign checkout until Phase 9 is scored.
+**Phase 9 hold.** Its source hashes cover every `migproto/**/*.py` file. Do not merge Python changes from issue 6 into the campaign checkout until Phase 9 is scored.
 
 Before opening these, confirm that the test commands work in a fresh clone.
 
@@ -99,28 +101,30 @@ uv run --no-sync pytest -q tests/release/test_doc_links.py
 
 ---
 
-## 4. Explain Docker failures in setup
+## 4. Verify first Saleor setup on macOS or WSL2
 
 **Label:** `good first issue`
 
-**Problem.** `docker_ready` in `migproto/apps/saleor/setup_env.py:25` runs `docker info` directly. If Docker is not installed, `migproto setup` reports only a missing file. If Docker is stopped, setup tries to start the `docker-desktop` user service, which does not suit Docker Engine users, and can then wait about three minutes.
+**Problem.** Mocked tests cover the new Docker prerequisite messages. A first Saleor setup in a fresh checkout on macOS or inside WSL2 still needs manual verification.
 
 **Files**
 
-- `migproto/apps/saleor/setup_env.py`
-- `tests/apps/test_setup_env.py` (new)
+- [Running guide](../../guides/running.md)
 
 **Acceptance**
 
-- With no `docker` command, setup fails at once and says that Docker is missing.
-- If the `docker-desktop` service cannot be started, setup fails without the long wait and tells the user to start Docker.
-- A working Docker Desktop or Docker Engine setup behaves as before.
-- Setup never installs anything or uses `sudo`.
+- Use a fresh checkout on macOS or in a WSL2 Linux distribution. Use a Docker environment available for this check with the project's ports free. Leave existing containers and volumes alone.
+- Follow the prerequisites in the running guide, then verify that `uv run migproto setup` brings up the services and creates the Saleor checkout, worktrees and virtual environment. Record where the command stops if it fails.
+- Report the commit, OS and architecture, Docker and Compose versions, uv version and result. Record any prerequisite or instruction the guide missed, then update the guide with what the trial established.
+- Scope the report to the tested platform and to first setup. Baseline seeding, integration tests and native Windows setup are outside this issue.
 
-**Tests.** Replace `subprocess.run` and `time.sleep` with fakes. Cover a missing command, a service that cannot start, a service that becomes ready, and Docker already running. No test may call the real Docker.
+**Manual check**
 
 ```bash
-uv run --no-sync pytest -q tests/apps/test_setup_env.py
+docker info
+docker compose version
+uv run migproto setup
+docker compose ps
 ```
 
 ---
@@ -182,4 +186,42 @@ uv run --no-sync pytest -q tests/ui/test_ui.py
 ```bash
 uv run --no-sync pytest -q tests/agents/client/test_tracing.py
 uv run --no-sync pytest -q tests --tier=cpu
+```
+
+---
+
+## 7. Test execution lock contention and handoff
+
+`help wanted`
+
+`tests/core/test_lock.py` covers one competing process and recovery after a holder is killed. Add a CPU-tier test in that file for several independent contenders and an orderly handoff.
+
+**Acceptance**
+
+- Point every process at the same temporary `MIGPROTO_LOCK_PATH`. Have the holder signal after `execution_lock` has acquired the lock and written its owner metadata.
+- Release the contenders together using an event or barrier while the holder still has the lock. Verify that each gets `ExecutionBusy` with the holder's PID, command and run ID.
+- Let the holder exit the context normally. Have one contender retry and verify it can acquire the lock, publish its own owner metadata and clear that metadata when it releases the lock.
+- Use bounded waits and clean up all child processes even on failure. Synchronize through events or barriers without sleeps. Keep the change in the test file.
+
+```bash
+uv run --no-sync pytest -q --tier=cpu tests/core/test_lock.py
+```
+
+---
+
+## 8. Profile evidence ingest and queries
+
+`help wanted`
+
+Add an opt-in CPU benchmark to measure the cost of ingesting completed runs into SQLite and reading their evidence. Use `tests/memory/fixtures/owner2-synthetic-loop` as the workload and `tests/memory/test_owner2.py` as a guide to its expected results.
+
+**Acceptance**
+
+- Copy the synthetic fixture into uniquely named directories under a temporary runs directory at documented workload sizes. Use a fresh temporary SQLite database for each ingest trial and pass the temporary runs directory explicitly to `store.ingest_all`.
+- Profile `store.ingest_all` and `query.run_detail` separately. Report process CPU time and peak Python allocations in separate measurement passes, using `time.process_time` and `tracemalloc`. Keep fixture copying and database setup outside the measured operations.
+- Document the command and report workload size, repeat count, Python and SQLite versions, and results with units. Keep the benchmark opt-in and free of timing thresholds.
+- Check run and attempt counts, verdicts, scoped observation IDs, and both resolved and unresolved claim links. Scope the work to the benchmark and its instructions. Preserve the fixture, evidence semantics and query behavior.
+
+```bash
+uv run --no-sync pytest -q --tier=cpu tests/memory/test_owner2.py
 ```

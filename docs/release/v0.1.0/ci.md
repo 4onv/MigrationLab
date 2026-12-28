@@ -1,42 +1,42 @@
 # v0.1.0 CPU CI and dependency pins
 
-Status: draft, 2026-12-27. The workflow has been parsed locally. Running the jobs on GitHub is pending. The files are in `proposed/`, which GitHub does not read for workflows or Dependabot.
+Status: draft, 2026-12-28. The files are in `proposed/`. Activation and testing on GitHub-hosted runners are pending.
 
 | Draft | Purpose |
 |---|---|
-| [cpu.yml](proposed/.github/workflows/cpu.yml) | Tests and lint on every pull request |
+| [cpu.yml](proposed/.github/workflows/cpu.yml) | CPU test matrix and Linux lint on every pull request |
 | [dependabot.yml](proposed/.github/dependabot.yml) | Weekly update pull requests for uv packages and GitHub Actions |
 | [pyproject.toml.txt](proposed/pyproject.toml.txt) | Direct dependencies pinned to the versions in `uv.lock` |
 
 ## What the workflow does
 
-- Runs on `pull_request`, on GitHub-hosted Ubuntu, with a read-only token. It uses no secrets, Docker, database, model or GPU.
-- **Tests:** installs from `uv.lock` with `uv sync --locked`, which fails if the lock is out of date. Then it runs `pytest tests --tier=cpu`.
-- **Lint:** Ruff with only `E9,F63,F7,F82`, which cover syntax errors, some invalid comparisons and statements, and undefined names. It does not check style or formatting.
+- Pull requests use GitHub-hosted runners with a read-only token. Test jobs install pinned uv through pipx, sync from `uv.lock` with `uv sync --locked`, and run with `PYTHONUTF8=1`. They require no project secrets, Docker, database, model or GPU.
+- Ubuntu 24.04 and both macOS 15 architectures run the full CPU tier. Windows Server 2025 runs the seven portable CPU test modules enumerated in the workflow. Those cover execution locking, setup diagnostics, the Tickets process stand-in, evidence and replay, the review controller, and compatible model transport. POSIX shell suites are exercised by the full CPU tier. [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+- The Ubuntu lint job runs Ruff rules `E9,F63,F7,F82` for syntax errors, invalid comparisons and statements, and undefined names.
 
 ## Test tiers
 
-The `--tier` option comes from [tests/conftest.py](../../../tests/conftest.py), which was uncommitted work in progress when this was written. If its names change, update the workflow.
+The `--tier` option and prerequisite checks come from [tests/conftest.py](../../../tests/conftest.py).
 
 | Tier | Contents | In CI |
 |---|---|---|
-| `unit` | Tests with no service or local-file marker | Yes |
-| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` in `tests/ui/` | Yes |
-| `integration` | Marked `postgres`, `seed` or `saleor` | No |
+| `unit` | Tests with no service or local-file marker | Full on Ubuntu and macOS, selected modules on Windows |
+| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` and `test_portable_replay.py` in `tests/ui/` | Full on Ubuntu and macOS, portable replay on Windows |
+| `integration` | Marked `postgres`, `seed`, `saleor` or `tickets` | No |
 | `local` | Marked `local_artifacts`: files that are not in Git | No |
 
 - `cpu` means `unit` plus `replay`.
-- **Any skip fails the run.** Tests declare what they need with a marker instead of skipping. The local tier checker passed all 17 cases, including unexpected skips and simulated missing prerequisites.
-- The command matches the one in [tiers.md](tiers.md), which was still being written. The workflow also names `tests` explicitly and omits `-q`.
+- **Any skip or xfail fails the run.** Tests declare what they need with a marker. The local tier checker passed all 18 cases, including unexpected skips and simulated missing prerequisites.
+- The full CPU command follows [tiers.md](tiers.md) and names `tests` explicitly. The Windows command lists each selected module.
 
-Both jobs pin the same verified commit. [actions/checkout commit](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd)
+The jobs pin the same checkout commit. [actions/checkout commit](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd)
 
 ## Before activating
 
-1. Commit the test markers and `tests/conftest.py`. Confirm that `uv run pytest tests --tier=cpu` passes in a fresh clone with no services.
+1. Confirm that `uv run pytest tests --tier=cpu` passes in a fresh clone with no services.
 2. Confirm the tool versions in the clean checkout. uv 0.9.26 is the version that created the local `.venv`. Ruff 0.14.0 was fetched and the exact lint command passed locally. GitHub-hosted execution remains pending.
 3. Move `cpu.yml` and `dependabot.yml` to the root `.github/`, and remove their draft comments.
-4. Open a test pull request with a deliberate failure and confirm that both jobs report it. Only then make them required checks, as described in the [hardening checklist](hardening.md#3-protected-main).
+4. Run a test pull request on all four runners. Confirm that the CPU and lint checks report deliberate failures before making them required. Follow the [hardening checklist](hardening.md#3-protected-main).
 
 ## Adopting the exact pins
 
@@ -69,7 +69,7 @@ This leaves a gap: the workflow does not check JavaScript, and the UI tests do n
 
 ## Manual integration
 
-Integration tests need Docker, Postgres, the seed database and Saleor. Run them on a trusted local machine, only for code you have reviewed, and never during a live experiment that uses the same database.
+The full integration tier needs Docker, Postgres, the seed database, Saleor and the separate Tickets environment. Follow the [Tickets setup instructions](../../guides/running.md#tickets). Run integration tests on a trusted local machine, only for code you have reviewed, and never during a live experiment that uses the same database.
 
 ```bash
 uv run migproto setup
@@ -78,7 +78,7 @@ uv run pytest tests --tier=integration
 uv run migproto agent-loop --proposals scripted
 ```
 
-The integration tier stops before running any test if Postgres, the seed or Saleor is missing, and names what is missing. Report the commit, the counts per tier, and any tier that was not run. A green CPU check says nothing about integration.
+The integration tier checks its prerequisites before running and names any that are missing. Report the commit, the counts per tier, and any tier that was not run.
 
 Never attach a laptop, database host or cluster node as a runner for pull requests.
 

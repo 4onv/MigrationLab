@@ -16,14 +16,14 @@ No service, secret, Docker or Saleor checkout is needed. Leave `UV_PROJECT_ENVIR
 
 | `--tier` | Contains | Needs | Tests |
 |---|---|---|---|
-| `unit` | Every test without a marker below | Python environment | 1,267 |
-| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` in `tests/ui/` | Same | 59 |
-| `cpu` | `unit` and `replay` | Same | 1,326 |
+| `unit` | Every test without a marker below | Python environment | 1,280 |
+| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` and `test_portable_replay.py` in `tests/ui/` | Same | 70 |
+| `cpu` | `unit` and `replay` | Same | 1,350 |
 | `integration` | Tests marked `postgres`, `seed`, `saleor` or `tickets` | All four, on a trusted local machine | 184 |
 | `local` | Tests marked `local_artifacts` | Saved Phase 5 runs that are not in git. One test also needs Saleor | 5 |
-| `all` (default) | Everything | Everything above | 1,515 |
+| `all` (default) | Everything | Everything above | 1,539 |
 
-Counts describe a fresh checkout of `b1747e9` with the uncommitted working changes overlaid on 2026-12-27. The final release commit remains undecided. Every run prints its own counts and the tiers it did not run.
+Counts come from the clean Linux snapshot at `9905e40` with portability changes overlaid on 2026-12-28. Every run prints its own counts and deselected tiers. [Verification details](../../decisions/adaptive-migration-review.md#portability-verification-2026-12-28)
 
 ## Rules
 

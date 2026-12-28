@@ -561,12 +561,16 @@ SCHEMA = {"name": "evidence_chat", "strict": True, "schema": {"type": "object",
           "additionalProperties": False}}
 
 
-def answer(question: str, conn=None, runs_root=None, llm=None, *, facts=None) -> dict:
+def answer(question: str, conn=None, runs_root=None, llm=None, *, facts=None,
+           allow_model=True) -> dict:
     facts = facts if facts is not None else build_facts(question, conn, Path(runs_root))
     ids = facts.get("record_ids", {})
     allowed = set(ids.get("run_ids", [])) | set(ids.get("observation_ids", []))
     transcript = []
-    configured = bool(os.environ.get("MIGPROTO_LLM_BASE_URL") and os.environ.get("MIGPROTO_LLM_MODEL"))
+    configured = bool(allow_model and os.environ.get("MIGPROTO_LLM_BASE_URL")
+                      and os.environ.get("MIGPROTO_LLM_MODEL"))
+    if not allow_model:
+        llm = None
     model = endpoint = None
     if llm is None and configured:
         budget_mod = importlib.import_module("migproto.agents.client.budget")

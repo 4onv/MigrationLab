@@ -1,6 +1,13 @@
 import os
 from pathlib import Path
 
+
+def venv_python(venv: Path) -> Path:
+    if os.name == "nt":
+        return venv / "Scripts" / "python.exe"
+    return venv / "bin" / "python"
+
+
 ROOT = Path(__file__).resolve().parents[2]
 VENDOR = ROOT / "vendor"
 RUNS = ROOT / "runs"
@@ -11,7 +18,7 @@ SALEOR_REPO = "https://github.com/saleor/saleor"
 SALEOR_COMMIT = "0c0e2697cc72aa999f7786ae8aeda7665bd4285f"
 SALEOR_CLONE = VENDOR / "saleor"
 VENV = VENDOR / "venv"
-VENV_PY = VENV / "bin" / "python"
+VENV_PY = venv_python(VENV)
 
 WORKTREES = {
     "old": VENDOR / "wt-old",

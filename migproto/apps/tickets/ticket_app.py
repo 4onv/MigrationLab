@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ...core import db
-from ...core.config import PG_HOST, PG_PASSWORD, PG_PORT, PG_USER, ROOT
+from ...core.config import PG_HOST, PG_PASSWORD, PG_PORT, PG_USER, ROOT, venv_python
 
 APP_DIR = ROOT / "apps" / "tickets"
-VENV_PY = APP_DIR / ".venv" / "bin" / "python"
+VENV_PY = venv_python(APP_DIR / ".venv")
 # Source directories of each version. The first holds manage.py; later ones are overlays.
 SOURCES = {
     "tickets-old": ("old",),
@@ -31,7 +31,7 @@ FIELDS = {"tickets-old": "memo", "tickets-new": "internal_memo",
           "tickets-immediate": "internal_memo"}
 SEED_MEMOS = ("Call back on Monday", None, "", "Zürich ☕ 東京", "first line\nsecond line",
               "  padded  ", "it's \"quoted\" \\ 100%", "Refund approved")
-KEPT_ENV = ("PATH", "HOME", "LANG", "TMPDIR")
+KEPT_ENV = ("PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT")
 
 
 class TicketError(RuntimeError):
