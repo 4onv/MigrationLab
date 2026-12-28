@@ -104,6 +104,20 @@ const MARKS = { PASS: "✓", FAIL: "✗", REFUSED: "⊘", ERROR: "!", SKIP: "–
 const isBad = (x) => ["FAIL", "REFUSED", "ERROR"].includes(kindOf(x));
 const countsText = (c) => c ? Object.entries(c).map(([k, n]) => `${n} ${esc(k)}`).join(" · ") : "";
 
+// The application as the runner recorded it. Older records do not say, so it stays unknown.
+const APP_NAMES = {saleor: "Saleor", tickets: "Tickets"};
+const appTitle = (run) => {
+  const id = run.meta?.app_id;
+  return id == null ? null : Object.hasOwn(APP_NAMES, id) ? APP_NAMES[id] : String(id);
+};
+const isOtherApp = (run) => run.meta?.app_id != null && run.meta.app_id !== "saleor";
+const appStack = (run) => appTitle(run) ? `Old ${appTitle(run)} + New ${appTitle(run)} + PostgreSQL` : "Old app + New app + PostgreSQL";
+function appBadges(run) {
+  const judge = isOtherApp(run)
+    ? ` <span class="badge" title="Only this project's runner and checks judged this run. It is not a Saleor result.">${run.meta.verdict === "PASS" ? "Runner PASS, no second judge" : "no second judge"}</span>` : "";
+  return `<span class="badge">application: ${val(appTitle(run))}</span>${judge}`;
+}
+
 function typeBadges(run) {
   const m = run.meta || {};
   const source = run.source_kind === "fixture" ? "recorded fixture" : "local run";
@@ -112,7 +126,7 @@ function typeBadges(run) {
   else if (m.model) model = `<span class="badge">live: ${esc(m.model)}</span>`;
   else model = `<span class="badge">scripted, no model</span>`;
   const v1 = (m.contract_version || "").endsWith("/v1") ? ` <span class="badge">v1 scope</span>` : "";
-  return `<span class="badge">${source}</span> ${model}${v1}`;
+  return `<span class="badge">${source}</span> ${appBadges(run)} ${model}${v1}`;
 }
 
 function kv(rows) {
@@ -255,9 +269,9 @@ async function pageRuns() {
   const rows = runs.map((d) => {
     const search = `${d.run_id} ${d.verdict || ""} ${d.source_kind} ${d.model || "scripted"}`.toLowerCase();
     return `<tr class="link run-row" data-href="#/run/${enc(d.run_id)}" data-search="${esc(search)}" data-verdict="${esc(d.verdict || "")}" data-kind="${esc(d.source_kind)}">
-      <td><input type="checkbox" class="pick" value="${esc(d.run_id)}" aria-label="select for compare"></td>
+      <td><input type="checkbox" class="pick" value="${esc(d.run_id)}" aria-label="select for compare" ${isOtherApp({meta: d}) ? `disabled title="Comparisons cover Saleor reviews only"` : ""}></td>
       <td><a href="#/run/${enc(d.run_id)}"><strong>${esc(d.run_id)}</strong></a><small class="cell-sub">${d.attempt_count} attempt${d.attempt_count === 1 ? "" : "s"}</small></td>
-      <td>${verdictBadge(d.verdict)}</td><td>${typeBadges({source_kind: d.source_kind, meta: {model: d.model}})}</td>
+      <td>${verdictBadge(d.verdict)}</td><td>${typeBadges({source_kind: d.source_kind, meta: {model: d.model, app_id: d.app_id, verdict: d.verdict}})}</td>
       <td>${d.elapsed_s == null ? "—" : `${nr(d.elapsed_s)} s`}</td><td>${d.checks_total ?? "—"}</td><td>${d.checks_failed ?? "—"}</td><td><a class="open-run-link" href="#/run/${enc(d.run_id)}">Open <b aria-hidden="true">→</b></a></td></tr>`;
   }).join("");
   const outcomeCounts = runs.reduce((counts, run) => ({...counts, [run.verdict || "unknown"]: (counts[run.verdict || "unknown"] || 0) + 1}), {});
@@ -309,7 +323,7 @@ function replayMarkup(run, steps, index) {
     <section class="replay-grid"><div class="system-map">
       <div class="map-title"><span>Agent workflow</span><small>Step ${index + 1} of ${steps.length}</small></div>
       <div class="agent-lane">${["investigator", "planner", "tester"].map((a) => `<div class="agent-node ${step.actor === a ? "active" : ""}"><span>${a[0].toUpperCase()}</span><strong>${a[0].toUpperCase() + a.slice(1)}</strong><small>${a === "investigator" ? "code context" : a === "planner" ? "migration plan" : "test strategy"}</small></div>`).join('<span class="connector">&#8594;</span>')}</div>
-      <div class="runner-node ${step.actor === "runner" ? "active" : ""}"><span>R</span><div><strong>Deterministic runner</strong><small>Old Saleor + New Saleor + PostgreSQL</small></div><b>source of truth</b></div>
+      <div class="runner-node ${step.actor === "runner" ? "active" : ""}"><span>R</span><div><strong>Deterministic runner</strong><small>${esc(appStack(run))}</small></div><b>source of truth</b></div>
       <div class="schema-strip"><span>old app</span><i></i><span>shared database</span><i></i><span>new app</span></div>
     </div><div class="replay-focus ${esc(step.kind)}"><span class="actor-chip">${esc(actorLabel)}</span><h2>${esc(step.title)}</h2><p>${esc(step.detail)}</p>
       ${step.kind === "failure" ? `<div class="failure-callout">Evidence stopped unsafe contract execution.</div>` : ""}${step.kind === "success" ? `<div class="success-callout">All recorded final-attempt checks passed.</div>` : ""}</div></section>
@@ -771,6 +785,10 @@ async function pageCompare(a, b) {
   const [left, right, leftContext, rightContext, leftTools, rightTools] = await Promise.all([
     getRun(a), getRun(b), counterpartFor(a), counterpartFor(b), runTools(a), runTools(b),
   ]);
+  if (isOtherApp(left) || isOtherApp(right)) {
+    return `<h1>These runs are not compared</h1><p>Comparisons cover Saleor reviews only. Open each run on its own:</p><ul>${[left, right].map((run) =>
+      `<li><a href="#/run/${enc(run.run_id)}">${esc(run.run_id)}</a> ${appBadges(run)}</li>`).join("")}</ul>`;
+  }
   const leftBest = closest(left.attempts), rightBest = closest(right.attempts);
   const shared = [...new Set((leftBest?.failed || []).filter((name) => (rightBest?.failed || []).includes(name)))];
   const result = left.meta?.verdict === "PASS" || right.meta?.verdict === "PASS"
@@ -1177,10 +1195,11 @@ function scheduleBatchPoll() {
 }
 
 async function route() {
-  const parts = routeParts();
+  const parts = location.hash ? routeParts() : ["story"];
   const view = $("#view");
   clearTimeout(state.batchPoll);
   const activeNav = !parts.length ? "runs"
+    : parts[0] === "story" ? "story"
     : parts[0] === "review" ? "new-review"
     : parts[0] === "jobs" ? "jobs"
     : parts[0] === "ask" ? "ask"
@@ -1199,6 +1218,7 @@ async function route() {
   try {
     let html;
     if (!parts.length) html = await pageRuns();
+    else if (parts[0] === "story") html = await pageStory(parts[1]);
     else if (parts[0] === "ask" && parts.length === 1) html = pageAsk();
     else if (parts[0] === "activities" && parts.length <= 2) html = await pageActivities(parts[1]);
     else if (parts[0] === "demo" && parts.length === 2) html = await pageDemo(parts[1]);

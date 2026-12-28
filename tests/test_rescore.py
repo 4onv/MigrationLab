@@ -66,18 +66,11 @@ SAFE = "ALTER TABLE account_user ADD CONSTRAINT len CHECK (char_length(note) <= 
 NOOP = "COMMENT ON COLUMN account_user.note IS 'unchanged'"
 
 
+@pytest.mark.seed
 @pytest.mark.parametrize("sql,finished", [
     (SAFE, True), (NOOP, False), (SAFE.replace("255", "299"), False),
     (SAFE.replace("255", "100"), False)])
 def test_shorten_note_is_finished_only_if_the_limit_is_enforced(tmp_path, sql, finished):
-    from migproto import db
-    from migproto.config import SEED_DB
-    try:
-        ready = db.exists(SEED_DB)
-    except Exception:
-        ready = False
-    if not ready:
-        pytest.skip("needs the seeded local Postgres")
     row = _run(tmp_path, "r1", "shorten-note", "PASS", "staged_rollout", [["note"]])
     summary = tmp_path / "r1" / "summary.json"
     summary.write_text(json.dumps({**json.loads(summary.read_text()),

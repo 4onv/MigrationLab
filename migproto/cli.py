@@ -54,16 +54,31 @@ def cmd_unsafe(args) -> int:
 
 
 def cmd_staged(args) -> int:
-    from . import plans, runner_api
+    from . import plans, runner_api, scenarios
+    from .config import PROPOSALS
+
     def go(log):
-        plan = plans.load(args.plan)
-        tests = plans.load(args.tests) if args.tests else None
+        scenario = getattr(args, "scenario", None)
+        sc = scenarios.get_staged(scenario)
+        if sc.app_id != "saleor" and not all((args.plan, args.tests, args.provenance)):
+            raise ValueError(f"staged scenario {sc.id} requires --plan, --tests and --provenance")
+        rows = getattr(args, "rows", 0)
+        if rows is None:   # not given: only Saleor has strict checks that use it
+            rows = 100_000 if sc.app_id == "saleor" else 0
+        plan_path = str(PROPOSALS / "scripted" / "plan_v2.json") if args.plan is None else args.plan
+        tests_path = str(PROPOSALS / "scripted" / "tester.json") if args.tests is None else args.tests
+        provenance = "scripted" if args.provenance is None else args.provenance
+        plan = plans.load(plan_path)
+        tests = plans.load(tests_path) if tests_path else None
+        if sc.app_id != "saleor" and (
+                not isinstance(tests, dict) or not isinstance(tests.get("checks"), list)):
+            raise ValueError(f"staged scenario {sc.id} requires --tests with a checks list")
         report = runner_api.execute_plan(
-            plan, run_context=runner_api.RunContext(log, provenance=args.provenance,
+            plan, run_context=runner_api.RunContext(log, provenance=provenance,
                                                     keep_db=getattr(args, "keep_db", False)),
-            extra_tests=tests, scenario=getattr(args, "scenario", None),
+            extra_tests=tests, scenario=scenario,
             strict=getattr(args, "strict", False),
-            rows=getattr(args, "rows", 0), seed=getattr(args, "seed", 0))
+            rows=rows, seed=getattr(args, "seed", 0))
         result = report.as_dict()
         result["runner_verdict"] = result.pop("verdict")
         return result
@@ -102,8 +117,6 @@ def cmd_ui(args) -> int:
 
 
 def main(argv=None) -> int:
-    from .config import PROPOSALS
-
     p = argparse.ArgumentParser(prog="migproto", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("setup", help="start services, clone pinned Saleor, worktrees, venv")
@@ -116,18 +129,18 @@ def main(argv=None) -> int:
     b.add_argument("--seed-limit", type=int, help="olist: first N customers (default: all)")
     sub.add_parser("unsafe", help="reproduce old-app breakage from an immediate column rename")
     s = sub.add_parser("staged", help="execute one staged migration plan with compatibility checks")
-    s.add_argument("--plan", default=str(PROPOSALS / "scripted" / "plan_v2.json"))
-    s.add_argument("--tests", default=str(PROPOSALS / "scripted" / "tester.json"))
-    s.add_argument("--provenance", default="scripted")
+    s.add_argument("--plan", help="migration plan JSON (required for Tickets)")
+    s.add_argument("--tests", help="additional checks JSON (required for Tickets)")
+    s.add_argument("--provenance", help="plan provenance (required for Tickets)")
     s.add_argument("--scenario", default="rename-note",
                    help="schema change under review (see migproto/scenarios.py)")
     s.add_argument("--strict", action="store_true",
                    help="also run the strict checks of docs/cases/rename-note.md")
     s.add_argument("--seed", type=int, default=0,
                    help="with --strict: varies the synthetic notes and requests")
-    s.add_argument("--rows", type=int, default=100_000,
+    s.add_argument("--rows", type=int,
                    help="with --strict: synthetic customers added for the traffic checks "
-                        "(0: no traffic)")
+                        "(default 100000; 0: no traffic)")
     s.add_argument("--keep-db", action="store_true",
                    help="keep the migproto_run_* database after the run, for inspection "
                         "(drop it by hand afterwards)")

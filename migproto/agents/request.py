@@ -79,6 +79,12 @@ def load_review_request(value: str | Path | dict | None, source: str,
         sc = scenarios.get(request["scenario"])
     except (KeyError, TypeError) as exc:
         raise ValueError(f"review request scenario: {exc}") from exc
+    target = request.get("target", {})
+    if not isinstance(target, dict):
+        raise ValueError("review request target must be a JSON object")
+    if "app" in target and target["app"] != sc.app_id:
+        raise ValueError(f"review request target.app={target['app']!r} contradicts "
+                         f"scenario {sc.id} ({sc.app_id!r})")
     if "change" not in request:
         request["change"] = {**deepcopy(sc.change), "intentionally_introduced": True}
     if request.get("contract_version", CONTRACT_VERSION) != CONTRACT_VERSION:

@@ -17,9 +17,11 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import diagnosis
+from . import adapter, diagnosis
 
 APP_ORDER = ["old", "new-staged", "new-unsafe"]
+# Applications that may enter Saleor comparisons. Records older than `app_id` carry None.
+SALEOR_OR_UNKNOWN = (None, "saleor")
 BATCH_PREFIX = "brev-batch-"
 BATCH_VERDICTS = ("PASS", "FAIL", "INCOMPLETE", "ERROR")
 # A batch without DONE whose supervisor.log has not changed for this long is "stopped"
@@ -101,18 +103,16 @@ def check_history(conn, check_name) -> list[dict]:
             for o in query_observations(conn, check_name=check_name)]
 
 
-def evidence_for_claim(conn, claim_id) -> list[dict]:
-    return [_observation(conn, row) for row in conn.execute(
-        "SELECT o.* FROM claim_evidence ce JOIN observations o USING (observation_id) "
-        "WHERE ce.claim_id = ? ORDER BY o.seq", (claim_id,))]
-
-
 def list_runs(conn) -> list[dict]:
     # Keep the library route lightweight. The UI used to request full run_detail() for every
     # row just to display these two counts, which meant 100+ HTTP requests for a real batch.
     rows = conn.execute(
         "SELECT r.run_id, r.source_kind, r.command, r.verdict, r.elapsed_s, r.checks_total, "
         "r.provenance, r.model, "
+        # Runs stored before app_id was indexed have no such key; their summary may record it.
+        "CASE WHEN json_type(r.meta_json, '$.app_id') IS NULL "
+        " THEN json_extract(r.summary_json, '$.app_id') "
+        " ELSE json_extract(r.meta_json, '$.app_id') END AS app_id, "
         "(SELECT COUNT(*) FROM attempts a WHERE a.run_id = r.run_id) AS attempt_count, "
         "(SELECT COUNT(*) FROM observations o WHERE o.run_id = r.run_id "
         " AND o.status = 'FAIL') AS checks_failed "
@@ -147,6 +147,11 @@ def run_detail(conn, run_id) -> dict | None:
     if not run:
         return None
     run = dict(run)
+    notes = [_obj(e["raw_json"]) for e in conn.execute(
+        "SELECT raw_json FROM events WHERE run_id = ? AND kind IN ('observation', 'scenario') "
+        "ORDER BY seq", (run_id,))]
+    # Read from the stored events, so runs ingested before app_id was indexed show it too.
+    app_id = adapter.recorded_app_id(notes, _obj(run["summary_json"]))
     attempts = []
     for a in conn.execute("SELECT * FROM attempts WHERE run_id = ? ORDER BY attempt", (run_id,)):
         a = dict(a)
@@ -164,21 +169,18 @@ def run_detail(conn, run_id) -> dict | None:
             "WHERE attempt_id = ?", (aid,)).fetchone()
         a["checks_total"], a["checks_failed"] = counts["total"], counts["failed"] or 0
         a["outcome_counts"] = outcome_counts(conn, aid)
-        a["failures"] = [diagnosis.explain(o) for o in
+        a["failures"] = [diagnosis.explain(o, app_id) for o in
                          query_observations(conn, attempt_id=aid, status="FAIL")]
         a["claims"] = _claims(conn, "attempt_id = ?", (aid,))
         attempts.append(a)
     unattached_claims = _claims(conn, "run_id = ? AND attempt_id IS NULL", (run_id,))
-    notes = [_obj(e["raw_json"]) for e in conn.execute(
-        "SELECT raw_json FROM events WHERE run_id = ? AND kind IN ('observation', 'scenario') "
-        "ORDER BY seq", (run_id,))]
     retrievals = [_obj(e["raw_json"]) for e in conn.execute(
         "SELECT raw_json FROM events WHERE run_id = ? AND kind = 'retrieval' ORDER BY seq",
         (run_id,))]
     return {
         "run_id": run_id,
         "source_kind": run["source_kind"],
-        "meta": _obj(run["meta_json"]),
+        "meta": {**(_obj(run["meta_json"]) or {}), "app_id": app_id},
         "summary": _obj(run["summary_json"]),
         "manifest": _obj(run["manifest_json"]),
         "attempts": attempts,
@@ -477,13 +479,16 @@ def _batch_run(rec: dict, runs_root: Path, stamps: set[str], stored: set[str],
     if not (isinstance(url, str) and url.startswith(("https://", "http://"))):
         url = None
     scenario = _first(rec.get("scenario"), s.get("scenario"))
+    app_id = _first(s.get("app_id"), rec.get("app_id"))
     infra = _is_infra(run_id, stamps)
-    target = None if infra else target_of(scenario)
+    # Expected verdicts are Saleor's; another application is never scored against them.
+    target = None if infra or app_id not in SALEOR_OR_UNKNOWN else target_of(scenario)
     return {
         "status": "finished",
         "n": rec.get("n"),
         "run_id": run_id,
         "scenario": scenario,
+        "app_id": app_id,
         "topology": _first(s.get("topology"), rec.get("topology")),
         "verdict": _first(s.get("verdict"), rec.get("verdict")),
         "verdict_source": "summary.json" if s.get("verdict") else "runs.jsonl",
@@ -690,6 +695,7 @@ def topology_comparison(runs_root, conn=None) -> dict:
             row for row in batch["runs"]
             if not row["infrastructure_failure"]
             and row["scenario"] == "rename-note"
+            and row["app_id"] in SALEOR_OR_UNKNOWN
             and row["topology"] in {"roles", "single"}
         )
 
@@ -740,6 +746,8 @@ def scenario_activity_overview(conn) -> dict:
             continue
         totals = summary.get("agent_totals") or {}
         meta = _obj(row["meta_json"]) or {}
+        if _first(summary.get("app_id"), meta.get("app_id")) not in SALEOR_OR_UNKNOWN:
+            continue  # these are Saleor reviews; another application's run is opened directly
         source_tags = ((meta.get("request") or {}).get("source_tags") or [])
         if "human-assisted" in source_tags:
             # A human-assisted revision is useful on its own job page, but is not an

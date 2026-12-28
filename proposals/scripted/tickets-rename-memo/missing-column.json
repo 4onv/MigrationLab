@@ -1,0 +1,31 @@
+{
+  "plan_id": "tickets-missing-column",
+  "summary": "Rename away the required old column during expand.",
+  "stages": [
+    {
+      "id": "expand",
+      "kind": "sql",
+      "phase": "expand",
+      "sql": [
+        "ALTER TABLE tickets_ticket RENAME COLUMN memo TO missing_memo"
+      ]
+    },
+    {
+      "id": "deploy_new",
+      "kind": "deploy_new",
+      "migration": "state_only"
+    },
+    {
+      "id": "retire_old",
+      "kind": "retire_old"
+    },
+    {
+      "id": "contract",
+      "kind": "sql",
+      "phase": "contract",
+      "sql": [
+        "ALTER TABLE tickets_ticket DROP COLUMN missing_memo"
+      ]
+    }
+  ]
+}

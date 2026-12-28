@@ -14,6 +14,7 @@ from pathlib import Path
 
 OUTCOMES = {   # one plain name for each way a reply can turn out
     "ok": "Usable plan",
+    "context_request": "Asked for context",   # valid, but not a plan
     "sql_does_not_parse": "SQL does not parse",
     "over_size_limit": "Over the size limit",
     "breaks_plan_rule": "Breaks a plan rule",
@@ -28,6 +29,8 @@ SCORES = {   # name: (what it asks, "higher"/"lower" is better, or None)
     "first_plan_passed": ("Did the first plan the runner executed pass?", "higher"),
     "plans_run": ("How many plans the runner executed", "lower"),
     "usable_first_replies": ("Share of requests whose first reply was a usable plan", "higher"),
+    "context_lookups": ("Failure-context lookups the runner answered (unknown when not enabled)",
+                        None),
     "clean_first_plans": ("Share of first-round plans with a clean dry run, before any fix",
                           "higher"),
     "dry_run_missed": ("Executed plans with a clean dry run that the runner then failed",
@@ -44,7 +47,7 @@ ROLE = re.compile(r"(?P<role>[a-z]+)(?:-(?P<round>\d+))?(?:-(?P<planner>\d+))?"
 def outcome(call: dict) -> str:
     """Why this reply was or was not usable. Server faults are kept apart from the model's."""
     if call.get("schema_valid"):
-        return "ok"
+        return "context_request" if call.get("context_request") else "ok"
     error = call.get("error") or ""
     if error.startswith(("request failed", "HTTP ")):
         return "server_fault"
@@ -125,6 +128,13 @@ def _time(text: str) -> float:
     return dt.datetime.fromisoformat(text).timestamp()
 
 
+def _app_id(events: list[dict], summary: dict):
+    """The recorded application, None when unknown. Any value other than Saleor wins."""
+    found = [e.get("app_id") for e in events if e["kind"] in ("agent_config", "scenario")]
+    found = [v for v in (*found, summary.get("app_id")) if v is not None]
+    return next((v for v in found if v != "saleor"), found[0] if found else None)
+
+
 def read_review(run: Path) -> dict:
     events = [json.loads(line) for line in (run / "events.jsonl").read_text().splitlines()]
     summary = _json(run / "summary.json") or {}
@@ -145,7 +155,7 @@ def read_review(run: Path) -> dict:
                                 failed_checks=e.get("failed") or [],
                                 kinds=failure_kinds(e.get("failed") or []))
     return {
-        "run_id": run.name, "model": config.get("model"),
+        "run_id": run.name, "app_id": _app_id(events, summary), "model": config.get("model"),
         "topology": config.get("topology"),
         "scenario": summary.get("scenario") or config.get("scenario") or "rename-note",
         "verdict": summary.get("verdict"), "reason": summary.get("reason"),
@@ -156,8 +166,11 @@ def read_review(run: Path) -> dict:
             "swarm_version", "swarm_size", "strict_rows",
             "dry_run_facts", "dry_run_fixes", "dry_run_contract_writes", "dry_run_customer_events", "dry_run_move_locks", "dry_run_diagnose",
             "solo_repair_fallback", "solo_sql_retry",
+            "solo_failure_context", "solo_failure_context_version",
             "schema_profile", "state_goal", "repeat_notice",
             "temperature", "serving_version", "serving_flags")},
+        "context_lookups": sum(e["kind"] == "tool" and e.get("name") == "inspect_failed_sql"
+                               for e in events) if config.get("solo_failure_context") else None,
         "attempts": attempts, "calls": _calls(run),
     }
 
@@ -167,13 +180,25 @@ def _share(values: list[bool]) -> float | None:
 
 
 def score(review: dict) -> dict:
+    if review.get("app_id") not in (None, "saleor"):   # None: recorded before app_id existed
+        raise ValueError(f"{review.get('run_id')}: application {review['app_id']!r} "
+                         "cannot be scored as a Saleor review")
     calls, attempts = review["calls"], review["attempts"]
     ours = [c for c in calls if c["outcome"] != "server_fault"]
     first = {}
     for c in ours:
+        if c["outcome"] == "context_request":
+            continue
         if c["request"] not in first or c["reply"] < first[c["request"]]["reply"]:
             first[c["request"]] = c
     done = review["verdict"] in ("PASS", "FAIL", "INCOMPLETE")
+    usable = [c["outcome"] == "ok" for c in first.values()]
+    if done:
+        # A lookup with no reply of any kind after it (the budget refused the follow-up) is a
+        # request that never got its plan. A server fault after it is still not the model's.
+        last = {c["request"]: c for c in sorted(calls, key=lambda c: c["reply"])}
+        usable += [False for name, c in last.items()
+                   if c["outcome"] == "context_request" and name not in first]
     checked = [c for c in calls if c["dry_run"]]
     ran = [a for a in attempts if a["ok"] is not None]
     missed = None
@@ -187,7 +212,8 @@ def score(review: dict) -> dict:
         "passed": review["verdict"] == "PASS" if done else None,
         "first_plan_passed": ran[0]["ok"] if ran else None,
         "plans_run": len(ran) if done else None,
-        "usable_first_replies": _share([c["outcome"] == "ok" for c in first.values()]),
+        "usable_first_replies": _share(usable),
+        "context_lookups": review["context_lookups"],
         "clean_first_plans": _share([not c["dry_run"]["problems"] for c in checked
                                      if c["round"] == 1 and c["step"] == "plan"]),
         "dry_run_missed": missed,
@@ -199,13 +225,15 @@ def score(review: dict) -> dict:
 
 
 def reviews(root: Path, model: str) -> list[dict]:
-    """Every saved review of `model` that made at least one call, oldest first."""
+    """Every saved Saleor review of `model` that made at least one call, oldest first."""
     out = []
     for path in sorted(root.glob("*-agent-loop-llm*/events.jsonl")):
         head = path.open().readline()
         if f'"model": "{model}"' in head and any(
                 (path.parent / "agents").glob("transcript-*.json")):
-            out.append(read_review(path.parent))
+            review = read_review(path.parent)
+            if review["app_id"] in (None, "saleor"):
+                out.append(review)
     return out
 
 

@@ -260,13 +260,15 @@ def test_the_seed_decides_which_notes_the_clients_start_from(run):
 
 def test_small_runs_do_not_take_turns(run, monkeypatch):
     turns = []
-    monkeypatch.setattr(staged, "large_run", lambda: turns.append(1) or nullcontext())
-    monkeypatch.setattr(staged, "big_template", lambda rows: staged.SEED_DB)
-    monkeypatch.setattr(staged, "_run", lambda *a: {})
+    monkeypatch.setattr(staged, "large_run", lambda: turns.append("turn") or nullcontext())
+    monkeypatch.setattr(staged, "big_template",
+                        lambda rows: turns.append("template") or staged.SEED_DB)
+    monkeypatch.setattr(staged, "_execute", lambda *a: {})
     run(GOOD, strict=True, rows=ROWS)
-    assert turns == []
+    assert turns == ["template"]
+    turns.clear()
     run(GOOD, strict=True, rows=100_000)
-    assert turns == [1]
+    assert turns == ["turn", "template"]   # the big template is built only once it is our turn
 
 
 # A copy that never waits for a lock: it asks, gives up at once and tries again. The comment on the

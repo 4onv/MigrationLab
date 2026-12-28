@@ -1,5 +1,6 @@
 """Reading saved reviews and scoring them. Synthetic run folders only."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -42,7 +43,7 @@ def test_review_preserves_opt_in_settings(tmp_path, enabled):
     config_path = run / "events.jsonl"
     config = json.loads(config_path.read_text())
     keys = ("solo_repair_fallback", "dry_run_contract_writes", "dry_run_customer_events", "dry_run_move_locks",
-            "dry_run_diagnose")
+            "dry_run_diagnose", "solo_failure_context")
     if enabled is not None:
         config.update(dict.fromkeys(keys, enabled))
         config_path.write_text(json.dumps(config) + "\n")
@@ -151,6 +152,62 @@ def test_server_faults_are_not_held_against_the_model(tmp_path):
     got = evals.score(evals.read_review(run))
     assert got["server_faults"] == 1
     assert got["usable_first_replies"] == 1.0
+
+
+LOOKUP = call() | {"context_request": True}
+FAULT = call(False, "HTTP 500: x", None)
+BAD = call(False, "Expecting ',' delimiter: line 20")
+
+
+@pytest.mark.parametrize("replies, verdict, usable", [
+    ([LOOKUP], "INCOMPLETE", 0.0),          # follow-up refused: a plan was due and never came
+    ([LOOKUP, call()], "PASS", 1.0),        # counted once, by the plan
+    ([LOOKUP, BAD, call()], "PASS", 0.0),
+    ([BAD, LOOKUP], "INCOMPLETE", 0.0),     # counted once, by the bad reply
+    ([LOOKUP, FAULT], "INCOMPLETE", None),  # lost to the server
+    ([LOOKUP], None, None),                 # still running
+])
+def test_a_lookup_leaves_one_first_plan_opportunity(tmp_path, replies, verdict, usable):
+    run = write(tmp_path, {"transcript-planner-1-preflight.json": replies}, [],
+                {"verdict": verdict})
+    assert evals.score(evals.read_review(run))["usable_first_replies"] == usable
+
+
+@pytest.mark.parametrize("enabled, expected", [(None, None), (False, None), (True, 1)])
+def test_context_lookups_are_unknown_unless_enabled(tmp_path, enabled, expected):
+    run = write(tmp_path, {}, [{"kind": "agent_config", "solo_failure_context": enabled},
+                               {"kind": "tool", "name": "preflight"},
+                               {"kind": "tool", "name": "inspect_failed_sql"}])
+    path = run / "events.jsonl"
+    path.write_text("\n".join(path.read_text().splitlines()[1:]) + "\n")   # keep one config
+    assert evals.score(evals.read_review(run))["context_lookups"] == expected
+
+
+def test_prompts_with_the_context_tool_never_become_eval_cases(tmp_path, monkeypatch):
+    # `run_evals run` grades a bare plan, so an offer, its retry and the tool result do not fit.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import run_evals
+    from migproto.agents import context_tool
+
+    def user(text):
+        return [{"role": "user", "content": text}]
+
+    offer = user(context_tool.offer("The dry run found a problem."))
+    invalid = user("The response was invalid (x).")
+    result = user(context_tool.facts_message({"status": "available"}))
+    review = evals.read_review(solo_run(tmp_path))
+    review["settings"]["strict_rows"] = 100
+    fix = next(c for c in review["calls"] if c["step"] == "fix after dry run")
+    review["calls"] = [
+        fix | {"id": "lookup", "messages": offer, "outcome": "context_request"},
+        fix | {"id": "wrapped plan", "messages": offer},
+        fix | {"id": "wrapped retry", "reply": 2, "messages": offer + invalid},
+        fix | {"id": "after lookup", "reply": 2, "messages": offer + result},
+        fix | {"id": "retry after lookup", "reply": 3, "messages": offer + result + invalid},
+        fix | {"id": "ordinary fix"},
+        fix | {"id": "ordinary retry", "reply": 2, "messages": invalid}]
+    assert [c["source"] for c in run_evals.cut([review], per_kind=1)] == [
+        "ordinary retry", "ordinary fix"]   # and the skipped ones used up no quota
 
 
 def test_unknown_stays_unknown(tmp_path):

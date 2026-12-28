@@ -1,0 +1,15 @@
+{
+  "plan_id": "tickets-immediate",
+  "summary": "Apply the column rename while the old application still serves requests.",
+  "stages": [
+    {
+      "id": "deploy_new",
+      "kind": "deploy_new",
+      "migration": "apply"
+    },
+    {
+      "id": "retire_old",
+      "kind": "retire_old"
+    }
+  ]
+}

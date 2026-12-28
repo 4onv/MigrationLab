@@ -4,6 +4,8 @@ import pytest
 
 from migproto import db, merge_data
 
+pytestmark = pytest.mark.seed
+
 STAFF_ONLY = {("account_user_groups", "user_id"), ("account_user_user_permissions", "user_id"),
               ("account_staffnotificationrecipient", "user_id")}
 

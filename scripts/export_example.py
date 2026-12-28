@@ -1,4 +1,4 @@
-"""Copy a small, sanitized subset of a saved run into examples/<name>/.
+"""Copy a small, sanitized subset of a saved run into a new examples/<name>/.
 
 Usage:
     uv run python scripts/export_example.py runs/<run-dir> <fixture-name> --kind <kind>
@@ -6,17 +6,20 @@ Usage:
 Sanitization: absolute repository and home paths are replaced, model transcripts are
 reduced to per-call metadata (latency, token usage, errors) without prompts, and server
 logs are not copied. Outcomes and provenance fields are copied unchanged.
+
+The fixture name must be new: an existing fixture is never replaced. The source is validated
+and scanned before anything is written (scripts/safe_export.py).
 """
 
 import argparse
 import json
-import re
-import shutil
 import sys
 from pathlib import Path
 
+import safe_export
+from safe_export import ExportError
+
 ROOT = Path(__file__).resolve().parents[1]
-HOME = str(Path.home())
 DEFAULT_CONTRACT = "migproto.events/v0"   # records from before events named their contract
 
 COPY_PATTERNS = [
@@ -25,67 +28,59 @@ COPY_PATTERNS = [
     "agents/tester-propose-*.json", "agents/tester-report-*.json", "agents/search_hits.json",
     "agents/preflight-*.json",
 ]
-FORBIDDEN = re.compile(r"(authorization|bearer\s+[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{10,})",
-                       re.IGNORECASE)
-
-
-def sanitize(text: str) -> str:
-    text = text.replace(str(ROOT), "<repo>")
-    return text.replace(HOME, "<home>")
 
 
 def model_calls(run: Path) -> list[dict]:
     calls = []
     for path in sorted((run / "agents").glob("transcript-*.json")):
         role = path.stem.removeprefix("transcript-")
-        for entry in json.loads(path.read_text()):
+        for entry in safe_export.parse_json(safe_export.read_text(path, run), path, list):
+            if not isinstance(entry, dict):
+                raise ExportError(f"{path}: expected a list of JSON objects")
             calls.append({"role": role, "call_attempt": entry.get("attempt"),
                           "seconds": entry.get("seconds"), "usage": entry.get("usage"),
                           "error": entry.get("error")})
     return calls
 
 
-def contract_version(run: Path) -> str:
-    first = (run / "events.jsonl").read_text().split("\n", 1)[0]
-    return json.loads(first).get("contract_version", DEFAULT_CONTRACT)
-
-
-def main() -> int:
+def export(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("run", type=Path)
-    p.add_argument("name")
+    p.add_argument("name", help="new directory name under examples/")
     p.add_argument("--kind", required=True)
     p.add_argument("--note", default="")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     run = args.run.resolve()
-    out = ROOT / "examples" / args.name
-    if out.exists():
-        shutil.rmtree(out)
-    copied = []
+    examples = ROOT / "examples"
+    if examples.is_symlink():
+        raise ExportError(f"{examples}: is a symlink")
+    out = examples / safe_export.safe_name(args.name, "fixture name")
+    safe_export.check_target(out, [run], allow=("examples",))
+
+    summary_path, events_path = run / "summary.json", run / "events.jsonl"
+    summary = safe_export.parse_json(safe_export.read_text(summary_path, run), summary_path, dict)
+    events = safe_export.parse_jsonl(safe_export.read_text(events_path, run), events_path)
+    if not summary or not events:
+        raise ExportError(f"{run}: empty summary.json or events.jsonl")
+    bundle = safe_export.Bundle()
     for pattern in COPY_PATTERNS:
         for src in sorted(run.glob(pattern)):
-            text = sanitize(src.read_text())
-            if FORBIDDEN.search(text):
-                print(f"refusing {src}: looks like it contains a credential", file=sys.stderr)
-                return 1
-            dst = out / src.relative_to(run)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(text)
-            copied.append(str(src.relative_to(run)))
-    calls = model_calls(run) if (run / "agents").exists() else []
+            if not src.is_dir():
+                bundle.add(src.relative_to(run).as_posix(), safe_export.read_checked(src, run))
+    copied = list(bundle.files)
+    calls = model_calls(run)
     if calls:
-        (out / "agents").mkdir(parents=True, exist_ok=True)
-        (out / "agents" / "model_calls.json").write_text(json.dumps(calls, indent=2))
-    summary = json.loads((run / "summary.json").read_text())
+        bundle.add("agents/model_calls.json", json.dumps(calls, indent=2))
     manifest = {
         "fixture": args.name,
         "kind": args.kind,
-        "contract_version": contract_version(run),
+        "contract_version": events[0].get("contract_version", DEFAULT_CONTRACT),
         "source_run_id": run.name,
         "verdict": summary.get("verdict"),
         "checks_total": summary.get("checks_total"),
         "checks_failed": summary.get("checks_failed"),
         "files": copied + (["agents/model_calls.json (derived from transcripts)"] if calls else []),
+        "sha256": bundle.sha256(),
         "sanitization": [
             "absolute repo path -> <repo>, home path -> <home>",
             "model transcripts reduced to role/latency/usage/error (prompts and responses dropped)",
@@ -93,9 +88,14 @@ def main() -> int:
         ],
         "note": args.note,
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    bundle.add("manifest.json", json.dumps(manifest, indent=2))
+    out = safe_export.publish(out, bundle, [run], allow=("examples",))
     print(f"wrote {out} ({len(copied)} files)")
     return 0
+
+
+def main(argv=None) -> int:
+    return safe_export.run_cli(export, argv)
 
 
 if __name__ == "__main__":

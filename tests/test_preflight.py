@@ -8,21 +8,12 @@ from migproto import db, preflight
 from migproto.config import PROPOSALS
 
 
-def _available():
-    try:
-        db.query("postgres", "SELECT 1")
-        return True
-    except Exception:
-        return False
-
-
-pytestmark = pytest.mark.skipif(not _available(), reason="needs local Postgres")
-
-
 def _writes(report, point):
     return next(p for p in report["probes"] if p["point"] == point)["writes"]
 
 
+@pytest.mark.seed
+@pytest.mark.saleor
 def test_staged_plan_syncs_both_directions_after_deploy():
     plan = json.loads((PROPOSALS / "scripted" / "plan_v2.json").read_text())
     report = preflight.dry_run("rename-note", plan)
@@ -31,6 +22,8 @@ def test_staged_plan_syncs_both_directions_after_deploy():
         assert len(set(w["after"].values())) == 1
 
 
+@pytest.mark.seed
+@pytest.mark.saleor
 def test_one_way_sync_is_visible_and_bad_sql_stops_the_dry_run():
     v1 = json.loads((PROPOSALS / "scripted" / "plan_v1.json").read_text())
     report = preflight.dry_run("rename-note", v1)
@@ -44,6 +37,8 @@ def test_one_way_sync_is_visible_and_bad_sql_stops_the_dry_run():
     assert len(report["stages"]) == 1
 
 
+@pytest.mark.seed
+@pytest.mark.saleor
 def test_hanging_migration_is_a_plan_error_and_never_ends_the_review(monkeypatch):
     # Seen in a real review: a trigger without WHERE rewrites every row for every migrated row.
     monkeypatch.setattr(preflight, "MIGRATE_TIMEOUT_S", 8)
@@ -63,6 +58,8 @@ def test_hanging_migration_is_a_plan_error_and_never_ends_the_review(monkeypatch
     assert len(made) == 1 and not db.exists(made[0])   # the stuck session did not block cleanup
 
 
+@pytest.mark.seed
+@pytest.mark.saleor
 @pytest.mark.parametrize("contract_writes", [False, True])
 def test_move_probes_between_column_drop_and_trigger_cleanup(monkeypatch, contract_writes):
     monkeypatch.setattr(preflight, "FACTS", True)
@@ -102,6 +99,8 @@ def test_move_probes_between_column_drop_and_trigger_cleanup(monkeypatch, contra
     assert profile_update["after"] == {"note": "preflight moved", "language_code": "fr"}
 
 
+@pytest.mark.seed
+@pytest.mark.saleor
 @pytest.mark.parametrize("contract_writes", [False, True])
 def test_move_probe_finds_a_stale_trigger_left_after_the_last_contract_stage(
         monkeypatch, contract_writes):
@@ -131,6 +130,7 @@ def test_move_probe_finds_a_stale_trigger_left_after_the_last_contract_stage(
     assert all(f.startswith("after the last stage, this fails:") for f in stale)
 
 
+@pytest.mark.seed
 @pytest.mark.parametrize("mode", ["valid", "drop", "delete"])
 def test_customer_event_probe_checks_returned_and_persisted_row_and_rolls_back(mode):
     name = db.new_run_db("event_probe")
@@ -158,6 +158,7 @@ def test_customer_event_probe_checks_returned_and_persisted_row_and_rolls_back(m
         db.drop(name)
 
 
+@pytest.mark.seed
 @pytest.mark.parametrize("enabled,facts", [(False, True), (True, False), (True, True)])
 def test_customer_event_advisory_precedes_later_sql_failure(monkeypatch, enabled, facts):
     monkeypatch.setattr(preflight, "CUSTOMER_EVENTS", enabled)
@@ -191,6 +192,7 @@ def test_customer_event_probe_refuses_template_before_connecting(monkeypatch):
     assert "disposable" in found["error"]
 
 
+@pytest.mark.seed
 def test_customer_event_probe_skips_staff_and_case_insensitive_duplicates():
     from migproto import merge_data
     name = db.new_run_db("event_selection")

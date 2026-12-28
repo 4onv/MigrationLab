@@ -4,7 +4,7 @@ Replay is read-only: static files plus JSON from the evidence store. "Run Review
 review only through Owner 2's controller (see review.py) and is disabled, with the reason,
 when the controller or Harsha's execution lock is unavailable. Evidence chat may make one
 budgeted call through the existing model client after releasing the store lock. Nothing here
-executes SQL against Saleor databases or starts Saleor servers.
+executes SQL against application databases or starts application servers.
 """
 
 import json
@@ -26,6 +26,7 @@ CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; c
 MAX_BODY = 16384
 RUN_ID = re.compile(r"\w[\w.-]*\Z")
 BATCH_ID = re.compile(r"brev-batch-[\w.-]+\Z")
+NOT_COMPARED = "topology comparisons cover Saleor reviews only; this run is of another application"
 
 
 def _read_json(path: Path):
@@ -79,6 +80,7 @@ def _profile(runs_root: Path, batch_path: Path | None, row: dict | None,
         "batch_id": batch_path.name if batch_path else None,
         "configuration": _configuration(batch_path) if batch_path else None,
         "scenario": _value(row.get("scenario"), summary.get("scenario"), request.get("scenario")),
+        "app_id": _value(row.get("app_id"), summary.get("app_id")),
         "topology": _value(row.get("topology"), summary.get("topology"), request.get("agent_topology")),
         "model": summary.get("model"),
         "thinking_budget": summary.get("thinking_budget"),
@@ -108,11 +110,15 @@ def counterpart(runs_root, run_id: str, conn=None) -> dict | None:
                 matches.append((path, row))
     if len(matches) != 1:
         profile = _profile(root, None, None, run_id)
+        if profile["app_id"] not in query.SALEOR_OR_UNKNOWN:
+            return {"run": profile, "counterparts": [], "reason": NOT_COMPARED}
         return {"run": profile, "counterparts": [],
                 "reason": "not part of a batch" if not matches else "run appears in multiple batch logs"}
 
     path, row = matches[0]
     profile = _profile(root, path, row, run_id)
+    if profile["app_id"] not in query.SALEOR_OR_UNKNOWN:
+        return {"run": profile, "counterparts": [], "reason": NOT_COMPARED}
     scenario, topology = profile["scenario"], profile["topology"]
     if not isinstance(scenario, str):
         return {"run": profile, "counterparts": [], "reason": "scenario is not recorded"}
@@ -144,7 +150,8 @@ def counterpart(runs_root, run_id: str, conn=None) -> dict | None:
 
     options = [candidate for candidate in decorated
                if candidate["scenario"] == scenario and candidate["topology"] != topology
-               and candidate["repetition"] == repetition]
+               and candidate["repetition"] == repetition
+               and candidate["app_id"] in query.SALEOR_OR_UNKNOWN]
     ready = [candidate for candidate in options
              if candidate["run_id"] and candidate["has_finished_evidence"]]
     if not options:

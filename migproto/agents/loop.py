@@ -7,17 +7,16 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from .. import plans, runner_api, scenarios
+from .. import failure_context, plans, runner_api, scenarios
 from .. import strict as strict_checks
 from ..config import PROPOSALS, WORKTREES
 from ..runlog import SCRIPTED, RunLog, agent
 from . import facts as scenario_facts
-from . import roles, single, solo, sql_retry, swarm, tracing
+from . import context_tool, roles, single, solo, sql_retry, swarm, tracing
 from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
-from .llm import LLM, LLMError
+from .llm import LLM, LLMError, VALIDATION_RETRIES
 from .request import load_review_request, scenario_text
 
-MAX_REVISIONS = 1
 # Topology `parallel`: independent planners per round, each with its own isolated context.
 PARALLEL_PLANNERS = 3
 # Configuration I: a revision starts from the lineage's best executed attempt, not its latest.
@@ -36,6 +35,8 @@ REPEAT_NOTICE = os.environ.get("MIGPROTO_REPEAT_NOTICE", "") == "1"
 SOLO_COMPACT = os.environ.get("MIGPROTO_SOLO_COMPACT", "") == "1"
 SOLO_REPAIR_FALLBACK = os.environ.get("MIGPROTO_SOLO_REPAIR_FALLBACK", "") == "1"
 SOLO_SQL_RETRY = os.environ.get("MIGPROTO_SOLO_SQL_RETRY", "") == "1"
+# Offer one fixed read-only look at the failing table's keys and indexes in a solo dry-run repair.
+SOLO_FAILURE_CONTEXT = os.environ.get("MIGPROTO_SOLO_FAILURE_CONTEXT", "") == "1"
 # Configuration K: before each runner execution, dry-run the plan on a throwaway S0 copy (SQL
 # stages, deploy migration, scripted-write probe) and give the planner one chance to fix it.
 PREFLIGHT = os.environ.get("MIGPROTO_PREFLIGHT", "") == "1"
@@ -403,6 +404,9 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
             "history_compaction": history_policy.get(topology) if llm else None,
             "solo_repair_fallback": SOLO_REPAIR_FALLBACK if topology == "solo" else None,
             "solo_sql_retry": SOLO_SQL_RETRY if topology == "solo" else None,
+            "solo_failure_context": SOLO_FAILURE_CONTEXT if topology == "solo" else None,
+            "solo_failure_context_version": (failure_context.VERSION if topology == "solo"
+                                             and SOLO_FAILURE_CONTEXT else None),
             "parallel_planners": PARALLEL_PLANNERS if topology == "parallel" else None,
             "swarm_size": SWARM_SIZE if topology == "swarm" else None,
             "swarm_scouts": SWARM_SCOUTS if topology == "swarm" else None,
@@ -509,7 +513,9 @@ def _run_review(log: RunLog, source: str, request=None, topology: str | None = N
                     for record in tx[first:]:
                         record["history_compaction"] = compaction
                 log.write_json(f"agents/transcript-{transcript_role}.json", tx)
-            artifact = f"agents/{role}.json"
+            # A lookup request is not a plan, so it never takes the plan's file.
+            artifact = (f"agents/context-request-{role}.json" if context_tool.is_request(out)
+                        else f"agents/{role}.json")
             log.write_json(artifact, out)
             if len(tx) > first and (repair := tx[-1].get("sql_retry")):
                 log.event("solo_sql_retry", provenance=prov, role=role,
@@ -880,20 +886,56 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
     history: list[dict] = []
     best = None
 
-    def ask(name: str, attempt: int, message: str, draft: dict | None = None) -> tuple[dict, bool]:
+    def ask(name: str, attempt: int, message: str, draft: dict | None = None,
+            context: dict | None = None) -> tuple[dict, bool]:
         prefix, compaction = messages, None
         if SOLO_COMPACT:
             prefix, compaction = solo.compact(initial, history, best, draft)
         extra = {}
         if SOLO_SQL_RETRY and (attempt == 1 or draft is not None):
+            patched = False
+
             def retry_strategy(plan, error):
-                return sql_retry.for_plan(plan, error, scenario_facts.plan_validator(sfacts),
-                                          plan_kwargs["schema"])
+                nonlocal patched   # one SQL retry per ask, also across a context lookup
+                if patched:
+                    return None
+                retry = sql_retry.for_plan(plan, error, scenario_facts.plan_validator(sfacts),
+                                           plan_kwargs["schema"])
+                patched = retry is not None
+                return retry
 
             extra["retry_strategy"] = retry_strategy
-        obj = _tag(call(name, roles.solo_plan, message, solo.SYSTEM, history=prefix,
-                        compaction=compaction, validator=plan_kwargs["validator"],
-                        schema=plan_kwargs["schema"], **extra), attempt)
+        if context is not None:
+            # A private copy, built once: a second compact() would discard the requested facts.
+            # Both calls share one transcript, as one repair request.
+            prefix = [{"role": "system", "content": context_tool.SYSTEM}, *prefix[1:]]
+            calls_before = budget.model_calls
+            obj = call(name, context_tool.choose, message,
+                       context_tool.SYSTEM, history=prefix, compaction=compaction,
+                       validator=plan_kwargs["validator"], plan_schema=plan_kwargs["schema"],
+                       **extra)
+            if context_tool.is_request(obj):
+                # The lookup itself is the only extra call: the follow-up gets what is left of
+                # this repair's ordinary allowance (first call + retries).
+                failed = budget.model_calls - calls_before - 1
+                log.event("tool", provenance="runner", name="inspect_failed_sql", attempt=attempt,
+                          plan_id=draft["plan_id"], stage=context["stage"],
+                          snapshot_path=context.pop("_artifact_path"),
+                          msg="requested bounded post-error catalog facts (not a verdict)")
+                obj = call(name, roles.solo_plan, context_tool.facts_message(context),
+                           context_tool.SYSTEM, history=prefix, compaction=compaction,
+                           validator=plan_kwargs["validator"], schema=plan_kwargs["schema"],
+                           retries=VALIDATION_RETRIES - failed, **extra)
+            if not SOLO_COMPACT:
+                # Later requests see an ordinary repair turn: no offer, wrapper or tool result.
+                messages.extend([{"role": "user", "content": message},
+                                 {"role": "assistant",
+                                  "content": json.dumps(obj, ensure_ascii=False)}])
+        else:
+            obj = call(name, roles.solo_plan, message, solo.SYSTEM, history=prefix,
+                       compaction=compaction, validator=plan_kwargs["validator"],
+                       schema=plan_kwargs["schema"], **extra)
+        obj = _tag(obj, attempt)
         return obj, _validate_plan(obj, sfacts, log, prov, attempt)
 
     message = initial
@@ -913,9 +955,18 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
         fell_back = False
         for check in range(1, preflight_checks + 1):
             again = f"-{check}" if check > 1 else ""
-            report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj))
+            captured = [] if (SOLO_FAILURE_CONTEXT and check < preflight_checks
+                              and context_tool.can_offer(llm, budget)) else None
+            capture_kwargs = {"failure_context_sink": captured} if captured is not None else {}
+            report = runner_api.dry_run(scenario_id, scenario_facts.runner_plan(plan_obj), **capture_kwargs)
             dry_run_path = f"agents/preflight-{attempt}{again}.json"
             log.write_json(dry_run_path, report)
+            context = None
+            if captured:
+                snapshot_path = f"agents/failure-context-{attempt}{again}.json"
+                log.write_json(snapshot_path, captured[0])
+                if captured[0].get("status") == "available" and context_tool.can_offer(llm, budget):
+                    context = {**captured[0], "_artifact_path": snapshot_path}
             log.event("tool", name="preflight", attempt=attempt, plan_id=plan_obj["plan_id"],
                       first_error=report["first_error"], problems=swarm.problems(report),
                       msg="dry run of the plan (not a verdict)")
@@ -931,7 +982,8 @@ def _run_solo(log: RunLog, prov: str, solution_origin: str, call, llm: LLM | Non
             draft_role = f"planner-{attempt}-preflight{again}"
             try:
                 plan_obj, prechecks_passed = ask(draft_role, attempt,
-                                                solo.after_dry_run(report), draft=plan_obj)
+                                                solo.after_dry_run(report), draft=plan_obj,
+                                                context=context)
             except PreDispatchBudgetRefusal as exc:
                 if retained is None:
                     raise

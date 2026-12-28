@@ -177,6 +177,8 @@ class ReviewBudget:
         data["wall_seconds"] = round(self.elapsed, 3)
         data["model_seconds"] = round(self.model_seconds, 3)
         data["unmetered_seconds"] = round(self.unmetered_seconds, 3)
+        # Over all model calls, so failed calls and context lookups (valid replies, but not
+        # proposals) lower it. evals.py counts the lookups separately.
         data["valid_proposal_rate"] = (
             round(self.valid_proposals / self.model_calls, 3) if self.model_calls else None
         )

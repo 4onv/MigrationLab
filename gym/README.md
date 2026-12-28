@@ -85,7 +85,7 @@ Anything that starts Saleor uses `migration_review/env.py`, which overrides the 
 ## Commands
 
 ```bash
-uv run pytest -q tests/gym                  # 64 tests, no Docker (staged.run mocked)
+uv run pytest -q --tier=cpu tests/gym       # no Docker (staged.run mocked)
 uv run python gym/smoke.py                  # real runner, add-table, scripted accept plan
 uv run python gym/smoke.py --scenario drop-column \
     --plan proposals/scripted/drop-column/safe.json --recommendation staged_rollout

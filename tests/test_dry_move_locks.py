@@ -6,16 +6,7 @@ import pytest
 
 from migproto import db, dry_move_locks, preflight
 
-
-def available():
-    try:
-        db.query("postgres", "SELECT 1")
-        return True
-    except Exception:
-        return False
-
-
-pytestmark = pytest.mark.skipif(not available(), reason="needs local Postgres")
+pytestmark = pytest.mark.seed
 
 
 EXPAND = [

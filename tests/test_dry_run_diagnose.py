@@ -1,4 +1,6 @@
 """Optional: the dry run says what the first error depended on (Phase 7 controls)."""
+from unittest.mock import patch
+
 import pytest
 
 from test_strict import needs_db
@@ -28,32 +30,37 @@ def on(monkeypatch):
 
 
 def test_relation_text():
-    made = plan(("a", "SELECT 1"), ("b", "DO $$ BEGIN EXECUTE 'create temp table if not exists x.\"zz_map\" ()'; END $$"))
-    say = lambda p, failed: dry_diagnose.missing_relation(p, failed, "public.zz_map")
-    assert "stage b, which runs later" in say(made, "a")
-    assert "stage b, the stage that failed" in say(made, "b")
-    assert "stage b, which ran earlier" in say(made, "deploy")
-    # Reading, dropping, or creating a longer name is not creating it.
-    for sql in ("SELECT * FROM zz_map", "DROP TABLE zz_map", "CREATE TABLE zz_map_old ()",
-                "CREATE INDEX zz_map ON account_user (id)"):
-        assert "no CREATE" in say(plan(("a", "SELECT 1"), ("b", sql)), "a")
+    made = plan(("a", "SELECT 1"), ("b", "DO $$ BEGIN EXECUTE 'CREATE TABLE public.zz_map ()'; END $$"))
+    for failed, when in [("a", "listed later"), ("b", "the failed stage"), ("deploy", "listed earlier")]:
+        assert f"stage b ({when})" in dry_diagnose.missing_relation(made, failed, "public.zz_map")
+    for sql in (
+        "SELECT * FROM zz_map", "DROP TABLE zz_map", "CREATE TABLE public.zz_map_old ()",
+        "CREATE INDEX zz_map ON account_user (id)", "CREATE TABLE x.zz_map ()",
+        'CREATE TABLE public."ZZ_map" ()', "-- CREATE TABLE public.zz_map ()",
+        "SELECT 'CREATE TABLE public.zz_map ()'", 'SELECT "CREATE TABLE public.zz_map"',
+    ):
+        p = plan(("a", "SELECT 1"), ("b", sql))
+        assert "No matching CREATE" in dry_diagnose.missing_relation(p, "a", "public.zz_map")
+    quoted = plan(("a", "SELECT 1"), ("b", 'CREATE VIEW "Public"."Zz_Map" AS SELECT 1'))
+    assert "stage b" in dry_diagnose.missing_relation(quoted, "a", "Public.Zz_Map")
 
 
 @needs_db
 def test_missing_relation_names_the_later_stage(on):
     report = preflight.dry_run("merge-duplicates", plan(("function", FUNC), ("relation", VIEW)))
     found, = report["first_error"]["diagnosis"]
-    assert "public.zz_map" in found and "stage relation, which runs later" in found
+    assert "public.zz_map" in found and "stage relation (listed later)" in found
 
 
 @needs_db
 def test_duplicate_email_reports_what_each_stage_changed(on):
     report = preflight.dry_run("merge-duplicates", plan(("merge", NOTHING), ("lower", LOWER)))
     found, = report["first_error"]["diagnosis"]
-    assert "12 before the first stage; 12 after merge; 12 when lower failed" in found
+    assert "12 before the first stage, 12 after merge, 12 when lower failed" in found
 
 
 @needs_db
+@pytest.mark.saleor
 @pytest.mark.parametrize("stages", [
     [("relation", VIEW), ("function", FUNC)], [("apart", APART), ("lower", LOWER)]])
 def test_good_controls_get_no_diagnosis(on, stages):
@@ -78,3 +85,43 @@ def test_off_by_default_and_changes_nothing_else(monkeypatch):
     on = preflight.dry_run("merge-duplicates", bad)
     on["first_error"].pop("diagnosis")
     assert on == off
+
+
+@needs_db
+def test_unavailable_count_preserves_original_error(on, monkeypatch):
+    monkeypatch.setattr(preflight, "FACTS", False)
+    p = plan(("rename", "ALTER TABLE account_user RENAME COLUMN email TO audit_email"),
+             ("lower", LOWER))
+    report = preflight.dry_run("merge-duplicates", p)
+    monkeypatch.setattr(preflight, "DIAGNOSE", False)
+    assert report == preflight.dry_run("merge-duplicates", p)
+    assert report["first_error"]["stage"] == "lower"
+
+
+@needs_db
+def test_account_user_primary_key_has_no_email_diagnosis(on):
+    sql = ("UPDATE account_user SET id = (SELECT min(id) FROM account_user) "
+           "WHERE id = (SELECT max(id) FROM account_user)")
+    report = preflight.dry_run("merge-duplicates", plan(("duplicate_id", sql)))
+    assert "userprofile_user_pkey" in report["first_error"]["error"]
+    assert "diagnosis" not in report["first_error"]
+
+
+@needs_db
+def test_unavailable_counts_are_not_replaced_with_older_values(on, monkeypatch):
+    count_original = dry_diagnose.Diagnosis._count
+    # Simulate failures as count connections open, leaving preflight's other connections intact.
+    def connection(*args, **kwargs):
+        raise dry_diagnose.db.psycopg.errors.QueryCanceled()
+
+    def simulate(self):
+        if next(status):
+            with patch.object(dry_diagnose.db.psycopg, "connect", connection):
+                return count_original(self)
+        return count_original(self)
+
+    status = iter([True, False, True])
+    monkeypatch.setattr(dry_diagnose.Diagnosis, "_count", simulate)
+    report = preflight.dry_run("merge-duplicates", plan(("merge", NOTHING), ("lower", LOWER)))
+    found, = report["first_error"]["diagnosis"]
+    assert "unavailable before the first stage, 12 after merge, unavailable when lower failed" in found

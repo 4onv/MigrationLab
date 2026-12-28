@@ -1,6 +1,7 @@
 """Plan and tester-proposal schemas. Anything outside the schema is rejected."""
 
 import json
+import unicodedata
 from pathlib import Path
 
 from . import db
@@ -20,6 +21,9 @@ MAX_STAGES = 30
 MAX_STATEMENTS = 80
 MAX_CASES = 12
 MAX_STEPS = 12
+# UTF-8 bytes. File names hold 255; the runner adds a prefix, the app version and a suffix
+# (reapply-<version>-<plan_id>.log).
+MAX_PLAN_ID_BYTES = 160
 
 
 class PlanError(ValueError):
@@ -28,6 +32,24 @@ class PlanError(ValueError):
 
 def load(path: str | Path) -> dict:
     return json.loads(Path(path).read_text())
+
+
+def validate_plan_id(plan_id) -> None:
+    """The runner puts plan_id into artifact file names, so it must be one safe path component.
+    Errors never repeat the value: they go to the event log and back to the model."""
+    if not isinstance(plan_id, str) or not plan_id.strip():
+        raise PlanError("plan_id must be a non-blank string")
+    try:
+        size = len(plan_id.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise PlanError("plan_id must be valid Unicode") from None
+    if size > MAX_PLAN_ID_BYTES:
+        raise PlanError(f"plan_id must be at most {MAX_PLAN_ID_BYTES} bytes in UTF-8")
+    if plan_id in (".", "..") or "/" in plan_id or "\\" in plan_id:
+        raise PlanError("plan_id must be a single file name component: no slash or backslash, "
+                        "and not '.' or '..'")
+    if any(unicodedata.category(c) == "Cc" for c in plan_id):
+        raise PlanError("plan_id must not contain control characters")
 
 
 def validate_plan(plan: dict) -> dict:
@@ -39,6 +61,7 @@ def validate_plan(plan: dict) -> dict:
     for key in ("plan_id", "stages"):
         if key not in plan:
             raise PlanError(f"missing plan key {key!r}")
+    validate_plan_id(plan["plan_id"])
     addressed = plan.get("addressed_feedback")
     if addressed is not None:
         if not isinstance(addressed, list):

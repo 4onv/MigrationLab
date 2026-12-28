@@ -311,6 +311,15 @@ def plan_lineage(run: dict) -> dict:
     return out
 
 
+def recorded_app_id(events: list[dict], summary: dict | None) -> str | None:
+    """The application the runner recorded. Absent or contradictory -> None, never inferred."""
+    found = [e.get("app_id") for e in events if e.get("kind") == "scenario"]
+    found = [v for v in (*found, (summary or {}).get("app_id")) if v is not None]
+    if not found or not isinstance(found[0], str) or any(v != found[0] for v in found):
+        return None
+    return found[0] or None
+
+
 def run_meta(run: dict) -> dict:
     """Model, serving, budget and request metadata as recorded. Absent -> None."""
     cfg = next((e for e in run["events"] if e["kind"] == "agent_config"), None) or {}
@@ -321,6 +330,7 @@ def run_meta(run: dict) -> dict:
     if scenario is None and isinstance(request, dict):
         scenario = (request.get("change") or {}).get("description")
     return {
+        "app_id": recorded_app_id(run["events"], summary),
         "command": summary.get("command"),
         "verdict": summary.get("verdict"),
         "elapsed_s": summary.get("elapsed_s"),

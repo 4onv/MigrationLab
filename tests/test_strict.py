@@ -6,14 +6,9 @@ from pathlib import Path
 import pytest
 
 from migproto import db, strict
-from migproto.config import SEED_DB
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "cases" / "rename-note.md"
-try:
-    READY = db.exists(SEED_DB)
-except Exception:
-    READY = False
-needs_db = pytest.mark.skipif(not READY, reason="needs the seeded local Postgres")
+needs_db = pytest.mark.seed
 
 ADD = "ALTER TABLE account_user ADD COLUMN customer_note text"
 SYNC = ("CREATE FUNCTION s() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "

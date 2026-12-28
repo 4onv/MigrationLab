@@ -12,7 +12,7 @@ import json
 import pytest
 
 from migproto import scenarios
-from migproto.config import PROPOSALS, WORKTREES
+from migproto.config import PROPOSALS
 from migration_review import tasks
 
 FORBIDDEN_PATHS = ["proposals/scripted", "proposals/manual", "patches/", "examples/",
@@ -127,8 +127,6 @@ def test_builder_reads_no_answer_files(monkeypatch):
     assert not bad
 
 
-@pytest.mark.skipif(not all(WORKTREES[s.old_version].is_dir()
-                            for s in scenarios.SCENARIOS.values()),
-                    reason="scenario old worktrees not set up (uv run migproto setup)")
+@pytest.mark.saleor
 def test_frozen_tasks_are_current():
     assert tasks.build_all() == ROWS, "run: uv run python gym/build_tasks.py"

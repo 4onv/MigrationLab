@@ -1,0 +1,39 @@
+{
+  "plan_id": "tickets-copy-without-sync",
+  "summary": "Copy existing memos but leave subsequent writes isolated.",
+  "stages": [
+    {
+      "id": "expand",
+      "kind": "sql",
+      "phase": "expand",
+      "sql": [
+        "ALTER TABLE tickets_ticket ADD COLUMN internal_memo text"
+      ]
+    },
+    {
+      "id": "backfill",
+      "kind": "sql",
+      "phase": "backfill",
+      "sql": [
+        "UPDATE tickets_ticket SET internal_memo = memo WHERE internal_memo IS DISTINCT FROM memo"
+      ]
+    },
+    {
+      "id": "deploy_new",
+      "kind": "deploy_new",
+      "migration": "state_only"
+    },
+    {
+      "id": "retire_old",
+      "kind": "retire_old"
+    },
+    {
+      "id": "contract",
+      "kind": "sql",
+      "phase": "contract",
+      "sql": [
+        "ALTER TABLE tickets_ticket DROP COLUMN memo"
+      ]
+    }
+  ]
+}

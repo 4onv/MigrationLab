@@ -1,4 +1,6 @@
-"""Budgeted OpenAI-compatible client for the shared vLLM deployment."""
+"""Budgeted OpenAI-compatible client for the shared vLLM deployment.
+
+`MIGPROTO_LLM_PROVIDER` can opt in to another Chat Completions endpoint (compatible.py)."""
 
 import hashlib
 import json
@@ -11,8 +13,11 @@ from dataclasses import dataclass
 
 import requests
 
-from . import tracing
+from . import compatible, tracing
 from .budget import BudgetExceeded, PreDispatchBudgetRefusal, ReviewBudget
+
+
+VALIDATION_RETRIES = 2   # further calls one request may make after its first
 
 
 class LLMError(RuntimeError):
@@ -31,8 +36,9 @@ class LLM:
     def __init__(self, base_url: str | None = None, model: str | None = None,
                  api_key: str | None = None, timeout: int | None = None,
                  budget: ReviewBudget | None = None):
-        self.base_url = (base_url or os.environ.get("MIGPROTO_LLM_BASE_URL")
-                         or "http://localhost:8000/v1").rstrip("/")
+        self.provider = compatible.from_env()   # None is the default vLLM deployment
+        explicit_url = base_url or os.environ.get("MIGPROTO_LLM_BASE_URL")
+        self.base_url = (explicit_url or "http://localhost:8000/v1").rstrip("/")
         self.model = model or os.environ.get("MIGPROTO_LLM_MODEL")
         if not self.model:
             raise LLMError("MIGPROTO_LLM_MODEL is required for live model reviews")
@@ -51,6 +57,13 @@ class LLM:
         self.max_completion = int(limit) if limit else None
         if self.max_completion is not None and self.max_completion <= 0:
             raise ValueError("MIGPROTO_LLM_MAX_COMPLETION_TOKENS must be positive")
+        if self.provider:
+            # None means "not sent": the provider's own default applies and is unknown here.
+            self.temperature = compatible.optional_float("MIGPROTO_LLM_TEMPERATURE")
+            self.top_p = compatible.optional_float("MIGPROTO_LLM_TOP_P")
+            self.reasoning_enabled = self.force_nonempty_content = None
+            compatible.check_settings(self.provider, explicit_url, self.api_key,
+                                      self.max_completion, self.temperature, self.top_p)
         self.trace_name = "llm"  # set by the controller to the current role
 
     def serving_metadata(self) -> dict:
@@ -70,6 +83,7 @@ class LLM:
             "brev_instance": env.get("MIGPROTO_BREV_INSTANCE"),
             "prefix_caching": _env_optional_bool("MIGPROTO_PREFIX_CACHING"),
             "reasoning_parser": env.get("MIGPROTO_REASONING_PARSER", "nemotron_v3"),
+            **(self.provider.metadata() if self.provider else {}),
         }
 
     def _prompt_tokens(self, chat: dict) -> int:
@@ -91,11 +105,17 @@ class LLM:
         return count
 
     def chat_json(self, system: str, user: str, transcript: list | None = None,
-                  retries: int = 2, validator: Callable[[dict], dict] | None = None,
+                  retries: int = VALIDATION_RETRIES, validator: Callable[[dict], dict] | None = None,
                   response_schema: dict | None = None,
                   history: list[dict] | None = None,
                   retry_strategy: Callable[[dict, Exception], ValidationRetry | None] | None = None,
+                  proposal_predicate: Callable[[dict], bool] | None = None,
                   ) -> dict:
+        provider = self.provider
+        if provider and (self.thinking_budget is not None or not self.max_completion):
+            # Some callers change these after construction.
+            raise compatible.ProviderConfigError(
+                f"{provider.name} needs an output limit and does not support a thinking budget")
         if history is None:
             messages = [{"role": "system", "content": system},
                         {"role": "user", "content": user}]
@@ -121,8 +141,13 @@ class LLM:
                     "enable_thinking": self.reasoning_enabled,
                 },
             }
+            if provider:
+                sent = compatible.prepare(sent, schema)
             try:
-                prompt = self._prompt_tokens(chat) if self.max_completion else 0
+                if provider:
+                    prompt = compatible.prompt_bound(sent)
+                else:
+                    prompt = self._prompt_tokens(chat) if self.max_completion else 0
                 reserved = self.budget.begin_call(prompt, self.max_completion)
             except PreDispatchBudgetRefusal as exc:
                 if transport_failed:
@@ -160,45 +185,71 @@ class LLM:
                     payload["max_completion_tokens"] = reserved - prompt
                 if self.reasoning_enabled and self.thinking_budget is not None:
                     payload["thinking_token_budget"] = self.thinking_budget
+                if provider:
+                    payload = provider.payload(self.model, sent, reserved - prompt,
+                                               self.temperature, self.top_p)
                 resp = requests.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.api_key}"},
                     json=payload,
                     timeout=max(1.0, min(self.timeout, self.budget.remaining_wall())),
+                    # A redirect would resend the prompt to a host the user did not choose.
+                    **({"allow_redirects": False} if provider else {}),
                 )
                 elapsed = round(time.monotonic() - t0, 3)
                 if resp.status_code != 200:
                     transport_failed = True
-                    last_err = call_err = f"HTTP {resp.status_code}: {resp.text[:500]}"
+                    last_err = call_err = (
+                        compatible.http_error(resp.status_code, resp.text, self.api_key)
+                        if provider else f"HTTP {resp.status_code}: {resp.text[:500]}")
                     _record(transcript, attempt, sent, None, None, elapsed, last_err, False)
                     continue
                 call_err = "invalid reply"
                 body = resp.json()
-                usage = body.get("usage")
+                if provider:
+                    if not isinstance(body, dict):
+                        raise ValueError("reply is not a JSON object")
+                    usage = compatible.usable_usage(body.get("usage"))
+                else:
+                    usage = body.get("usage")
                 choice = body["choices"][0]
                 finish_reason = choice.get("finish_reason")
                 message = choice["message"]
                 content = message.get("content") or ""
                 # vLLM's reasoning parser returns reasoning_content; Ollama returns reasoning.
                 reasoning = message.get("reasoning_content") or message.get("reasoning")
+                if provider and usage is None:
+                    raise compatible.MissingUsage(
+                        f"{provider.name} returned a reply without usable token usage; "
+                        "the call cannot be metered")
                 if retry:
                     if finish_reason == "length":
                         raise ValueError("SQL repair response reached the output limit")
-                    obj = retry.validate(json.loads(content))
+                    # Without constrained decoding a reply may arrive in a code fence.
+                    obj = retry.validate(parse_json(content) if provider else json.loads(content))
                 else:
                     obj = parse_json(content)
                     if retry_strategy and not used_special_retry and attempt < retries:
                         parsed = deepcopy(obj)
+                    if provider and schema:
+                        compatible.check_reply(obj, schema["schema"])
                 if validator and not retry:
                     obj = validator(obj)
                 call_err = None
                 _record(transcript, attempt, sent, content, usage, elapsed, None, True,
                         reasoning, finish_reason)
                 valid = True
+            except compatible.MissingUsage as exc:
+                elapsed = round(time.monotonic() - t0, 3)
+                call_err = self.budget.exhausted_reason = str(exc)   # stops parallel planners too
+                _record(transcript, attempt, sent, content, None, elapsed, call_err, False,
+                        reasoning, finish_reason)
+                raise
             except requests.RequestException as exc:
                 transport_failed = True
                 elapsed = round(time.monotonic() - t0, 3)
-                last_err = call_err = f"request failed: {exc}"
+                detail = compatible.redact(str(exc), self.api_key) if provider else exc
+                last_err = call_err = f"request failed: {detail}"
                 _record(transcript, attempt, sent, None, None, elapsed, last_err, False)
                 # No reply to correct: retry the same request without an extra turn.
                 continue
@@ -232,7 +283,8 @@ class LLM:
                     if transcript is not None and len(transcript) > records_before:
                         transcript[-1]["sql_retry"] = retry.metadata
                 try:
-                    self.budget.finish_call(usage, elapsed, valid, reserved)
+                    proposal = valid and (proposal_predicate is None or proposal_predicate(obj))
+                    self.budget.finish_call(usage, elapsed, proposal, reserved)
                 except BudgetExceeded as exc:
                     budget_err = str(exc)
                     raise

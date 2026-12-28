@@ -32,8 +32,6 @@ from .preflight import (  # noqa: F401  (pre-execution dry run and write probe, 
 from .config import SEED_DB
 from .runlog import CONTRACT_VERSION, OUTCOMES, RunLog
 
-VERDICTS = ("pass", "fail", "refused", "error")
-
 
 @dataclass
 class RunContext:
@@ -64,6 +62,7 @@ class ExecutionReport:
     contract_version: str = CONTRACT_VERSION
     scenario: str | None = None
     recommendation: str | None = None   # accept_as_is | staged_rollout | reject
+    app_id: str | None = None
 
     def as_dict(self, include_observations: bool = False) -> dict:
         """The v0 result keys first (agents' prompts truncate this), then v1 additions."""
@@ -80,6 +79,8 @@ class ExecutionReport:
                  outcome_counts=self.outcome_counts, database=self.database,
                  artifacts=self.artifacts, scenario=self.scenario,
                  recommendation=self.recommendation)
+        if self.app_id is not None:
+            d["app_id"] = self.app_id
         if include_observations:
             d["observations"] = self.observations
         return d
@@ -96,7 +97,8 @@ def _verdict(ok: bool, counts: dict[str, int], completed: bool) -> str:
 
 def execute_plan(plan: dict, *, run_context: RunContext,
                  extra_tests: dict | None = None, scenario: str | None = None,
-                 strict: bool = False, rows: int = 0, seed: int = 0) -> ExecutionReport:
+                 strict: bool = False, rows: int = 0, seed: int = 0,
+                 app_id: str | None = None) -> ExecutionReport:
     log = run_context.log
     if run_context.attempt is not None:
         log.set_attempt(run_context.attempt)
@@ -106,8 +108,10 @@ def execute_plan(plan: dict, *, run_context: RunContext,
         start = len(log.checks)
         try:
             extra = {"scenario": scenario} if scenario is not None else {}
-            if strict:
-                extra.update(strict=True, rows=rows, seed=seed)
+            if app_id is not None:
+                extra["app_id"] = app_id
+            if strict or rows or seed:
+                extra.update(strict=strict, rows=rows, seed=seed)
             result = staged.run(log, plan, extra_tests, provenance=run_context.provenance,
                                 keep_db=run_context.keep_db, **extra)
         finally:
@@ -130,9 +134,10 @@ def execute_plan(plan: dict, *, run_context: RunContext,
         stages=result.get("stages", []), failed_checks=result.get("failed_checks", []),
         outcome_counts=counts,
         database={"run_db": result.get("run_db"), "dropped": result.get("db_dropped"),
-                  "template_db": SEED_DB,
+                  "template_db": result.get("template_db", SEED_DB),
                   "database_snapshot_id": log.start_states.get(log.attempt_id),
                   "final_schema_state": log.scope["schema_state"]},
         artifacts=artifacts, observations=observations, error=result.get("error"),
         scenario=result.get("scenario"), recommendation=result.get("recommendation"),
+        app_id=result.get("app_id"),
     )

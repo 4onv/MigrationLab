@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from migproto import db, strict_move
+from migproto import strict_move
 from migproto.agents import facts, loop
 from migproto.config import SEED_DB
 from migproto.profile import profile_db
@@ -42,13 +42,8 @@ def test_agents_get_this_cases_rules_and_no_answers(review, monkeypatch, topolog
     assert "SECRET" not in prompts and "Ring twice" not in prompts
 
 
+@pytest.mark.seed
 def test_the_profile_describes_both_columns():
-    try:
-        ready = db.exists(SEED_DB)
-    except Exception:
-        ready = False
-    if not ready:
-        pytest.skip("needs the seeded local Postgres")
     from migproto import scenarios
     found = profile_db(SEED_DB, scenarios.get("move-columns").change)
     assert [c["column"] for c in found["columns"]] == ["note", "language_code"]

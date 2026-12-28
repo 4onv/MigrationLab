@@ -47,7 +47,7 @@ import time
 
 from psycopg import sql as pgsql
 
-from . import (db, dry_diagnose, dry_move_locks, dry_race, merge_data, merge_state, plans, scenarios, strict,
+from . import (db, dry_diagnose, dry_move_locks, dry_race, failure_context, merge_data, merge_state, plans, scenarios, strict,
                strict_merge)
 from .config import PG_HOST, SEED_DB
 from .profile import EXISTING_COLUMN_KEYS
@@ -601,8 +601,9 @@ def _more_errors(dbname: str, plan: dict, failed: str, first: str) -> list[dict]
     return out
 
 
-def dry_run(scenario_id: str, plan: dict) -> dict:
-    """Dry run of `plan` on a throwaway S0 clone. Never raises for plan problems."""
+def dry_run(scenario_id: str, plan: dict, *, failure_context_sink: list[dict] | None = None) -> dict:
+    """Dry run of `plan` on a throwaway S0 clone. Never raises for plan problems.
+    `failure_context_sink` receives catalog facts at the first SQL error; the report never does."""
     sc = scenarios.get(scenario_id)
     report = {"stages": [], "probes": [], "first_error": None}
     try:
@@ -656,6 +657,8 @@ def dry_run(scenario_id: str, plan: dict) -> dict:
                 except Exception as exc:
                     entry.update(result="error", error=_short(str(exc)))
                     why = diagnosis.explain(sid, exc) if diagnosis else []
+                    if failure_context_sink is not None:
+                        failure_context_sink.append(failure_context.capture(dbname, plan, sid, exc))
                 if diagnosis and entry["result"] == "executed":
                     diagnosis.after(sid)
             elif kind == "deploy_new":

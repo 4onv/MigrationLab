@@ -1,17 +1,12 @@
-"""Dry-run INSERT probes against the real seeded database (skipped without Postgres)."""
+"""Dry-run INSERT probes against the real seeded database ."""
 
 import json
 
 import pytest
 
 from migproto import db, preflight
-from migproto.config import SEED_DB
 
-try:
-    READY = db.exists(SEED_DB)
-except Exception:
-    READY = False
-pytestmark = pytest.mark.skipif(not READY, reason="needs the seeded local Postgres")
+pytestmark = pytest.mark.seed
 
 CHANGE = {"table": "account_user", "old_column": "note", "new_column": "customer_note"}
 ADD = "ALTER TABLE account_user ADD COLUMN customer_note text"

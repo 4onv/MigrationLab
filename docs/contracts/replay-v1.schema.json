@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "migproto.replay/v1",
+  "title": "Recorded migration review, version 1",
+  "description": "One finished run in one JSON document. Records keep the shapes in docs/contracts.md and may carry extra keys. An absent or null scope field means unknown. migproto/memory/interchange.py reads this file and also checks identity, counts and references, which a schema cannot express.",
+  "type": "object",
+  "required": ["schema_version", "run_id", "recorded_run_id", "summary", "manifest", "events", "plans", "sql", "agents"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "migproto.replay/v1"},
+    "run_id": {"description": "Name of the run directory (v0 rule 1).", "$ref": "#/$defs/run_id"},
+    "recorded_run_id": {
+      "description": "Run ID written inside the records. It differs from run_id in an exported copy. Null when the records do not name one.",
+      "type": ["string", "null"],
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "summary": {"$ref": "#/$defs/summary"},
+    "manifest": {"$ref": "#/$defs/manifest"},
+    "events": {
+      "description": "Every line of events.jsonl in order. The position is the sequence number that observation IDs cite.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/event"}
+    },
+    "plans": {
+      "description": "Executed plans by file name. Data only: importing never executes a plan.",
+      "type": "object",
+      "propertyNames": {"pattern": "^plan-[A-Za-z0-9][A-Za-z0-9._-]{0,150}\\.json$"},
+      "additionalProperties": {"$ref": "#/$defs/plan"}
+    },
+    "sql": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,200}\\.sql$"},
+      "additionalProperties": {"type": "string"}
+    },
+    "agents": {
+      "description": "agents/<name>.json by name, without transcripts.",
+      "type": "object",
+      "propertyNames": {"pattern": "^(?!transcript-)[A-Za-z0-9][A-Za-z0-9._-]{0,150}$"},
+      "properties": {
+        "investigator": {
+          "type": ["object", "null"],
+          "properties": {
+            "findings": {
+              "type": ["array", "null"],
+              "items": {"properties": {"kind": {"$ref": "#/$defs/text"}}}
+            }
+          }
+        },
+        "review-request": {
+          "type": ["object", "null"],
+          "properties": {"change": {"type": ["object", "null"]}}
+        },
+        "model_calls": {"type": ["array", "null"], "items": {"$ref": "#/$defs/model_call"}},
+        "trace": {
+          "type": "object",
+          "properties": {
+            "provider": {"$ref": "#/$defs/text"},
+            "trace_id": {"$ref": "#/$defs/text"},
+            "session_id": {"$ref": "#/$defs/text"},
+            "url": {"type": ["string", "null"], "pattern": "^https?://\\S+$"}
+          }
+        }
+      },
+      "patternProperties": {
+        "^planner-[0-9]+$": {
+          "type": ["object", "null"],
+          "properties": {
+            "write_consistency": {"$ref": "#/$defs/text"},
+            "revision_notes": {"$ref": "#/$defs/text"}
+          }
+        },
+        "^tester-report-[0-9]+$": {
+          "type": ["object", "null"],
+          "properties": {
+            "summary": {"$ref": "#/$defs/text"},
+            "suspected_cause": {"$ref": "#/$defs/text"}
+          }
+        }
+      },
+      "additionalProperties": {"type": ["object", "array", "null"]}
+    }
+  },
+  "$defs": {
+    "text": {"type": ["string", "null"]},
+    "flag": {"type": ["boolean", "null"]},
+    "count": {"type": ["integer", "null"], "minimum": 0},
+    "names": {"type": ["array", "null"], "items": {"type": "string"}},
+    "run_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "contract_version": {"enum": ["migproto.contracts/v1", "migproto.events/v0"]},
+    "summary": {
+      "type": "object",
+      "required": ["command", "verdict"],
+      "properties": {
+        "contract_version": {"$ref": "#/$defs/contract_version"},
+        "run_id": {"$ref": "#/$defs/text"},
+        "command": {"type": "string", "minLength": 1},
+        "verdict": {"type": "string", "minLength": 1},
+        "elapsed_s": {"type": ["number", "null"], "minimum": 0},
+        "checks_total": {"$ref": "#/$defs/count"},
+        "checks_failed": {"$ref": "#/$defs/names"},
+        "ok": {"$ref": "#/$defs/flag"},
+        "halted": {"$ref": "#/$defs/text"},
+        "plan_id": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/text"},
+        "topology": {"$ref": "#/$defs/text"},
+        "model": {"$ref": "#/$defs/text"},
+        "scenario": {"$ref": "#/$defs/text"},
+        "provenance": {"$ref": "#/$defs/text"},
+        "agent_totals": {
+          "type": ["object", "null"],
+          "properties": {"remaining": {"type": ["object", "null"]}}
+        },
+        "outcome_counts": {
+          "description": "Counts by outcome, or by attempt ID and then outcome.",
+          "type": ["object", "null"],
+          "additionalProperties": {
+            "type": ["integer", "object"],
+            "minimum": 0,
+            "additionalProperties": {"type": "integer", "minimum": 0}
+          }
+        },
+        "attempts": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["attempt"],
+            "properties": {
+              "attempt": {"type": "integer", "minimum": 1},
+              "plan_id": {"$ref": "#/$defs/text"},
+              "ok": {"$ref": "#/$defs/flag"},
+              "halted": {"$ref": "#/$defs/text"},
+              "failed_checks": {"$ref": "#/$defs/names"}
+            }
+          }
+        }
+      }
+    },
+    "manifest": {
+      "type": ["object", "null"],
+      "properties": {
+        "contract_version": {"$ref": "#/$defs/contract_version"},
+        "source_run_id": {"$ref": "#/$defs/text"}
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": ["plan_id", "stages"],
+      "properties": {
+        "plan_id": {"type": "string"},
+        "stages": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "model_call": {
+      "type": "object",
+      "properties": {
+        "role": {"$ref": "#/$defs/text"},
+        "seconds": {"type": ["number", "null"], "minimum": 0},
+        "usage": {
+          "type": ["object", "null"],
+          "properties": {
+            "prompt_tokens": {"$ref": "#/$defs/count"},
+            "completion_tokens": {"$ref": "#/$defs/count"},
+            "total_tokens": {"$ref": "#/$defs/count"}
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["t", "kind", "provenance"],
+      "properties": {
+        "t": {"type": ["number", "null"], "minimum": 0},
+        "kind": {"type": "string", "minLength": 1},
+        "provenance": {"type": "string", "minLength": 1},
+        "contract_version": {"$ref": "#/$defs/contract_version"},
+        "run_id": {"$ref": "#/$defs/text"},
+        "attempt_id": {"$ref": "#/$defs/text"},
+        "step_id": {"$ref": "#/$defs/text"},
+        "timestamp": {"$ref": "#/$defs/text"}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "check"}}}, "then": {"$ref": "#/$defs/check"}},
+        {"if": {"properties": {"kind": {"const": "agent_claim"}}}, "then": {"$ref": "#/$defs/claim"}},
+        {
+          "if": {"properties": {"kind": {"enum": ["attempt", "attempt_result"]}}},
+          "then": {
+            "required": ["name"],
+            "properties": {
+              "name": {"type": "string"},
+              "plan_id": {"$ref": "#/$defs/text"},
+              "status": {"$ref": "#/$defs/text"},
+              "failed": {"$ref": "#/$defs/names"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["stage", "schema"]}}},
+          "then": {
+            "required": ["stage"],
+            "properties": {
+              "stage": {"type": "string"},
+              "stage_kind": {"$ref": "#/$defs/text"},
+              "phase": {"$ref": "#/$defs/text"},
+              "description": {"$ref": "#/$defs/text"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "agent_config"}}},
+          "then": {
+            "properties": {
+              "model": {"$ref": "#/$defs/text"},
+              "source": {"$ref": "#/$defs/text"},
+              "topology": {"$ref": "#/$defs/text"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "proposal"}}},
+          "then": {
+            "properties": {
+              "plan_id": {"$ref": "#/$defs/text"},
+              "parent_plan_id": {"$ref": "#/$defs/text"},
+              "solution_origin": {"$ref": "#/$defs/text"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "start_state"}}},
+          "then": {"properties": {"database_snapshot_id": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "investigator_score"}}},
+          "then": {
+            "properties": {
+              "precision": {"type": ["number", "null"], "minimum": 0},
+              "recall": {"type": ["number", "null"], "minimum": 0}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "summary"}}},
+          "then": {"required": ["verdict"], "properties": {"verdict": {"type": "string"}}}
+        }
+      ]
+    },
+    "check": {
+      "description": "A runner observation. provenance names who defined the check, never who executed it.",
+      "required": ["name", "status"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "status": {"enum": ["PASS", "FAIL", "SKIP"]},
+        "plan_id": {"$ref": "#/$defs/text"},
+        "observation_id": {"$ref": "#/$defs/text"},
+        "outcome": {"enum": ["pass", "fail", "refused", "error", "skipped", null]},
+        "check_type": {"enum": ["assertion", "safety_gate", "execution", null]},
+        "app_version": {"enum": ["old", "new", "both", "database", null]},
+        "app_commit": {"type": ["object", "null"]},
+        "schema_state": {"type": ["object", "null"]},
+        "database_snapshot_id": {"$ref": "#/$defs/text"},
+        "definition_provenance": {"$ref": "#/$defs/text"},
+        "executed_by": {"enum": ["runner", null]},
+        "steps": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "properties": {
+              "app": {"$ref": "#/$defs/text"},
+              "op": {"$ref": "#/$defs/text"},
+              "user": {"$ref": "#/$defs/text"},
+              "ok": {"$ref": "#/$defs/flag"},
+              "error": {"$ref": "#/$defs/text"}
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["contract_version"],
+            "properties": {"contract_version": {"const": "migproto.contracts/v1"}}
+          },
+          "then": {
+            "required": ["run_id", "attempt_id", "observation_id", "outcome", "executed_by"],
+            "properties": {
+              "run_id": {"type": "string"},
+              "attempt_id": {"type": "string"},
+              "observation_id": {"type": "string"},
+              "outcome": {"type": "string"},
+              "executed_by": {"const": "runner"}
+            }
+          }
+        }
+      ]
+    },
+    "claim": {
+      "description": "An agent claim. It cites observations and never carries its own result.",
+      "required": ["claim_id", "role", "text"],
+      "properties": {
+        "claim_id": {"type": "string", "minLength": 1},
+        "role": {"type": "string", "minLength": 1},
+        "claim_kind": {"$ref": "#/$defs/text"},
+        "text": {"type": "string"},
+        "evidence": {"$ref": "#/$defs/names"},
+        "model_call": {"type": ["object", "null"]}
+      }
+    }
+  }
+}

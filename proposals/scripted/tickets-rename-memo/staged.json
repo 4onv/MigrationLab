@@ -1,0 +1,43 @@
+{
+  "plan_id": "tickets-staged",
+  "summary": "Synchronize both columns during overlap and remove the old column after retirement.",
+  "stages": [
+    {
+      "id": "expand",
+      "kind": "sql",
+      "phase": "expand",
+      "sql": [
+        "ALTER TABLE tickets_ticket ADD COLUMN internal_memo text",
+        "CREATE FUNCTION tickets_sync_memo() RETURNS trigger\nLANGUAGE plpgsql AS $$\nBEGIN\n    IF TG_OP = 'INSERT' THEN\n        IF NEW.memo IS NOT NULL AND NEW.internal_memo IS NOT NULL\n           AND NEW.memo IS DISTINCT FROM NEW.internal_memo THEN\n            RAISE EXCEPTION 'conflicting ticket memo values';\n        END IF;\n        NEW.memo := COALESCE(NEW.memo, NEW.internal_memo);\n        NEW.internal_memo := NEW.memo;\n    ELSIF NEW.memo IS DISTINCT FROM OLD.memo THEN\n        IF NEW.internal_memo IS DISTINCT FROM OLD.internal_memo\n           AND NEW.memo IS DISTINCT FROM NEW.internal_memo THEN\n            RAISE EXCEPTION 'conflicting ticket memo updates';\n        END IF;\n        NEW.internal_memo := NEW.memo;\n    ELSIF NEW.internal_memo IS DISTINCT FROM OLD.internal_memo THEN\n        NEW.memo := NEW.internal_memo;\n    END IF;\n    RETURN NEW;\nEND\n$$",
+        "CREATE TRIGGER tickets_sync_memo\nBEFORE INSERT OR UPDATE ON tickets_ticket\nFOR EACH ROW EXECUTE FUNCTION tickets_sync_memo()"
+      ]
+    },
+    {
+      "id": "backfill",
+      "kind": "sql",
+      "phase": "backfill",
+      "sql": [
+        "UPDATE tickets_ticket SET internal_memo = memo WHERE internal_memo IS DISTINCT FROM memo"
+      ]
+    },
+    {
+      "id": "deploy_new",
+      "kind": "deploy_new",
+      "migration": "state_only"
+    },
+    {
+      "id": "retire_old",
+      "kind": "retire_old"
+    },
+    {
+      "id": "contract",
+      "kind": "sql",
+      "phase": "contract",
+      "sql": [
+        "DROP TRIGGER tickets_sync_memo ON tickets_ticket",
+        "DROP FUNCTION tickets_sync_memo()",
+        "ALTER TABLE tickets_ticket DROP COLUMN memo"
+      ]
+    }
+  ]
+}

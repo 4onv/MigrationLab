@@ -69,6 +69,7 @@ class Scenario:
     removed_tests: tuple[str, ...] = ()
     # How the two versions write, for the agents, when the general sentence does not fit.
     writes: tuple[str, ...] = ()
+    app_id: str = "saleor"
 
     def variant(self, migration: str) -> Variant:
         if migration not in self.variants:
@@ -302,6 +303,21 @@ SCENARIOS: dict[str, Scenario] = {s.id: s for s in [
 
 DEFAULT = "rename-note"
 
+_TICKETS_RENAME_MEMO = Scenario(
+    id="tickets-rename-memo",
+    title="Tickets: rename memo to internal_memo",
+    app_id="tickets",
+    change={"description": "Rename the Ticket.memo field to internal_memo.",
+            "table": "tickets_ticket", "old_column": "memo", "new_column": "internal_memo"},
+    old_version="tickets-old",
+    variants={"state_only": Variant("tickets-new", "0002_rename_memo"),
+              "apply": Variant("tickets-immediate", "0002_rename_memo")},
+    cases=("old_write_new_read", "new_write_old_read", "old_create_new_read", "new_create_old_read"),
+    preserve=("memo", "internal_memo"),
+    present_after_contract=("internal_memo",),
+    absent_after_contract=("memo",),
+)
+
 # Register every variant worktree (rename-note's are already in config.WORKTREES).
 for _s in SCENARIOS.values():
     for _col in (*_s.preserve, *_s.not_null, *_s.absent_after_contract, *_s.present_after_contract,
@@ -312,10 +328,18 @@ for _s in SCENARIOS.values():
 
 
 def get(scenario_id: str | None) -> Scenario:
+    """Look up a Saleor scenario for reviews and evaluation."""
     sid = scenario_id or DEFAULT
     if sid not in SCENARIOS:
         raise KeyError(f"unknown scenario {sid!r}; known: {sorted(SCENARIOS)}")
     return SCENARIOS[sid]
+
+
+def get_staged(scenario_id: str | None) -> Scenario:
+    """Look up a scenario available for direct staged execution."""
+    if scenario_id == _TICKETS_RENAME_MEMO.id:
+        return _TICKETS_RENAME_MEMO
+    return get(scenario_id)
 
 
 def variant_versions() -> list[str]:

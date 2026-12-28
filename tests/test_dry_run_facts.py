@@ -1,15 +1,10 @@
-"""Dry-run flags against the real seeded database (skipped without Postgres)."""
+"""Dry-run flags against the real seeded database and the real Saleor migrations."""
 
 import pytest
 
-from migproto import db, preflight
-from migproto.config import SEED_DB
+from migproto import preflight
 
-try:
-    READY = db.exists(SEED_DB)
-except Exception:
-    READY = False
-pytestmark = pytest.mark.skipif(not READY, reason="needs the seeded local Postgres")
+pytestmark = [pytest.mark.seed, pytest.mark.saleor]
 
 DEPLOY = {"id": "deploy", "kind": "deploy_new", "migration": "state_only"}
 RETIRE = {"id": "retire", "kind": "retire_old"}

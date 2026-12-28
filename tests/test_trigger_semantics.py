@@ -12,16 +12,7 @@ import pytest
 from migproto import db
 from migproto.config import PROPOSALS, RUN_DB_PREFIX
 
-
-def _db_available():
-    try:
-        db.exists("postgres")
-        return True
-    except Exception:
-        return False
-
-
-pytestmark = pytest.mark.skipif(not _db_available(), reason="local postgres not running")
+pytestmark = pytest.mark.postgres
 
 
 def expand_sql(plan_name):

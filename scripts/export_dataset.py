@@ -1,24 +1,30 @@
-"""Export the open dataset in dataset/: seed rows, scenario catalogue, recorded Lightning reviews.
+"""Export an open dataset: seed rows, scenario catalogue, recorded Lightning reviews.
 
-Usage: uv run python scripts/export_dataset.py [--runs runs] [--out dataset]
+Usage: uv run python scripts/export_dataset.py [--runs runs] --out <new-dir>
+
+The committed dataset/ is a historical snapshot (226 reviews, 14 scenarios) and is never a valid
+target. <new-dir> must be new or empty. All inputs are validated before anything is written.
 
 Needs the local Postgres from `migproto setup` with the seed template (`migproto baseline`).
-Reads run directories read-only. Writes:
-  dataset/seed/account_user.jsonl      start-state rows of the table every scenario changes
-  dataset/scenarios/scenarios.json     the 14 scenario definitions (migproto/scenarios.py)
-  dataset/reviews/reviews.jsonl        one row per recorded Nemotron 3.5 Lightning review
-  dataset/reviews/plans/<run_id>.json  the final plan of each review that saved one
-  dataset/MANIFEST.json                counts and SHA-256 per file
-No machine paths, hostnames or credentials are written.
+Reads run directories read-only. Writes, under <new-dir>:
+  seed/account_user.jsonl      start-state rows of the table every scenario changes
+  scenarios/scenarios.json     every scenario definition now in migproto/scenarios.py
+  reviews/reviews.jsonl        one row per recorded Nemotron 3.5 Lightning review
+  reviews/plans/<run_id>.json  the final plan of each review that saved one
+  MANIFEST.json                counts and SHA-256 per file
+Home and repository paths are replaced; the export fails on anything that looks like a credential.
 """
 
 import argparse
 import dataclasses
-import hashlib
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
+
+import safe_export
+from safe_export import ExportError
 
 from migproto import db, scenarios
 from migproto.config import SEED_DB
@@ -35,23 +41,23 @@ def _score_target():
     return mod.target
 
 
-def export_seed(out: Path) -> int:
+def seed_rows() -> list[tuple]:
     cols = ", ".join(SEED_COLUMNS)
     with db.connect(SEED_DB) as conn:
-        rows = conn.execute(f"SELECT {cols} FROM account_user ORDER BY id").fetchall()
-    path = out / "seed" / "account_user.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(dict(zip(SEED_COLUMNS, r)), ensure_ascii=False) + "\n")
+        return conn.execute(f"SELECT {cols} FROM account_user ORDER BY id").fetchall()
+
+
+def export_seed(bundle: safe_export.Bundle) -> int:
+    rows = seed_rows()
+    bundle.add("seed/account_user.jsonl", "".join(
+        json.dumps(dict(zip(SEED_COLUMNS, r, strict=True)), ensure_ascii=False) + "\n"
+        for r in rows))
     return len(rows)
 
 
-def export_scenarios(out: Path) -> int:
+def export_scenarios(bundle: safe_export.Bundle) -> int:
     items = [dataclasses.asdict(s) for s in scenarios.SCENARIOS.values()]
-    path = out / "scenarios" / "scenarios.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(items, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    bundle.add("scenarios/scenarios.json", json.dumps(items, indent=1, ensure_ascii=False) + "\n")
     return len(items)
 
 
@@ -69,18 +75,16 @@ def _batches(runs: Path) -> dict[str, dict]:
     """run_id -> {batch_id, configuration, infrastructure} from supervisor batch records."""
     out = {}
     for b in sorted(runs.glob("brev-batch-*")):
-        note = (b / "CONFIG-NOTE").read_text(encoding="utf-8") if (b / "CONFIG-NOTE").is_file() else ""
+        note, infra = (safe_export.read_text(b / name, runs) if (b / name).is_file() else ""
+                       for name in ("CONFIG-NOTE", "INFRA-NOTE"))
         m = re.search(r"\bconfiguration\s+([A-Z0-9_-]+)\b", note, re.IGNORECASE)
-        infra = (b / "INFRA-NOTE").read_text(encoding="utf-8") if (b / "INFRA-NOTE").is_file() else ""
-        if not (b / "runs.jsonl").is_file():
+        path = b / "runs.jsonl"
+        if not path.is_file():
             continue
-        for line in (b / "runs.jsonl").read_text(encoding="utf-8").splitlines():
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
+        for rec in safe_export.parse_jsonl(safe_export.read_text(path, runs), path):
             rid = rec.get("run_id")
             if rid:
+                safe_export.safe_name(rid, f"{path}: run_id")
                 label = BATCH_LABELS.get(b.name) or (m.group(1).upper() if m else "SMOKE")
                 out[rid] = {"batch_id": b.name, "configuration": label,
                             "_topology": rec.get("topology"), "_scenario": rec.get("scenario"),
@@ -88,85 +92,94 @@ def _batches(runs: Path) -> dict[str, dict]:
     return out
 
 
-def export_reviews(runs: Path, out: Path) -> int:
+def export_reviews(runs: Path, bundle: safe_export.Bundle) -> int:
     target = _score_target()
     batches = _batches(runs)
-    plans_dir = out / "reviews" / "plans"
-    plans_dir.mkdir(parents=True, exist_ok=True)
-    n = 0
-    with (out / "reviews" / "reviews.jsonl").open("w", encoding="utf-8") as f:
-        for summary in sorted(runs.glob("*-agent-loop-llm/summary.json")):
-            try:
-                s = json.loads(summary.read_text(encoding="utf-8"))
-            except ValueError:
-                continue
-            run_id = s.get("run_id") or summary.parent.name
-            # Every Brev batch served Lightning; a review that failed before its first model
-            # call (e.g. a port clash) has no model in summary.json but still counts.
-            if s.get("model") != MODEL and run_id not in batches:
-                continue
-            batch = dict(batches.get(run_id, {"batch_id": None, "configuration": None,
-                                              "batch_index": None, "infrastructure_failure": False}))
-            topology = s.get("topology") or batch.get("_topology")
-            scenario = s.get("scenario") or batch.get("_scenario") or "rename-note"
-            batch.pop("_topology", None)
-            batch.pop("_scenario", None)
+    lines = []
+    for summary in sorted(runs.glob("*-agent-loop-llm/summary.json")):
+        s = safe_export.parse_json(safe_export.read_text(summary, runs), summary, dict)
+        run_id = safe_export.safe_name(s.get("run_id") or summary.parent.name,
+                                       f"{summary}: run_id")
+        # Every Brev batch served Lightning; a review that failed before its first model
+        # call (e.g. a port clash) has no model in summary.json but still counts.
+        if s.get("model") != MODEL and run_id not in batches:
+            continue
+        batch = dict(batches.get(run_id, {"batch_id": None, "configuration": None,
+                                          "batch_index": None, "infrastructure_failure": False}))
+        topology = s.get("topology") or batch.get("_topology")
+        scenario = s.get("scenario") or batch.get("_scenario") or "rename-note"
+        batch.pop("_topology", None)
+        batch.pop("_scenario", None)
+        safe_export.safe_name(scenario, f"{summary}: scenario")
+        try:
             tgt = target(scenario)
-            rec = s.get("runner_recommendation")
-            matched = s.get("verdict") == tgt["verdict"] and rec in tgt["recommendations"]
-            if scenario == "rename-note" and not rec:   # rename runs predate recommendations
-                matched = s.get("verdict") == "PASS"
-            attempts = s.get("attempts") or []
-            final_plan = None
-            if attempts and attempts[-1].get("plan_id"):
-                p = summary.parent / f"plan-{attempts[-1]['plan_id']}.json"
-                if p.is_file():
-                    final_plan = f"plans/{run_id}.json"
-                    (plans_dir / f"{run_id}.json").write_text(p.read_text(encoding="utf-8"),
-                                                              encoding="utf-8")
-            totals = s.get("agent_totals") or {}
-            row = {
-                "run_id": run_id, "scenario": scenario, "topology": topology,
-                "model": s.get("model") or MODEL, **batch,
-                "verdict": s.get("verdict"), "reason": s.get("reason"),
-                "runner_recommendation": rec, "agent_recommendation": s.get("recommendation"),
-                "expected": tgt, "matches_expected": matched,
-                "attempts": [{"attempt": a.get("attempt"), "plan_id": a.get("plan_id"),
-                              "ok": a.get("ok"), "halted": a.get("halted"),
-                              "failed_checks": a.get("failed_checks") or []} for a in attempts],
-                "checks_total": s.get("checks_total"), "checks_failed": s.get("checks_failed"),
-                "budget": {k: totals.get(k) for k in ("max_revisions", "max_model_calls",
-                                                       "max_total_tokens", "max_wall_seconds")},
-                "usage": {k: totals.get(k) for k in ("model_calls", "prompt_tokens",
-                                                      "completion_tokens", "total_tokens",
-                                                      "model_seconds", "wall_seconds",
-                                                      "exhausted_reason")},
-                "final_plan": final_plan,
-            }
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            n += 1
-    return n
+        except (OSError, ValueError, KeyError) as e:
+            raise ExportError(f"{summary}: no usable expected outcome for {scenario!r}") from e
+        rec = s.get("runner_recommendation")
+        matched = s.get("verdict") == tgt["verdict"] and rec in tgt["recommendations"]
+        if scenario == "rename-note" and not rec:   # rename runs predate recommendations
+            matched = s.get("verdict") == "PASS"
+        attempts = s.get("attempts") or []
+        totals = s.get("agent_totals") or {}
+        if (not isinstance(attempts, list) or not all(isinstance(a, dict) for a in attempts)
+                or not isinstance(totals, dict)):
+            raise ExportError(f"{summary}: malformed attempts or agent_totals")
+        final_plan = None
+        if attempts and attempts[-1].get("plan_id"):
+            plan_id = safe_export.safe_name(attempts[-1]["plan_id"], f"{summary}: plan_id")
+            p = summary.parent / f"plan-{plan_id}.json"
+            if p.is_file():
+                final_plan = f"plans/{run_id}.json"
+                bundle.add(f"reviews/{final_plan}", safe_export.read_checked(p, runs))
+        row = {
+            "run_id": run_id, "scenario": scenario, "topology": topology,
+            "model": s.get("model") or MODEL, **batch,
+            "verdict": s.get("verdict"), "reason": s.get("reason"),
+            "runner_recommendation": rec, "agent_recommendation": s.get("recommendation"),
+            "expected": tgt, "matches_expected": matched,
+            "attempts": [{"attempt": a.get("attempt"), "plan_id": a.get("plan_id"),
+                          "ok": a.get("ok"), "halted": a.get("halted"),
+                          "failed_checks": a.get("failed_checks") or []} for a in attempts],
+            "checks_total": s.get("checks_total"), "checks_failed": s.get("checks_failed"),
+            "budget": {k: totals.get(k) for k in ("max_revisions", "max_model_calls",
+                                                   "max_total_tokens", "max_wall_seconds")},
+            "usage": {k: totals.get(k) for k in ("model_calls", "prompt_tokens",
+                                                  "completion_tokens", "total_tokens",
+                                                  "model_seconds", "wall_seconds",
+                                                  "exhausted_reason")},
+            "final_plan": final_plan,
+        }
+        lines.append(json.dumps(row, ensure_ascii=False) + "\n")
+    bundle.add("reviews/reviews.jsonl", "".join(lines))
+    return len(lines)
 
 
-def manifest(out: Path, counts: dict) -> None:
-    files = {str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest()
-             for p in sorted(out.rglob("*")) if p.is_file() and p.name not in {"MANIFEST.json",
-                                                                              "README.md"}}
-    (out / "MANIFEST.json").write_text(json.dumps({"counts": counts, "sha256": files}, indent=1)
-                                       + "\n", encoding="utf-8")
-
-
-def main() -> None:
+def export(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", default=str(ROOT / "runs"))
-    ap.add_argument("--out", default=str(ROOT / "dataset"))
-    args = ap.parse_args()
-    out = Path(args.out)
-    counts = {"seed_rows": export_seed(out), "scenarios": export_scenarios(out),
-              "reviews": export_reviews(Path(args.runs), out)}
-    manifest(out, counts)
+    ap.add_argument("--out", required=True, help="new or empty directory outside dataset/")
+    args = ap.parse_args(argv)
+    runs = Path(args.runs).resolve()
+    safe_export.check_target(args.out, [runs])
+    bundle = safe_export.Bundle()
+    reviews = export_reviews(runs, bundle)
+    if not reviews:
+        raise ExportError(f"{runs}: no Lightning reviews found")
+    # The database is read last, so a bad source is refused without touching it.
+    counts = {"seed_rows": export_seed(bundle), "scenarios": export_scenarios(bundle),
+              "reviews": reviews}
+    if not all(counts.values()):
+        raise ExportError(f"empty input: {counts}")
+    bundle.add("MANIFEST.json", json.dumps({"counts": counts, "sha256": bundle.sha256()}, indent=1)
+               + "\n")
+    safe_export.publish(args.out, bundle, [runs])
     print(json.dumps(counts))
+    return 0
+
+
+def main(argv=None) -> int:
+    return safe_export.run_cli(export, argv)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

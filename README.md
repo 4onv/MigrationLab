@@ -74,13 +74,16 @@ The model is Qwen3.8-27B-FP8 (27.8B parameters, counted from the checkpoint).
 **1. Look at the evidence** (about a minute; needs only [`uv`](https://docs.astral.sh/uv/)):
 
 ```bash
-uv sync
-uv run migproto ui --db /tmp/demo.sqlite
+env -u UV_PROJECT_ENVIRONMENT uv sync --locked   # once; may download packages
+./scripts/replay_examples.sh                     # Ctrl+C stops it; --port N picks another port
 ```
 
 Open http://127.0.0.1:8765/#/run/agent-repair-move-columns to see both attempts, what broke and
-what the agent changed. A [read-only copy](https://migrationlab.onrender.com) is hosted online;
-it currently has only the earlier Nemotron runs.
+what the agent changed. This replays the five recorded runs in [`examples/`](examples/README.md);
+it does not execute a migration. It ignores your own `runs/` and `data/`, never calls a model, and
+deletes its temporary evidence store when it stops. A
+[read-only copy](https://migrationlab.onrender.com) is hosted online; it currently has only the
+earlier Nemotron runs.
 
 ![Dashboard: what broke in attempt 1, with the recorded database error for each failed check](docs/images/ui-diagnosis.png)
 

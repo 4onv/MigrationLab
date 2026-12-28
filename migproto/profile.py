@@ -16,7 +16,6 @@ from . import db, scenarios
 # Change keys that may name an existing column (new_column / new_attribute / new_table do not
 # exist before the change).
 EXISTING_COLUMN_KEYS = ("old_column", "second_old_column", "indexed_column")
-TEXT_TYPES = ("text", "character varying", "character")
 
 
 def _column(dbname: str, table: str, column: str) -> dict | None:

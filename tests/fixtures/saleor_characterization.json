@@ -1,0 +1,847 @@
+{
+  "frozen_gym_file_sha256": "a2a9620b131b636767ee3715a08f89bf73e23359091a9bda69fe2d701a845e83",
+  "scenarios": {
+    "add-index-concurrently": {
+      "request": "c4ae861006d68c235659dd381044e47d8cc97146dec01102b55ef26ce0c0e3c7",
+      "normalized_request": "ae0f61447899a3a186ee30cdb354d41fce95dd6b608b2419e5759dfaef2987e2",
+      "scenario_text": "babe23778b2eb48f4c2b0cca22021fdcd8137e53f12c57214fa0f770d0eea42a",
+      "facts": "58c29af6dd104ad4e7ee455197e4169c4874de8cc52ad3163ef9bac0319cd37a",
+      "prompts": {
+        "investigator": "8df4c3faa542316d50d7bad53c5be4a07ad8bc2d0aeb90aa9eb542f0698c56af",
+        "planner": "526faabce3c5b118bc3240fc1fb36191257ed067133ebdba6496143313ac2f20",
+        "planner_revision": "02ef9b12a84d6dd93d42198077ca32c6eb1c68e1690c892518ac76cac3821801",
+        "tester": "23728d9b1814d5ab3283ec074517fcbd640b44403da395caefb438434511f5f3",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "c36e0a2d1c9b62e2c85d6da2002ab331c41b9fa66fb69ffaab250a0cbe3e1aaf",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "4d749220ddcb1171e8c036cf6ffb1bfe304313199c66f730bf5fe38b2d6e422a"
+    },
+    "add-optional-column": {
+      "request": "b7a2d6eadc6ce2522eccaefcd4d3c939cf9beab47d42fc728ef68cfdc6c0f3b4",
+      "normalized_request": "0e86d50da4475a7e91d183467531568dbdd6526774c838d9b9a15ecbfb1cf897",
+      "scenario_text": "ea035c4be2c0f0117ba1b84f1f6b08ca1cc105d9a3eab407374ae3dcf7c2433f",
+      "facts": "932147c111f05083b4a259dc9e7fda54699171a0fad512a464fd4b63a7df7643",
+      "prompts": {
+        "investigator": "69e0e84d8826768e67744843600287d1034c723e6337db8be165865bfefe3d22",
+        "planner": "d980c963b21742a2537ff5393cbe532faf9408024e23ad9df33110e368743965",
+        "planner_revision": "944e15ab9c4be428c21c305189e59e681e4af2bb28a95f202634ea13b01bee89",
+        "tester": "c549f2ab4a7bcb51ca9a77b1c3a6520e84859b25381ae7cab59c30e28ddbc6ee",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "ae01666760fc1effa247848ef028e04fa79cf7c5fb6b99194a8ac7357938bd77",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "e921d07065e75ed401bc57063f9e625ad2935ef26d01a90281ae412e4d2a7eab"
+    },
+    "add-required-column": {
+      "request": "7d247c302e75ddac6ae48e8d5f99b05b7b207ba4920020bf0c909baa7725d76f",
+      "normalized_request": "4c3f45c54c9a57b7e9327c12340ebe0c675049c948f3c293ddfb39d474d4633d",
+      "scenario_text": "acdf6258416c0e60b8dce333e70da8bbed48ce18926d76179450de40d3c8c733",
+      "facts": "3da2a2a73b6ed13b80ef6c0941484fbed0cb64d28cb20f9fc019051eb94472f4",
+      "prompts": {
+        "investigator": "36c78e8fe5d60387117d37bece69635f6ad89950f6d49203db7b99fea68dfe78",
+        "planner": "a7f5467a83b9fcd7b30156d41cdb3f87dda70de27f1c7adee748519b38471ed2",
+        "planner_revision": "13144df42c368be4bad0c19e1d7621a4bd1c2e74ecf574c04a6b412111223fce",
+        "tester": "6ff7d0f63234cc792c5354089eaf0004d587a6d19d0ae19b7221d5d793207c8b",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "00dfdf2ba2eff327e2bacc0fd7e4ed09d0af14e12eaccaf0c65bf7704453fcfe",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "9c1c81754a3e20ccc0bd70a76938fa35c8c06cf60685edb614a4cea9c1adf010"
+    },
+    "add-table": {
+      "request": "42caa734e86ddb4725c1361f2fa23670412ab45c3d27f352b82ad5fc398056f0",
+      "normalized_request": "b6866fc167dcff5f09b50b7cbdb1618377160610331bef37be85803a44a50377",
+      "scenario_text": "ad9ee90c65e43e07e599886906100f0e2c3c027f744a233a1b75de30defb1521",
+      "facts": "92a7cde5533751de5e8980d984afdd99059b08d353748dac9363bcc0ac6e844e",
+      "prompts": {
+        "investigator": "9fe4056613016c53bfeecec29a71fa7c42df0dd1d791064be7f4aa95c587994d",
+        "planner": "d33f31f28cb3d1db628e7978a1545712bfaf74515404b1fba9ca5210744465c9",
+        "planner_revision": "a465964e33c08908f03109ceda19c4c79dc05e6bdc0b0e17c86c97323023d0ec",
+        "tester": "d5bd3a37e65ab484402564a3c8826b0d15d212db1df4dc9c3fab890e6efb2b6b",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "08039007ea1a77449ac6f44d9d9a76fd79c990436fd31e215ea9f62383aac0c4",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "9e9368aadef69e972581f0febdc53bc80cc0e6d3ef8c948dfa9377780eff3163"
+    },
+    "backfill-then-required": {
+      "request": "12c3de41323d131ad507ee50a52d8b48b97ff1059f49e8a1df3a787c1328085c",
+      "normalized_request": "06202b9fd236dda286fd3c0fb39c7caebb5b134ef689eefc1053829e940d3140",
+      "scenario_text": "29cf375f34efbad8f43ae9eaeb41784b2b20216de22dd219132ec6fbbdce80ef",
+      "facts": "4a22933314d7f6685e9e559a6c69a0e1df67c206d2714a80a67869639227e591",
+      "prompts": {
+        "investigator": "d27f5c17093d66be061eb68d161ed077aa7aedc34c47fa4794f20556ab667b57",
+        "planner": "fb318cf508ae3670fbee432eedfc1f3b9ed47f13b63f01135b3e9e0463b9e752",
+        "planner_revision": "072aacc7edb83a41f91e569ba0306458abbb90f5b4f60737fcb6cc41d261357b",
+        "tester": "a9ab63328a6962b9f470f5a5f65ef0c652853c3dae833bcf6ea493f61e218db3",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "ac625dab862bfd498486bd3e64b79ec27f9914b77f9c1cec289a256eea72957d",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "57f0ebfdc6d54e8eb201f273da49e2197fa863e5ec22e25f3be66471aaa907c9"
+    },
+    "drop-column": {
+      "request": "98f763454a1658c8716b42a62f547cb20aee22490a5cf225626b19a9eb6225fe",
+      "normalized_request": "cce501d4bebc26bf619498954bb803895a8f9767b7d715a4bd30538feae236b3",
+      "scenario_text": "82123fad1b7dd1988fcd2f35cb3f401013a80a2004bce3aa4a6d8746ca77edfb",
+      "facts": "e6fd09bdd4cdf41f05eacd6a36e022af80bfe80230061099b4317b8121757420",
+      "prompts": {
+        "investigator": "1d76fd57e37cfc0470b189c0d18065422be13e662c338cb1e4476b9dfddb1a9c",
+        "planner": "80397283d6f0de3c22b1457abcb0210f03a5e50947d631caa63cb47db4ccd4ee",
+        "planner_revision": "fbfcfcda359057d45abc15727f27666529c9ad5334a27708f9e937b6f5ca0908",
+        "tester": "e0166d3eb532c32698932725337bc7b58900dcd4e2166caf5b14f306a0247114",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "9ad8496ee16b5b4f8872418c0937f9511ede6e9e49fc4c2fa44337961d9761f9",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "d03289dcb50df7c2b4aa4a643ece816612c126cd0399ad4e5722f58d166503d7"
+    },
+    "foreign-key-orphans": {
+      "request": "b2669636576176eafcd04ee38ec01755b520c47616a679e26213434a03b6c12e",
+      "normalized_request": "13f133cfa18764b6c8eaac0db00b04c7ba500eec8ac76aa581a2dba4306a075b",
+      "scenario_text": "9605ac6c2ae80e3dfdb637e95dff7e3024a44d32cc8fe8dd77433362f87a962b",
+      "facts": "57a95de2cdc6c2a34627e0618938094f9ec0956ee29abcf9cceeefa3c6d64fa7",
+      "prompts": {
+        "investigator": "7149bc2b57cb746fd4cf6a9f14d748d04545bf07b6caa72445f8b49d7c7e9bdd",
+        "planner": "c38068350e1a6e408d9b4af903a49e6880050937d5c79d60b2cad8f13ad918db",
+        "planner_revision": "f1880c5db7d1f26d7e395619a0b9dd134af244117a9f0e5e7ea54822b2c96aca",
+        "tester": "9c4ed81bf3a2a5cb49ac0eac87918ea203862599e215b4258d98c585615e6619",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "9f51340381d9853c3e2d8d6be6731f58ad4f031bbaab81523afba0e02438d2aa",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "d87afff9848fd27db9b0ad06e3501bb8b01f263209e7af33ae9b8221b20782d4"
+    },
+    "irreversible-data-migration": {
+      "request": "f5ec28c82df05ff12ee7544a4f9cca3d73d7faa49d9ecd672b1ec29196acea44",
+      "normalized_request": "ae9165ceda547b5245789a78e5feb21a000a023fdff888f269268a2ee964d351",
+      "scenario_text": "a4d18a95c5fb473524f35f6425eafbfe8055d1549c9d1cb40149fc417a629521",
+      "facts": "a96db9036159aa94e4a080ee45705669841ab8edc70283b11527fdc78fb42197",
+      "prompts": {
+        "investigator": "fb81cda92328323986b559c78bf68055556fdbeaeab1e0ef39733febafbd0e23",
+        "planner": "bb3edb66df39b27dd89461f40abd06918dd989d870ec5690abaab7434a901c53",
+        "planner_revision": "fe1193f8f3f3298005e1e51db458cf911480f0cdecc80ab283b4273b4fc324b2",
+        "tester": "099ba9ab1393a6cbe7ea88abec7b80a33094c9140e6b72afef4acb28e631666a",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "660a50fad8cf65c784641c7058c16d0f4335fce61ae58d5cb6f5bb5521bb970e",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "a7f142fd2576513f7d9d7efc85d98f71fa7294838352f5b7dd7147c613c7e037"
+    },
+    "lengthen-varchar": {
+      "request": "ddefd32099c563aa444d3f40e25aa879c772324f62dcdad50215876845a45f00",
+      "normalized_request": "f1a763536aebae01816848aaffb933ee048ffc33bcf81719e418b21910b24190",
+      "scenario_text": "4c03f43d3186b00bc0193f95c73e81d60d655284b2ca953bd1166c8fad17d17c",
+      "facts": "1ac3de0e70e8bcfbe25a12024b6a54ea579052e777b7d695a855a4282477e9ca",
+      "prompts": {
+        "investigator": "a5e9fe16d307901c5f1c7f1f95373924a7766a6ff755d9561bdf8a7fb234b5e2",
+        "planner": "873590907393025d8198282a58382dee6fbec1714cfa180609d18e70780648fb",
+        "planner_revision": "3fa94f238c55ef94d76479ac6b97db220c7c2fda3cacd03abed0dce868f4000d",
+        "tester": "9afff3f6ff4c6479e96347230bd5629e3a5cdfa5fdb402670e1cd2f251b18fad",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "267818c079a291f945c5b9c50d7859ad491b9d507471c1c5af0556f5f30eaff1",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "00461c1c53eb18d8b23e4391267c4c212c9cdc09a8ebc912d28615e9096cdf90"
+    },
+    "merge-duplicates": {
+      "request": "5e6c53e5f1d4ed6f0675e2bcf010659327a2ad1dbc1248c5e6b8f74b1b22a68d",
+      "normalized_request": "cb50b00888ab11d498afb3cec98935e18995407294310bfc2d1f5ee66c8a0302",
+      "scenario_text": "42548f251b745aaafccc7d1baf6a941d26e3adb00cfac795ad7b7fb55b6988df",
+      "facts": "d63fe01e8249a3b5de7841e9d79285bfe0930652ce4700b2f2fc9360edde9387",
+      "prompts": {
+        "investigator": "5aefdbe93f91f27d6f7064e5cdc4db98242521edbfebb39e481e837c81bd2b3e",
+        "planner": "da9e7e93239a7d9ad0da4ddb1ef8ec881eba1f4b2bf7ace99620f7b73b2fef57",
+        "planner_revision": "a18ee274f9723c1f39bd1fb3845e0a46dfe6ad8746757ac7ca0932085ffd0c04",
+        "tester": "c26e7ea621eac8807a3d7f2c8866cba2396b4a16aa1e17e612609fe927ad784c",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "4b37952eab6522adce2be76de671c87c6f7801eded1fa8d35b06b15b97191a74",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "8be5cf5ed4957d4052ad510bc3ec5ecdd11dea2b72e0d98312ad24ca21088b72"
+    },
+    "move-columns": {
+      "request": "d68586426ae1b23e56a65c427d8d111f6656745f2ebea796f2af668291533d27",
+      "normalized_request": "9729ba43cdba19d94979591eea2de5a611dab0aba606b29d5af6b5e86004f33b",
+      "scenario_text": "2aae66df4dad7a3f0343dd205156e8707300e36f77a00130b7eec367c2a9579d",
+      "facts": "9c941c0588487a2ea00873c5d99fbd7431b5046d655d837bb8379f696a709991",
+      "prompts": {
+        "investigator": "c52ed097cca175c488d749b346fc0a24e8be8e04c86678312687276711288742",
+        "planner": "24176d9ff55da18397bfe9b7fe70cc31cd05ce50f6f8daf29105e1695884e8a0",
+        "planner_revision": "ff7389719338226f0e5b147fb7d30275f93815a42ca0b78325d66b713c26bb66",
+        "tester": "45a74ca159ac9a9e57d61e71f5f309914a0b02f322da340631897127eb5ac661",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "6eef78ebe28ec52a1db03f452b18dd6fb87c46989d9d7ef44a1a0be32c4e3986",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "cf2930d955a6a1e5f02068b8b9b363a5cfe99195cec899adf5a066e0940baf21"
+    },
+    "raw-sql-rename": {
+      "request": "6a8d0737d3d595ac233ca95ba21573299c38186e5da747973138311d9379e4b7",
+      "normalized_request": "8357676b2033a6e997965096bd617c8ede7579013512ec4282281f2d8dfc8cec",
+      "scenario_text": "feee55db7967adc2cc815ae91661f8a9e714daa41c2722d08111a70a62b08ebf",
+      "facts": "ea4a34503221116d7ecfc09a1460b46b8b51e95c33db62c0923e9236bc9e1b15",
+      "prompts": {
+        "investigator": "f67285c1de5b0afdc5ce61d81ef468acd74b16481dbf1db55006eaf8811aaec6",
+        "planner": "ea409bd89233931e92587dff8ebc5929e4acde1f95d26a37ba02a436b3d019e2",
+        "planner_revision": "930512d2c4ee5d0044719d2f38960c9b64637cfbe26021c2617d4c2f70c9410f",
+        "tester": "2408618e73603c63334de46e6f5713fbd09569da92d07d9bb36e1962aa59c862",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "71f1fe2c3a7e51583519a32bb81ff1efb5ad475e08f6905899f9e1a09845e938",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "aaf62963fbdad233592cdf7c2cfa60e0ed28f3575f048f8569306bedd2b8a958"
+    },
+    "rename-db-column": {
+      "request": "a0663d5946e6e3d153ef5174220c89da2cb998d25f430747c298114e7897a036",
+      "normalized_request": "40bb8c2b3da00b94ff54f52c184afade51531bee3df8ce28f3128bb6d929bbc2",
+      "scenario_text": "232b0da0574491da87de8329bfc2e7543ef1e8da925709e8903a57b97f2f5738",
+      "facts": "7b2b7b0d8041f7a0eb4ba4cc1685ed2058364698fd69979fd5eac8f73d425ada",
+      "prompts": {
+        "investigator": "7868b5acff68531569dd39c529d2b5d3799193712e52ef2bece64cdeae9ae801",
+        "planner": "bbbb987e2d8c66c48f146fda7f74264e49be7721c4e071145e8538fdecad8c7a",
+        "planner_revision": "7d1af392ec42b2b209556770b33362b0e62924bb2809999ba74b92e6bb860abf",
+        "tester": "9920a40956f57c1cf07b8d8ec9104faf19b62980054be068e6a8036311d39617",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "91c27e4cc154d023001184341cb6a908d16ec401697aabd21786d3d788401fc3",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "90aa089c78f59c6159d61413f0a833b02948f05be54f9abcbe8faac5eebd622e"
+    },
+    "rename-note": {
+      "request": "3a88a757b430493f52ab2051707a3bbbe72d9044898a725c946ce17ee02d00c0",
+      "normalized_request": "0eb7d64c53ff7485f59d0bb3a4e9ff95489019793acaf7c3761e4d9314bcebe0",
+      "scenario_text": "908a96e91b82e54b6a2231b6c266c45fbb252d1192a9cafe331e266c67db8f61",
+      "facts": "7651e0c4862956b20b2d7ec44cd45b7431d284f68428c71d966617b4fe139e37",
+      "prompts": {
+        "investigator": "9d33febfde7aa876ad5bf734a29fef039448504802562a10ec077ae5cec4363f",
+        "planner": "12ab904d5c0284089ba824ced401d5c372ff251eff33763fd8fad808d17e68c6",
+        "planner_revision": "0495868a32e6f5261fafbbde8a631bffddf7d6a9d580e971bb44ae9b07fa77ba",
+        "tester": "f6e777be6438802da59b6b855c8b3ab96a85dc265048c0ab4bc4dd679d62f2c8",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "5e9f6440ff3bfbe114e234d1747f67fc11b43756bee11670d13fd541602d8e41",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "4069f018fe75292602f27ee0f5abe01c47e7ed61b4f3c68052c8196ccd6ea8c6"
+    },
+    "shorten-note": {
+      "request": "19184fe142023ae00d0c449aa9e52a723c09af2e4bcc92a4a256d1dfa1679ee6",
+      "normalized_request": "35172f8beeffe542c56fd411132c7da387d54dda31a27fc518d471393decadd5",
+      "scenario_text": "6385f0acae711dcc9840a649bc463a95d8d91a122ea6fe66d1606003f4a214e2",
+      "facts": "c2622e21697b88ad05a5be3bcb2541106115bf5cb3d77c5730d13c8bc92da4fd",
+      "prompts": {
+        "investigator": "4a7807098c4fb57b16f8e6c351cc4e8b7e92082af85e9df38af4d9fe75366352",
+        "planner": "b3d6b820b16e4705b424ead0382e6c7fe8d61772304c71cf7faac90a735befe1",
+        "planner_revision": "2d0190667c7fb0b1cdef97bbd9fc916517f38f8c6ab9cb9669ae39998f48dd76",
+        "tester": "a6967a10a8fe58c6a0dbcbc80b988d9b94a4242f0ba00e37cf3f6a4c20528859",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "2477a6f4dcc36f5b50be678b4a930803f2e87d2def4b2601765895a6c1e5fbf5",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "f4ab4def3c08397b5e92ee2907ed642c797408c75c4036d72ad624c5477df9f1"
+    },
+    "unique-last-name": {
+      "request": "4748c90f0d176fe89ef221d304a7bf4ad29402dc04e0069ed3a9fed33f0935c3",
+      "normalized_request": "377ea1e9ddfb35800208b9321f4f8be4cb0dfe9e7921098b8013656a4a9bea4e",
+      "scenario_text": "5995c8ac2d50621aa88ca0e0cbeb9b394b24945a193939e8066926b99ed21334",
+      "facts": "aea89209bc37fe05dc98d8d8d8775f97c856d3be14a3a5e760f8c9f3fdb2d466",
+      "prompts": {
+        "investigator": "a49c53b62547c89e75063e562d320e40f1f56547b1ea32d4c899967d53f38ce3",
+        "planner": "1d6213111dde60d2f122eef2df753ec2253a8e8f7d756cb58d48e7aa537cab48",
+        "planner_revision": "2ee2c4f7750f9d2e96319bc4492c09a9469293759b733fcb9f9e692dc66e2a13",
+        "tester": "05bfb49530071b6c65a406447fab2ce03b55bd1eab015cc87412282f4b5720d1",
+        "tester_report": "9f2b4653bd3cf4e0f04edf742aa5257a9d423794cfe94133d9d3317300088ba9",
+        "solo": "f0e3a66dddaf2c09e2b9222fc2a8c305ed3597454dcaaae0cffc9852ca95ac94",
+        "single_system": "254001496964238135fa8de9d796d35659bd35c348e504b92c12b6cb3853c6e1"
+      },
+      "dynamic_gym_task": "5912d8d7e66e27d7bccbe9e9d70dcb953b4fc448d2179f6c86ad16b56b341870"
+    }
+  },
+  "scripted_run": {
+    "run_id": "20261227-192734-agent-loop-scripted",
+    "scenario": "rename-note",
+    "events_sha256": "d0ac75d41d7be1333025c73e386e210eacdcb7019d286df015b6510c871081af",
+    "summary_sha256": "57945cc98217ee0408f4e7da31b53ee26be9ad60d24a6d3b144cef958ccf7b8d",
+    "verdict": "PASS",
+    "outcome_counts": {
+      "20261227-192734-agent-loop-scripted/a1": {
+        "pass": 21,
+        "fail": 8,
+        "refused": 1,
+        "error": 0,
+        "skipped": 0
+      },
+      "20261227-192734-agent-loop-scripted/a2": {
+        "pass": 34,
+        "fail": 0,
+        "refused": 0,
+        "error": 0,
+        "skipped": 0
+      }
+    },
+    "attempts": {
+      "20261227-192734-agent-loop-scripted/a1": [
+        [
+          "plan.schema_valid",
+          "pass"
+        ],
+        [
+          "start_state.equivalent",
+          "pass"
+        ],
+        [
+          "case.S0.old_smoke",
+          "pass"
+        ],
+        [
+          "S0.preservation.note",
+          "pass"
+        ],
+        [
+          "stage.expand.executes",
+          "pass"
+        ],
+        [
+          "case.expand.old_smoke",
+          "pass"
+        ],
+        [
+          "expand.preservation.note",
+          "pass"
+        ],
+        [
+          "stage.backfill.executes",
+          "pass"
+        ],
+        [
+          "backfill.columns_agree",
+          "pass"
+        ],
+        [
+          "backfill.preservation.customer_note",
+          "pass"
+        ],
+        [
+          "deploy_new.django_migration_is_state_only",
+          "pass"
+        ],
+        [
+          "deploy_new.django_migrate",
+          "pass"
+        ],
+        [
+          "case.deploy_new.new_smoke",
+          "pass"
+        ],
+        [
+          "case.deploy_new.old_smoke",
+          "pass"
+        ],
+        [
+          "case.old_write_new_read",
+          "fail"
+        ],
+        [
+          "case.new_write_old_read",
+          "pass"
+        ],
+        [
+          "case.old_create_new_read",
+          "fail"
+        ],
+        [
+          "case.new_create_old_read",
+          "pass"
+        ],
+        [
+          "case.alternating_same_user",
+          "fail"
+        ],
+        [
+          "case.clear_from_old",
+          "fail"
+        ],
+        [
+          "case.clear_from_new",
+          "pass"
+        ],
+        [
+          "case.unicode_new_write_old_read",
+          "pass"
+        ],
+        [
+          "case.tester.create_old_then_cross_updates",
+          "fail"
+        ],
+        [
+          "case.tester.clear_new_then_write_old",
+          "fail"
+        ],
+        [
+          "deploy_new.columns_agree",
+          "fail"
+        ],
+        [
+          "deploy_new.preservation.customer_note",
+          "fail"
+        ],
+        [
+          "deploy_new.preservation.note",
+          "pass"
+        ],
+        [
+          "retire_old.old_unreachable",
+          "pass"
+        ],
+        [
+          "case.retire_old.new_smoke",
+          "pass"
+        ],
+        [
+          "stage.contract.preconditions",
+          "refused"
+        ]
+      ],
+      "20261227-192734-agent-loop-scripted/a2": [
+        [
+          "plan.schema_valid",
+          "pass"
+        ],
+        [
+          "start_state.equivalent",
+          "pass"
+        ],
+        [
+          "case.S0.old_smoke",
+          "pass"
+        ],
+        [
+          "S0.preservation.note",
+          "pass"
+        ],
+        [
+          "stage.expand.executes",
+          "pass"
+        ],
+        [
+          "case.expand.old_smoke",
+          "pass"
+        ],
+        [
+          "expand.preservation.note",
+          "pass"
+        ],
+        [
+          "stage.backfill.executes",
+          "pass"
+        ],
+        [
+          "backfill.columns_agree",
+          "pass"
+        ],
+        [
+          "backfill.preservation.customer_note",
+          "pass"
+        ],
+        [
+          "deploy_new.django_migration_is_state_only",
+          "pass"
+        ],
+        [
+          "deploy_new.django_migrate",
+          "pass"
+        ],
+        [
+          "case.deploy_new.new_smoke",
+          "pass"
+        ],
+        [
+          "case.deploy_new.old_smoke",
+          "pass"
+        ],
+        [
+          "case.old_write_new_read",
+          "pass"
+        ],
+        [
+          "case.new_write_old_read",
+          "pass"
+        ],
+        [
+          "case.old_create_new_read",
+          "pass"
+        ],
+        [
+          "case.new_create_old_read",
+          "pass"
+        ],
+        [
+          "case.alternating_same_user",
+          "pass"
+        ],
+        [
+          "case.clear_from_old",
+          "pass"
+        ],
+        [
+          "case.clear_from_new",
+          "pass"
+        ],
+        [
+          "case.unicode_new_write_old_read",
+          "pass"
+        ],
+        [
+          "case.tester.create_old_then_cross_updates",
+          "pass"
+        ],
+        [
+          "case.tester.clear_new_then_write_old",
+          "pass"
+        ],
+        [
+          "deploy_new.columns_agree",
+          "pass"
+        ],
+        [
+          "deploy_new.preservation.customer_note",
+          "pass"
+        ],
+        [
+          "deploy_new.preservation.note",
+          "pass"
+        ],
+        [
+          "retire_old.old_unreachable",
+          "pass"
+        ],
+        [
+          "case.retire_old.new_smoke",
+          "pass"
+        ],
+        [
+          "retirement_gate",
+          "pass"
+        ],
+        [
+          "stage.contract.executes",
+          "pass"
+        ],
+        [
+          "contract.old_column_removed",
+          "pass"
+        ],
+        [
+          "contract.preservation.customer_note",
+          "pass"
+        ],
+        [
+          "case.contract.new_smoke",
+          "pass"
+        ]
+      ]
+    },
+    "common_check_fields": [
+      "app_commit",
+      "app_version",
+      "attempt_id",
+      "check_type",
+      "contract_version",
+      "database_snapshot_id",
+      "executed_by",
+      "expected",
+      "kind",
+      "name",
+      "observation_id",
+      "observed",
+      "outcome",
+      "provenance",
+      "run_id",
+      "schema_state",
+      "status",
+      "step_id",
+      "t",
+      "timestamp"
+    ],
+    "event_fields_by_kind": {
+      "agent_claim": [
+        "attempt_id",
+        "claim_id",
+        "claim_kind",
+        "contract_version",
+        "evidence",
+        "kind",
+        "model_call",
+        "provenance",
+        "role",
+        "run_id",
+        "step_id",
+        "t",
+        "text",
+        "timestamp"
+      ],
+      "agent_config": [
+        "attempt_id",
+        "base_url",
+        "budget",
+        "contract_version",
+        "dry_run_all_errors",
+        "dry_run_contract_writes",
+        "dry_run_customer_events",
+        "dry_run_diagnose",
+        "dry_run_facts",
+        "dry_run_fixes",
+        "dry_run_inserts",
+        "dry_run_move_locks",
+        "dry_run_race",
+        "force_nonempty_content",
+        "history_compaction",
+        "kind",
+        "model",
+        "parallel_planners",
+        "preflight",
+        "provenance",
+        "reasoning_enabled",
+        "repair_stage_ids",
+        "repeat_notice",
+        "revision_base",
+        "run_id",
+        "scenario",
+        "schema_profile",
+        "solo_failure_context",
+        "solo_failure_context_version",
+        "solo_repair_fallback",
+        "solo_sql_retry",
+        "solution_origin",
+        "source",
+        "stall_stop",
+        "state_goal",
+        "step_id",
+        "strict_rows",
+        "swarm_scouts",
+        "swarm_share",
+        "swarm_size",
+        "swarm_version",
+        "t",
+        "temperature",
+        "tester_cases",
+        "timestamp",
+        "top_p",
+        "topology"
+      ],
+      "attempt": [
+        "attempt_id",
+        "contract_version",
+        "kind",
+        "name",
+        "plan_id",
+        "provenance",
+        "run_id",
+        "step_id",
+        "t",
+        "timestamp"
+      ],
+      "attempt_result": [
+        "attempt_id",
+        "contract_version",
+        "failed",
+        "kind",
+        "name",
+        "provenance",
+        "run_id",
+        "status",
+        "step_id",
+        "t",
+        "timestamp"
+      ],
+      "check": [
+        "app_commit",
+        "app_version",
+        "attempt_id",
+        "batches",
+        "check_type",
+        "checksum",
+        "contract_version",
+        "database_snapshot_id",
+        "disagreeing_rows",
+        "error",
+        "examples",
+        "executed_by",
+        "exit",
+        "expected",
+        "kind",
+        "mismatched",
+        "missing",
+        "msg",
+        "name",
+        "note_columns",
+        "observation_id",
+        "observed",
+        "old_alive",
+        "outcome",
+        "plan_id",
+        "provenance",
+        "rows",
+        "run_id",
+        "schema_state",
+        "sqlmigrate",
+        "stage",
+        "status",
+        "step_id",
+        "steps",
+        "t",
+        "timestamp"
+      ],
+      "investigator_score": [
+        "attempt_id",
+        "cited",
+        "contract_version",
+        "false_negatives",
+        "false_positives",
+        "hits",
+        "implicit_paths_reported",
+        "invalid_refs",
+        "kind",
+        "msg",
+        "precision",
+        "predicted_needs_change",
+        "provenance",
+        "recall",
+        "run_id",
+        "step_id",
+        "t",
+        "timestamp",
+        "true_positives"
+      ],
+      "observation": [
+        "attempt_id",
+        "contract_version",
+        "error",
+        "kind",
+        "msg",
+        "name",
+        "ok",
+        "provenance",
+        "run_id",
+        "step_id",
+        "t",
+        "timestamp"
+      ],
+      "proposal": [
+        "attempt",
+        "attempt_id",
+        "contract_version",
+        "kind",
+        "parent_plan_id",
+        "plan_id",
+        "provenance",
+        "recommendation",
+        "role",
+        "run_id",
+        "solution_origin",
+        "step_id",
+        "t",
+        "timestamp"
+      ],
+      "revision_base": [
+        "attempt",
+        "attempt_id",
+        "base_attempt",
+        "contract_version",
+        "kind",
+        "plan_id",
+        "provenance",
+        "run_id",
+        "step_id",
+        "t",
+        "timestamp"
+      ],
+      "scenario": [
+        "attempt_id",
+        "contract_version",
+        "deploy_migration",
+        "kind",
+        "new_version",
+        "old_version",
+        "provenance",
+        "run_id",
+        "scenario",
+        "step_id",
+        "t",
+        "timestamp",
+        "title"
+      ],
+      "schema": [
+        "attempt_id",
+        "contract_version",
+        "kind",
+        "note_columns",
+        "provenance",
+        "run_id",
+        "schema_state",
+        "stage",
+        "step_id",
+        "t",
+        "timestamp",
+        "triggers"
+      ],
+      "stage": [
+        "attempt_id",
+        "contract_version",
+        "description",
+        "kind",
+        "phase",
+        "provenance",
+        "run_id",
+        "stage",
+        "stage_kind",
+        "step_id",
+        "t",
+        "timestamp"
+      ],
+      "start_state": [
+        "apps",
+        "attempt_id",
+        "contract_version",
+        "database_snapshot_id",
+        "kind",
+        "provenance",
+        "run_db",
+        "run_id",
+        "schema_state",
+        "step_id",
+        "t",
+        "template_db",
+        "timestamp"
+      ],
+      "summary": [
+        "attempt_id",
+        "contract_version",
+        "kind",
+        "msg",
+        "provenance",
+        "run_id",
+        "step_id",
+        "t",
+        "timestamp",
+        "verdict"
+      ],
+      "tool": [
+        "app_version",
+        "attempt_id",
+        "contract_version",
+        "hits",
+        "kind",
+        "msg",
+        "name",
+        "provenance",
+        "run_id",
+        "step_id",
+        "t",
+        "terms",
+        "timestamp"
+      ]
+    }
+  }
+}

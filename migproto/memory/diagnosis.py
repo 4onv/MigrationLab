@@ -28,10 +28,12 @@ _NAMES = (   # first match wins
 )
 
 
-def explain(check: dict) -> dict:
+def explain(check: dict, app_id: str | None = None) -> dict:
     """Title and recorded reason for one failed, refused or errored observation."""
     name = check["check_name"]
     title = next((text for pattern, text in _NAMES if re.search(pattern, name)), None)
+    if title and app_id == "tickets":
+        title = title.replace("customer", "ticket")
     seen = check.get("observed") if isinstance(check.get("observed"), dict) else {}
     why = check.get("error") or seen.get("error")
     if not why:

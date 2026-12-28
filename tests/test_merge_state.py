@@ -46,12 +46,14 @@ def group(name, email):
                                    "ORDER BY id", (email + "@" + merge_data.DOMAIN,))]
 
 
+@pytest.mark.seed
 def test_a_correct_merge_has_no_differences(name):
     before = merge_state.snapshot(name)
     db.run_guarded(name, [MERGE])
     assert found(name, before) == []
 
 
+@pytest.mark.seed
 def test_an_unmerged_database_differs(name):
     before = merge_state.snapshot(name)
     assert any("still exists" in x for x in found(name, before))
@@ -72,6 +74,7 @@ def test_expected_customer_of_a_group():
     assert want.links == {"o": {9: ((("user_id", 2),), "r")}} and want.pairs == {"p": {(7, 2): 1}}
 
 
+@pytest.mark.seed
 @pytest.mark.parametrize("damage, text", [
     ("DELETE FROM giftcard_giftcard WHERE assigned_to_id = {k}", "giftcard_giftcard"),
     ("UPDATE giftcard_giftcard SET created_by_id = NULL WHERE created_by_id = {k}", "giftcard_giftcard"),
@@ -91,6 +94,7 @@ def test_damage_is_found(name, damage, text):
     assert got and all(text in x for x in got), got
 
 
+@pytest.mark.seed
 def test_changed_customers_can_be_left_to_other_checks(name):
     before = merge_state.snapshot(name)
     single = group(name, "single1")[0]

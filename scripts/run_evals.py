@@ -31,6 +31,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from export_traces import clean  # noqa: E402
 
 from migproto import evals  # noqa: E402
+from migproto.agents import context_tool  # noqa: E402
 
 CASES = ROOT / "docs" / "evals" / "cases.jsonl"
 PER_REVIEW = 2   # cases of one kind from one review, so that no review dominates
@@ -40,6 +41,8 @@ KINDS = ("first plan", "unusable reply", "dry run problem", "failed run")
 def _kind(call: dict) -> str | None:
     if call["role"] != "planner":
         return None
+    if any(context_tool.REQUEST["tool"] in m["content"] for m in call["messages"]):
+        return None   # offers or answers the context tool; `run` can only grade a bare plan
     if call["reply"] > 1:
         # A retry after a server fault sends the same request again; nothing to correct.
         told = call["messages"][-1]["content"].startswith("The response was invalid")
