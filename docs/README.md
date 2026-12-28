@@ -68,6 +68,7 @@ core/             settings, run log, lock
 | Folder | Use it for |
 |---|---|
 | `docs/guides/` | How to do something with the current code |
+| `docs/design/` | Designs for planned product work, with their status |
 | `docs/contracts/` | Record formats |
 | `docs/agents/` | Conventions for coding agents working on this repository |
 | `docs/release/` | Release preparation, one folder per version |

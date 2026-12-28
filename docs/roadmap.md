@@ -21,7 +21,9 @@ We want outside contributors to help build this. They need stable interfaces and
 
 ### Client applications
 
-- [ ] **Define the client interface.** Cover starting and stopping the old and new versions, a health check, seeding, and the create, read, update and delete requests the checks need. Use plain commands and HTTP, so a client can be written in any language.
+The [client interface design](design/client-interface.md) is proposed and awaiting review.
+
+- [ ] **Define the client interface.** Cover starting and stopping the old and new versions, a health check, seeding, and the create, read and update requests the checks need. Use plain commands and HTTP, so a client can be written in any language.
 - [ ] **Move Saleor and Tickets behind it**, with every existing test still passing.
 - [ ] **Make the migration tool replaceable.** Widen [`MigrationEngine`](../migproto/runner/migration_engine.py) beyond Django, starting with migrations that are plain SQL files.
 - [ ] **Write one shared test suite** that every client must pass, including known-good and known-bad plans.
