@@ -15,7 +15,7 @@ from migproto.agents.topologies import swarm
 from migproto.agents.client.budget import ReviewBudget
 from migproto.core.runlog import RunLog
 
-from test_config_i import _runner  # noqa: E402  (same directory, rootdir import)
+from test_config_i import _runner  # noqa: E402
 from test_prompt_isolation import (  # noqa: E402
     FORBIDDEN_PATHS, _scripted_answers, _verdict_labels)
 

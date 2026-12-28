@@ -19,7 +19,7 @@ MARKERS = {
     "local_artifacts(*paths)": "needs these files, which are not in git; paths from the repository root",
 }
 INTEGRATION_REQUIRES = ("postgres", "seed", "saleor", "tickets")
-REPLAY = {"tests/memory/test_adapter.py", "tests/memory/test_ui.py",
+REPLAY = {"tests/memory/test_adapter.py", "tests/ui/test_ui.py",
           "tests/memory/test_replay_examples.py"}
 TIERS = {"unit": {"unit"}, "replay": {"replay"}, "cpu": {"unit", "replay"},
          "integration": {"integration"}, "local": {"local"},

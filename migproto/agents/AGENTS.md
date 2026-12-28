@@ -5,7 +5,7 @@ Adds to the root `AGENTS.md`, which holds the rules on evidence, compute, hidden
 ## Rules for this folder
 
 - **The runner decides.** Run plans only through `migproto.runner_api`. Never set, soften or reinterpret a verdict here. A clean dry run is not a pass.
-- **Keep answers out of prompts,** search results and feedback. `tests/agents/test_prompt_isolation.py` tests this.
+- **Keep answers out of prompts,** search results and feedback. `tests/agents/prompts/test_prompt_isolation.py` tests this.
 - **Every model call goes through the review's budget** (`budget.py`), including repair and selector calls.
 - **Keep comparisons fair.** Put new behaviour behind a setting that is off by default, record it in the run configuration in `loop.py`, and change one thing at a time. Give every arm the same settings, except those that apply to only one topology.
 - **Extend `loop.py`,** the only controller.

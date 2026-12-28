@@ -1,7 +1,7 @@
 """Frozen Gym tasks must not contain answers (AGENTS.md: never expose proposals/scripted/**,
 proposals/manual/**, patches/, examples/ outcomes or expected verdicts to evaluated agents).
 
-Same answer corpus as tests/agents/test_prompt_isolation.py, applied to every string in
+Same answer corpus as tests/agents/prompts/test_prompt_isolation.py, applied to every string in
 gym/tasks/migration_review.jsonl, plus the scenario titles and tags, which the controller does
 not show either ("... with duplicates", "safe-control").
 """

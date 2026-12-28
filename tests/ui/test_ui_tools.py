@@ -10,7 +10,7 @@ from pathlib import Path
 from migproto.memory import store
 from migproto.ui import server, tools
 
-BATCH_FIXTURES = Path(__file__).parent / "fixtures" / "batches"
+BATCH_FIXTURES = Path(__file__).resolve().parents[1] / "memory" / "fixtures" / "batches"
 STATIC = Path(server.__file__).parent / "static"
 
 PROFILE = {"table": "account_user", "rows": 245, "columns": [

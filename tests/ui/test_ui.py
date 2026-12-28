@@ -15,7 +15,7 @@ from migproto.memory import store
 from migproto.ui import server
 
 ROOT = Path(__file__).resolve().parents[2]
-BATCH_FIXTURES = Path(__file__).parent / "fixtures" / "batches"
+BATCH_FIXTURES = ROOT / "tests" / "memory" / "fixtures" / "batches"
 
 
 @pytest.fixture(scope="module")

@@ -85,7 +85,7 @@ def test_scenario_failure_frequency_is_from_observations(conn, tmp_path):
     "explain the most recent execution in plain English",
 ])
 def test_recent_run_resolves_from_latest_batch(conn, tmp_path, question):
-    batch_root = Path(__file__).parent / "fixtures" / "batches"
+    batch_root = ROOT / "tests" / "memory" / "fixtures" / "batches"
     result = chat.answer(question, conn, batch_root)
     assert result["mode"] == "facts"
     assert result["facts"]["question_refs"]["runs"]
