@@ -141,7 +141,7 @@ Tracked status is inferred: a file on disk that is neither ignored nor listed as
 | `docs/history/team/`, `docs/history/bounties.md`, `docs/history/submission.md`, `gym/HANDOFF.md` | Event hand-offs and submission notes | Move under `docs/history/` with a banner, or leave out. Fix inbound links first, including `docs/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `docs/research/results-scenarios.md:53`, `docs/research/model-validation.md:298`, `docs/research/serving.md:20`, `gym/README.md:3` and `gym/HANDOFF.md:24` |
 | `docs/history/superpowers/plans/` | Agent working plans | Same choice. `docs/decisions/swarm-specialists.md:53` links here |
 | `docs/history/` | Intentional record, currently untracked | Keep. Review names before publishing |
-| `docs/history/REPORT.md`, `docs/results*.md`, `docs/rescored*/`, `docs/decisions/`, `docs/research/serving.md` | Evidence and decisions, including failures | Keep as historical records |
+| `docs/history/REPORT.md`, `docs/research/results*.md`, `docs/research/rescored*/`, `docs/decisions/`, `docs/research/serving.md` | Evidence and decisions, including failures | Keep as historical records |
 | `docs/history/REPORT.md:158,163`, `docs/research/model-inventory.md:3`, `docs/research/model-validation.md:3,59`, `docs/contracts/README.md` (from line 3) | Old "Owner N" roles | Add a note that ownership is historical |
 | `migproto/memory/{adapter,query,retrieval,store}.py`, `migproto/ui/{review,server}.py`, `migproto/ui/static/style.css:122` | Old owner or event wording in comments | Tidy after Phase 9 scoring: its source hashes cover every `migproto/**/*.py` file |
 

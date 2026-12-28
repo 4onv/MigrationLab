@@ -59,6 +59,8 @@ At `934a2b1` plus unstaged changes, 46 test modules moved. All 1,515 collected t
 
 Phase 9 offline run `runs/phase9-offline-structure-01` reached the expected first retry for all eight cells without services, at source SHA-256 `da5ebaa33da15ee1304170608c1b5956aebcb4e3d685ce177e46c6ff507477d2`. Four cells have pinned reply hashes, four do not, and the Phase 5 response schema remains unknown. The approved revision still needs a recheck and there is no live run approval.
 
+**After the reorganization was committed (`598b0cb`), 2026-12-28.** All 184 integration, 1,326 CPU and 5 local tests passed from their new paths, with zero skips. The scripted Saleor run `20261228-001701-agent-loop-scripted` failed attempt 1 and passed attempt 2, by project checks only; Saleor's tests were not run. The Phase 9 offline check passed 8 of 8 in `runs/phase9-offline-598b0cb` (local, not in git), at code digest `da5ebaa33da15ee1304170608c1b5956aebcb4e3d685ce177e46c6ff507477d2`. The limits above still apply, and a live run still needs approval.
+
 ### Limits of the failure metadata lookup
 
 - **Scope.** It needs a failed SQL stage where PostgreSQL names one `public` table. The model cannot choose the table or the SQL. The [snapshot](../../migproto/failure_context.py) holds that table's primary, unique and foreign keys and its indexes, up to 12 of each and 4 KB. Rows, expressions, predicates, trigger bodies and incoming keys are left out.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "migproto.replay/v1",
   "title": "Recorded migration review, version 1",
-  "description": "One finished run in one JSON document. Records keep the shapes in docs/contracts.md and may carry extra keys. An absent or null scope field means unknown. migproto/memory/interchange.py reads this file and also checks identity, counts and references, which a schema cannot express.",
+  "description": "One finished run in one JSON document. Records keep the shapes in docs/contracts/README.md and may carry extra keys. An absent or null scope field means unknown. migproto/memory/interchange.py reads this file and also checks identity, counts and references, which a schema cannot express.",
   "type": "object",
   "required": ["schema_version", "run_id", "recorded_run_id", "summary", "manifest", "events", "plans", "sql", "agents"],
   "additionalProperties": false,
