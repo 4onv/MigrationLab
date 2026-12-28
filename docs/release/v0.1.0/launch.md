@@ -13,7 +13,7 @@ Status: **unreleased**, 2026-12-27. Nothing here has been posted.
 
 **When editing results:** keep the two experiments separate. Never combine their numbers, call an expected-outcome match a Saleor pass, or say the Qwen settings caused a difference. Both experiments used Saleor only. Never credit their results to Tickets, and report a Tickets success as "Runner PASS, no second judge".
 
-Sources: [configuration K](../../results.md#configuration-k-results-done-0800) and [Phase 5](../../decisions/phase5-solo-pilot.md#pilot-results-2026-12-27).
+Sources: [configuration K](../../research/results.md#configuration-k-results-done-0800) and [Phase 5](../../decisions/phase5-solo-pilot.md#pilot-results-2026-12-27).
 
 ---
 

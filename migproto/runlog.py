@@ -28,7 +28,7 @@ class RunLog:
     """Append-only execution log for one CLI invocation.
 
     v0 keys (`t`, `kind`, `provenance`, `name`, `status`, ...) are kept on every record;
-    v1 scope keys are added alongside them (docs/contracts.md, section 4).
+    v1 scope keys are added alongside them (docs/contracts/README.md, section 4).
     """
 
     def __init__(self, command: str, root: Path = RUNS):

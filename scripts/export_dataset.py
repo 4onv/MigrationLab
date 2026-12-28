@@ -62,7 +62,7 @@ def export_scenarios(bundle: safe_export.Bundle) -> int:
 
 
 # Batches whose CONFIG-NOTE is missing or does not name the configuration; mapping from
-# docs/results.md (configuration A settings, H second half, I, scenario sweeps 1-2).
+# docs/research/results.md (configuration A settings, H second half, I, scenario sweeps 1-2).
 BATCH_LABELS = {
     "brev-batch-20261017-184356": "A", "brev-batch-20261017-185514": "A",
     "brev-batch-20261017-191348": "A", "brev-batch-20261017-204405": "SWEEP-1",

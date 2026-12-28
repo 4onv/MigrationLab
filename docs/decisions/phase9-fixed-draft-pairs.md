@@ -75,7 +75,7 @@ The opening request has at most two retries after the frozen reply.
 
 ## Before launch
 
-1. Get approval for the GPU time and follow `docs/serving-arc.md`.
+1. Get approval for the GPU time and follow `docs/guides/serving-arc.md`.
 2. Run the offline check in a new folder and review it. Any later change to `migproto/` or the driver
    needs a new one.
 3. Fix the Slurm job ID and the most reviews to run at once. Both must be the same for all eight.
@@ -119,7 +119,7 @@ no result for either arm. The design and advancement rule above and below are un
 
 ```bash
 uv run --offline --no-sync pytest -q tests/agents/test_phase9.py \
-  tests/agents/test_solo_sql_retry.py tests/test_score_phase9.py   # 132 passed, none skipped
+  tests/agents/test_solo_sql_retry.py tests/evaluation/test_score_phase9.py   # 132 passed, none skipped
 uv run --offline --no-sync python scripts/arc/phase9.py offline --out runs/phase9-offline-20261227-02
 ```
 
@@ -250,7 +250,7 @@ uv run python scripts/score_phase9.py \
   --pair runs/20261227-003900-agent-loop-llm runs/<A4> runs/<B4> \
   --cells runs/phase9-live --saleor <saleor.jsonl>
 
-uv run pytest -q tests/test_score_phase9.py
+uv run pytest -q tests/evaluation/test_score_phase9.py
 ```
 
 `--cells` is the driver's folder (this is the default). `--saleor` takes the output of `scripts/saleor_judge.py`. Without it, Saleor's result for a strict

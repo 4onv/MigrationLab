@@ -1,6 +1,6 @@
 # NeMo Gym integration: migration review
 
-Status: **implemented, not run against a NeMo Gym trainer.** No rollout collection (`gym eval run`), no `gym env start`, no RL or SFT step has been run with it. Nothing here claims bounty qualification (see `docs/bounties.md`).
+Status: **implemented, not run against a NeMo Gym trainer.** No rollout collection (`gym eval run`), no `gym env start`, no RL or SFT step has been run with it. Nothing here claims bounty qualification (see `docs/history/bounties.md`).
 
 This directory wraps the deterministic MigrationLab runner as a NeMo Gym resources server, so a model policy can be evaluated (and later trained) on our migration-review tasks. The runner stays the only source of pass/fail.
 

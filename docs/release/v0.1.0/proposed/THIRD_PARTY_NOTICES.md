@@ -82,4 +82,4 @@ The full list of 37 packages is in the [release audit](../audit.md#python-depend
 |---|---|
 | Postgres and Valkey container images | Open: not checked |
 | vLLM, NeMo Gym, Qwen and Nemotron models | Open: not checked. No weights are committed |
-| Olist dataset | CC BY-NC-SA 4.0, as stated in `migproto/olist.py`. Users download it themselves. The CSV files in `tests/fixtures/olist-mini/` are described in `tests/test_olist.py` as hand-written synthetic text, not Olist data |
+| Olist dataset | CC BY-NC-SA 4.0, as stated in `migproto/olist.py`. Users download it themselves. The CSV files in `tests/fixtures/olist-mini/` are described in `tests/runner/test_olist.py` as hand-written synthetic text, not Olist data |

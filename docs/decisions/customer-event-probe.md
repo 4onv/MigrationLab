@@ -29,7 +29,7 @@ configuration, and retained by the offline evaluation reader.
 Evidence directory: `runs/phase4a-customer-events/` (ignored). No inference, ARC job, trainer,
 Saleor judge, or application server was used for the bounded control checks.
 
-Eight synthetic database regression cases in `tests/test_preflight.py` passed. Independent controls
+Eight synthetic database regression cases in `tests/migrations/test_preflight.py` passed. Independent controls
 cover a valid event, a BEFORE trigger that silently suppresses it, and an AFTER trigger that deletes
 it despite a returned ID. They check rollback and advisory feedback before a later SQL error, with
 the setting off and with facts disabled. They also verify nonstaff, nonduplicate customer selection

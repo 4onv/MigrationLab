@@ -22,7 +22,7 @@ The first error and the later errors of both saved drafts are identical to Phase
 | B minimal good: separate the duplicates, then lowercase | none | 12, then 0 |
 
 The good controls isolate one precondition. They are not valid merges and the dry run still flags
-them. The complete good plans in `tests/test_dry_run_merge.py` stay clean. A has 13 groups because
+them. The complete good plans in `tests/migrations/test_dry_run_merge.py` stay clean. A has 13 groups because
 the dry run signs up one more customer before `retire_old`.
 
 ## First errors and cascades

@@ -1,6 +1,6 @@
 """Count a Hugging Face checkpoint's parameters from its safetensors headers (no weights).
 
-For the 33B parameter rule (docs/model-inventory.md). Each safetensors file starts with an
+For the 33B parameter rule (docs/research/model-inventory.md). Each safetensors file starts with an
 8-byte little-endian header length followed by a JSON header listing every tensor's dtype and
 shape, so two HTTP range requests per file are enough; the weights are never downloaded.
 

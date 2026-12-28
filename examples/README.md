@@ -1,6 +1,6 @@
 # Fixtures
 
-Small sanitized copies of real runs. The first four come from the `feasibility-v1` checkpoint and use contract `migproto.events/v0`; `agent-repair-move-columns/` uses `migproto.contracts/v1` (see `docs/contracts.md`). Outcomes and provenance are copied unchanged. Each directory has a `manifest.json` with the source run id, verdict and sanitization notes. Generated with `scripts/export_example.py`.
+Small sanitized copies of real runs. The first four come from the `feasibility-v1` checkpoint and use contract `migproto.events/v0`; `agent-repair-move-columns/` uses `migproto.contracts/v1` (see `docs/contracts/README.md`). Outcomes and provenance are copied unchanged. Each directory has a `manifest.json` with the source run id, verdict and sanitization notes. Generated with `scripts/export_example.py`.
 
 | Fixture | Source run | Kind | Verdict | Checks |
 |---|---|---|---|---|

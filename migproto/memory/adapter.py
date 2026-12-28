@@ -1,6 +1,6 @@
 """Read a run directory and normalize it into scoped records.
 
-Applies only the official v0 derivation rules from docs/contracts.md and marks derived
+Applies only the official v0 derivation rules from docs/contracts/README.md and marks derived
 values `scope_source = "derived_v0"`. Anything the rules do not cover stays `None`
 (unknown). v1 records (with `contract_version`) pass their own fields through.
 
@@ -180,7 +180,7 @@ def derive(run: dict) -> dict:
 
 
 def _from_v1(run_id: str, e: dict, attempt: str | None, plan_id: str | None) -> dict:
-    """Pass the runner's explicit v1 fields through (shape: docs/team/handoff-01.md).
+    """Pass the runner's explicit v1 fields through (shape: docs/history/team/handoff-01.md).
 
     The store keys runs by directory name (v0 rule 1), so the attempt is normalized to
     `<directory>/a<N>`; the recorded `run_id` / `attempt_id` stay in `raw`. The recorded

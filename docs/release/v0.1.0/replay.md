@@ -6,7 +6,7 @@ A replay shows an earlier result. It does not execute a migration, and it is not
 
 - Format: [replay-v1.schema.json](../../contracts/replay-v1.schema.json)
 - Code: [interchange.py](../../../migproto/memory/interchange.py)
-- Meaning of each record: [contracts.md](../../contracts.md)
+- Meaning of each record: [contracts.md](../../contracts/README.md)
 
 ## Use it
 

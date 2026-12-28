@@ -3,7 +3,7 @@
 #
 # Serves the pinned Nemotron 3.5 Lightning checkpoint with vLLM on 127.0.0.1:8000. The
 # endpoint is never exposed publicly: reach it from the runner machine through an SSH tunnel
-# (see docs/serving.md). Before serving, it records the hardware, driver, CUDA, vLLM version and
+# (see docs/research/serving.md). Before serving, it records the hardware, driver, CUDA, vLLM version and
 # exact launch command in $OUT, and writes $OUT/migproto-serving.env with the MIGPROTO_*
 # variables the controller records in agent_config.
 #
@@ -60,8 +60,8 @@ if [ -z "${CUDA_HOME:-}" ] && [ -d "$CU_LIB" ]; then
   ln -sf "$LIBCUDA" "$CU_LIB/stubs/libcuda.so"
 fi
 
-# "1x H100 (max throughput)" recipe from the model card (docs/bounties.md, section 5).
-# No speculative decoding, so no draft model (docs/model-inventory.md).
+# "1x H100 (max throughput)" recipe from the model card (docs/history/bounties.md, section 5).
+# No speculative decoding, so no draft model (docs/research/model-inventory.md).
 FLAGS=(
   --revision "$REVISION"
   --served-model-name "$SERVED_NAME"

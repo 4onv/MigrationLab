@@ -15,9 +15,9 @@ Where an older doc disagrees, this section wins.
 - **What exists now.** The Phase 8.1 diagnosis fixes are [documented](docs/decisions/phase8-dry-run-diagnosis.md#phase-81-follow-up). `MIGPROTO_SOLO_FAILURE_CONTEXT=1` is an experimental prototype, off by default. It has been tested only locally, with mocked model replies and a real disposable PostgreSQL, and is still unbenchmarked. It offers `solo` one fixed lookup of key and index metadata per eligible dry-run repair. General context tools, adaptive repair scope and selective specialists are not built.
 - **Keep the tracker current.** When you change behavior, experiments or verification, update the matching rows, settings and defaults, evidence links and review date in the [implementation tracker](docs/decisions/adaptive-migration-review.md#implementation-tracker) in the same change. Include negative and inconclusive findings.
 - **Next experiments.** Phase 9 compares the fixed one-statement SQL retry with full-plan retry only, with `MIGPROTO_SOLO_FAILURE_CONTEXT` off in both arms. Test on-demand context and adaptive repair separately before combining them, then use held-out cases after the development gates. Consider fine-tuning only if the evidence warrants it. Start no new GPU run without approval.
-- **Parameter limit:** count every model in the system, including inactive MoE experts and any draft, embedding, critic or judge model. Check `docs/model-inventory.md` before adding one. Larger models are for development or reference only, reported separately.
+- **Parameter limit:** count every model in the system, including inactive MoE experts and any draft, embedding, critic or judge model. Check `docs/research/model-inventory.md` before adding one. Larger models are for development or reference only, reported separately.
 - **Model:** Qwen3.8-27B-FP8 on vLLM 0.27.1. Nemotron results are history.
-- **Compute:** NC State ARC, following `docs/serving-arc.md`. Request GPUs with `sbatch`, check the time limit you were given, run nothing heavy on the login node, never work around cluster limits, and release the node when done.
+- **Compute:** NC State ARC, following `docs/guides/serving-arc.md`. Request GPUs with `sbatch`, check the time limit you were given, run nothing heavy on the login node, never work around cluster limits, and release the node when done.
 - **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. Keep `scripts/brev/`: the ARC batches reuse `supervise.py` in local mode, and the scoring and export scripts import `score_scenarios.py`.
 - **Ask first** before using meaningful compute, storage or credits. Commit locally at good checkpoints; push only when asked.
 - **Keep** earlier results, environments, caches and model weights. Do not overwrite them or delete them to free space.
@@ -26,13 +26,13 @@ Where an older doc disagrees, this section wins.
 ## Evidence rules
 
 1. Only the runner creates executed observations (`kind: check`) and verdicts. Agents propose, the runner decides.
-2. Agent hypotheses and recommendations are claims. They cite observation IDs and never carry their own pass or fail (`docs/contracts.md`, section 5).
-3. Every result identifies its run, attempt, step, application version and database state where available. Missing scope means unknown; never fill it in by assumption. For older records, use the v0 derivation rules in `docs/contracts.md`.
+2. Agent hypotheses and recommendations are claims. They cite observation IDs and never carry their own pass or fail (`docs/contracts/README.md`, section 5).
+3. Every result identifies its run, attempt, step, application version and database state where available. Missing scope means unknown; never fill it in by assumption. For older records, use the v0 derivation rules in `docs/contracts/README.md`.
 4. A pass applies only to the conditions tested (data, versions, sequential interleaving, this machine). Do not claim zero downtime, concurrency safety or general migration support beyond that.
 5. Preserve provenance: `manual`, `scripted`, `runner`, `agent:<model>`. A `manual` check run by the runner is still a runner observation.
 6. Tell failed checks from refusals and errors: read `outcome` (`fail`, `refused`, `error`), because `status` is `FAIL` for all three. In v0 records, read `name` and `error`.
 7. When showing a successful final attempt, show the failed attempts too.
-8. **The judge is ours.** The checks and scenarios were written in this project; they are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`docs/saleor-judge.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner.
+8. **The judge is ours.** The checks and scenarios were written in this project; they are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`docs/saleor-judge/README.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner.
 9. Record the exact model, quantization, endpoint, serving configuration, sampling parameters and budgets of every model run. Keep results from different models and setups apart.
 
 ## Hidden from evaluated agents
@@ -45,6 +45,7 @@ Never expose these through prompts, tools, feedback or file access:
 
 ## Development rules
 
+- Before adding docs or tests, check the [repository layout guide](docs/README.md).
 - Extend `migproto/staged.py`, `checks.py` and `agents/loop.py`. Do not create competing runners or loops. Every plan runs through `runner_api.execute_plan`.
 - Mandatory verification (`checks.MANDATORY_AFTER_DEPLOY`, preservation, column agreement, retirement gate, schema validation) stays in runner code. Agents may add tests, never remove or weaken them.
 - The dry run (`preflight.py`) informs agents and ranking. It never decides a verdict.
@@ -82,12 +83,12 @@ uv run pytest -q --tier=cpu tests/agents tests/memory # no Docker or Postgres ne
 |---|---|
 | changing or running agent code, or choosing review settings | `migproto/agents/AGENTS.md` |
 | learning how the parts fit together | `docs/architecture.md` |
-| changing a record, claim or summary format | `docs/contracts.md` |
+| changing a record, claim or summary format | `docs/contracts/README.md` |
 | comparing `solo` and `swarm`, or changing their rules | `docs/decisions/swarm.md` |
 | changing single-agent history or how revisions work | `docs/decisions/single-history.md` |
-| quoting Qwen results | `docs/results-qwen-pilots.md`, `docs/rescored-2/` |
-| quoting the October Nemotron results | `docs/results.md`, `REPORT.md` |
-| working on the UI or evidence store | `docs/ui.md` |
+| quoting Qwen results | `docs/research/results-qwen-pilots.md`, `docs/research/rescored-2/` |
+| quoting the October Nemotron results | `docs/research/results.md`, `docs/history/REPORT.md` |
+| working on the UI or evidence store | `docs/guides/ui.md` |
 | working on the NeMo Gym server (never run against a trainer) | `gym/README.md` |
 | writing issues or specs (local files in `.scratch/`) | `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` |
 | looking up domain terms | `docs/agents/domain.md` |

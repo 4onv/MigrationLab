@@ -21,7 +21,7 @@ EXPECTED = ROOT / "proposals" / "manual" / "scenarios"
 
 def target(scenario: str) -> dict:
     if scenario == "rename-note":
-        # No manual file: the documented target is the staged rollout (REPORT.md, plan v2).
+        # No manual file: the documented target is the staged rollout (docs/history/REPORT.md, plan v2).
         return {"verdict": "PASS", "recommendations": ["staged_rollout"]}
     plans = json.loads((EXPECTED / f"{scenario}.json").read_text())["plans"]
     passing = sorted({v["recommendation"] for v in plans.values() if v["verdict"] == "PASS"})

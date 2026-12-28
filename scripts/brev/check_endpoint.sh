@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the runner machine, after the SSH tunnel to the Brev instance is up.
 #
-# Core validation from docs/serving.md before any controller run:
+# Core validation from docs/research/serving.md before any controller run:
 #   1. /v1/models reports the served Lightning name.
 #   2. One chat completion, sent with the same fields as migproto/agents/llm.py
 #      (sampling, chat_template_kwargs, json_object response format), returns non-empty

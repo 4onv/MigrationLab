@@ -80,7 +80,7 @@ uv run --no-sync pytest -q tests/memory/test_ui.py
 
 **Files**
 
-- `tests/test_doc_links.py` (new)
+- `tests/release/test_doc_links.py` (new)
 - Markdown files with broken links
 
 **Acceptance**
@@ -94,7 +94,7 @@ uv run --no-sync pytest -q tests/memory/test_ui.py
 **Tests.** Use temporary files for a valid link, a missing file, a link with an anchor, an external URL and a link inside a code block.
 
 ```bash
-uv run --no-sync pytest -q tests/test_doc_links.py
+uv run --no-sync pytest -q tests/release/test_doc_links.py
 ```
 
 ---
@@ -108,7 +108,7 @@ uv run --no-sync pytest -q tests/test_doc_links.py
 **Files**
 
 - `migproto/setup_env.py`
-- `tests/test_setup_env.py` (new)
+- `tests/runner/test_setup_env.py` (new)
 
 **Acceptance**
 
@@ -120,7 +120,7 @@ uv run --no-sync pytest -q tests/test_doc_links.py
 **Tests.** Replace `subprocess.run` and `time.sleep` with fakes. Cover a missing command, a service that cannot start, a service that becomes ready, and Docker already running. No test may call the real Docker.
 
 ```bash
-uv run --no-sync pytest -q tests/test_setup_env.py
+uv run --no-sync pytest -q tests/runner/test_setup_env.py
 ```
 
 ---

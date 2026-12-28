@@ -44,7 +44,7 @@ upstream Saleor bug. Each scenario's old and new app versions are patches in `pa
 - **Verdicts:** produced only by the deterministic runner, which executes each plan against
   the old and new app versions on a fresh copy of the seed.
 - **`configuration`:** the measurement setup (A-I, K, M, sweeps). The settings for each are in
-  `docs/results.md`. `SMOKE` marks smoke tests, which are not results.
+  `docs/research/results.md`. `SMOKE` marks smoke tests, which are not results.
 - **`infrastructure_failure`:** the run is named in its batch's `INFRA-NOTE`.
 - **`expected` / `matches_expected`:** scored against manual labels in
   `proposals/manual/scenarios/`, the same rule as `scripts/brev/score_scenarios.py`. The
@@ -62,6 +62,6 @@ Snapshot: exported 2026-10-18, after configuration K finished. The cancelled con
 - **Variable settings:** budgets and prompts differ between configurations, so compare
   topologies only within one configuration.
 - **Cross-check:** the pre-registered results reproduce from this file alone, matching
-  `docs/results.md`: configuration H, 21 of 36 matched for `parallel` and 19 of 36 for
+  `docs/research/results.md`: configuration H, 21 of 36 matched for `parallel` and 19 of 36 for
   `single`; configuration K, 11 of 18 for both `roles` and `single`. Configuration I includes the reviews from its cancelled
   second repetition (`batch_index` above 18), which its analysis excludes.

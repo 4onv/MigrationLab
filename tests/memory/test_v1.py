@@ -1,4 +1,4 @@
-"""v1 runner records (docs/team/handoff-01.md) pass through the adapter, store and queries.
+"""v1 runner records (docs/history/team/handoff-01.md) pass through the adapter, store and queries.
 
 Uses tests/memory/fixtures/v1-synthetic-staged: SYNTHETIC, hand-written to the handoff's
 field list, not runner output. Swap in a real examples/v1/ run once one is exported.

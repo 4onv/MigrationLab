@@ -21,4 +21,4 @@ Interface requests and open decisions from the NeMo Gym work (branch `feat/nemo-
 
 ## Open questions (organizers)
 
-- Does the NeMo Gym bounty require training (weight updates) or accept an environment plus evaluation? (`docs/bounties.md` section 6, question 4.) This server supports evaluation now. Training additionally needs a trainer integration and many more tasks than 14.
+- Does the NeMo Gym bounty require training (weight updates) or accept an environment plus evaluation? (`docs/history/bounties.md` section 6, question 4.) This server supports evaluation now. Training additionally needs a trainer integration and many more tasks than 14.

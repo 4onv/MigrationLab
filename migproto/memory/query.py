@@ -1,6 +1,6 @@
 """Exact-scope queries over the evidence store.
 
-Rules (docs/team/03-memory-ui.md, AGENTS.md evidence rules):
+Rules (docs/history/team/03-memory-ui.md, AGENTS.md evidence rules):
 - Filters match exactly. A filter left as None does not filter. NULL (unknown) scope never
   matches a concrete filter value.
 - Outcomes from different runs, attempts or scopes are returned side by side with their

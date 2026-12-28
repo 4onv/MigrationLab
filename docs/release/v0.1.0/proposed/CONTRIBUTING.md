@@ -26,7 +26,7 @@ This runs the unit and replay tests, without Docker or a database. Do not export
 Tickets is a small Django and PostgreSQL example written in this project. The [README](README.md#try-it-without-a-gpu) shows how to install its locked environment, start PostgreSQL and run a plan. With both in place, run its end-to-end tests:
 
 ```bash
-uv run --no-sync pytest -q tests/test_ticket_runs.py
+uv run --no-sync pytest -q tests/runner/test_ticket_runs.py
 ```
 
 ### Full integration tests
@@ -76,9 +76,9 @@ Changes must not weaken these. If your change touches one of these areas, add a 
 
 | Area | Test |
 |---|---|
-| SQL guard and plan validation | `tests/test_guard_and_schema.py` |
-| Single execution path and verdicts | `tests/test_runner_api.py` |
-| One run at a time | `tests/test_lock.py` |
+| SQL guard and plan validation | `tests/runner/test_guard_and_schema.py` |
+| Single execution path and verdicts | `tests/runner/test_runner_api.py` |
+| One run at a time | `tests/runner/test_lock.py` |
 | Answers hidden from agents | `tests/agents/test_prompt_isolation.py`, `tests/gym/test_task_isolation.py` |
 
 A new or changed check also needs a known bad plan that it catches and a valid plan that it accepts.
@@ -88,7 +88,7 @@ A new or changed check also needs a known bad plan that it catches and a valid p
 Saleor plans have two judges:
 
 1. **This project's runner** executes the plan and checks reads, writes and data across both versions. We wrote these checks, so they are not independent.
-2. **[Saleor's own tests](docs/saleor-judge.md)** run afterward. They are independent, but they can miss data loss.
+2. **[Saleor's own tests](docs/saleor-judge/README.md)** run afterward. They are independent, but they can miss data loss.
 
 A Saleor plan counts as passed only if **both** pass. Report the two results separately, and write "not run" if one was not run. A missing result is not a pass, and replaying a recorded run is not a new result.
 

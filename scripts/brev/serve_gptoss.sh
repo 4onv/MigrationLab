@@ -2,10 +2,10 @@
 # Runs ON the Brev GPU instance (event-provided NVIDIA Brev credits only).
 #
 # Serves the pinned gpt-oss-120b checkpoint with vLLM on 127.0.0.1:8000 as a COMPARISON
-# BASELINE ONLY (one big model, single agent; configuration KB in docs/results.md). It is not
+# BASELINE ONLY (one big model, single agent; configuration KB in docs/research/results.md). It is not
 # part of the submitted system and is outside the 33B parameter budget. The
 # endpoint is never exposed publicly: reach it from the runner machine through an SSH tunnel
-# (see docs/serving.md). Before serving, it records the hardware, driver, CUDA, vLLM version and
+# (see docs/research/serving.md). Before serving, it records the hardware, driver, CUDA, vLLM version and
 # exact launch command in $OUT, and writes $OUT/migproto-serving.env with the MIGPROTO_*
 # variables the controller records in agent_config.
 #

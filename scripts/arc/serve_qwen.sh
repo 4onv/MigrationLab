@@ -2,7 +2,7 @@
 # Runs ON an NC State ARC GPU node, inside a Slurm allocation (never on the login node).
 #
 # Serves Qwen3.8-27B-FP8 (27.8B parameters, within the 33B limit) with vLLM on 127.0.0.1 only.
-# Reach it from the runner machine through an SSH tunnel; see docs/serving-arc.md.
+# Reach it from the runner machine through an SSH tunnel; see docs/guides/serving-arc.md.
 # Everything it reads and writes is under one BeeGFS folder, plus the log in the home folder.
 # It ends with the allocation, or with Ctrl-C.
 set -euo pipefail
@@ -43,7 +43,7 @@ MTP_TOKENS=${MTP_TOKENS:-5}
 [ "$MTP_TOKENS" -gt 0 ] && FLAGS+=(
   --speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":$MTP_TOKENS}")
 # The thinking limit closes with the parser's own "</think>", one token. A closing sentence broke it
-# (docs/serving-arc.md): vLLM 0.27.1 ends the thinking only on the whole text, which draft tokens
+# (docs/guides/serving-arc.md): vLLM 0.27.1 ends the thinking only on the whole text, which draft tokens
 # garble, and the JSON grammar refuses anything after "</think>".
 [ -n "${EXTRA_FLAGS:-}" ] && FLAGS+=($EXTRA_FLAGS)
 

@@ -134,7 +134,7 @@ runner (`scripts/replay_candidates.py`).
   also enforce the limit (`--replay`). unique-last-name expects FAIL with reject. The exact
   recommendation label is reported next to it, not instead of it.
 - **Second judge (added 2026-12-25, before any review of this comparison started):** a plan must
-  also pass Saleor's own tests (`docs/saleor-judge.md`) to count as passed. The primary measure is
+  also pass Saleor's own tests (`docs/saleor-judge/README.md`) to count as passed. The primary measure is
   therefore: expected outcome from both judges together, plus the shorten-note rule above. Each
   judge's result is also reported on its own.
 - **Test:** two-sided Fisher exact test over all 54. With 27 per arm only a large difference can
@@ -198,7 +198,7 @@ A trial, not the comparison above. Same model, GPU type and settings as the rena
   reviews: solo `20261225-173252`, swarm `-175942`, `-190528` and `-192754`. All four still passed.
   Fixed in `4f7c69f`.
 - **Two more flaws found later.** The server's closing sentence sometimes switched the thinking limit
-  off (`docs/serving-arc.md`), which costs a swarm round more, because it waits for its slowest
+  off (`docs/guides/serving-arc.md`), which costs a swarm round more, because it waits for its slowest
   planner. And solo ran its fixes after a dry run unchecked, while the swarm's fixes were dry-run
   again. Both designs still passed 5 of 5; the minutes and tokens above include these effects.
 - The runner's checks are ours. The second judge is Saleor's own account tests. Local records:

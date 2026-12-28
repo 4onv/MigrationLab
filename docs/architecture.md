@@ -1,13 +1,14 @@
 # MigrationLab architecture
 
-Draft, 2026-12-25. Describes the code on `feat/schema-profile`.
+Describes the current Saleor review flow and the staged-only Tickets example.
 
 ## What it does
 
 Changing a database while an app is live is risky, because the old and new versions of the app
-run at the same time for a while. MigrationLab asks language-model agents to write a staged plan
-for such a change. It then runs the plan against a real app, [Saleor](https://github.com/saleor/saleor),
-with both versions running on one database.
+run at the same time for a while. MigrationLab executes staged plans with both versions sharing one
+disposable database. For [Saleor](https://github.com/saleor/saleor), plans can come from agents or
+be supplied directly. The bundled Tickets app uses the same runner with explicit plans and tests
+through `staged`.
 
 The question it is built to answer: can several small-model agents, 33B parameters in total or
 less, beat a single large model at this task? That is still open.
@@ -15,10 +16,10 @@ less, beat a single large model at this task? That is still open.
 One rule shapes the design: **agents propose, the runner decides.** No model output can mark a
 plan as passed.
 
-## The parts
+## Saleor review flow
 
 ```text
-   Change to review (one of 14 scenarios)
+   Change to review (Saleor scenario)
                   |
                   v
   +-------------------------------+   prompts    +------------------------+
@@ -47,14 +48,24 @@ local machine.
 
 | Part | Job | Code |
 |---|---|---|
-| Scenarios | The change, both app versions, and the checks that apply | `migproto/scenarios.py`, `patches/` |
+| Scenarios | The change, both app versions and the checks that apply | [Scenario registry](../migproto/scenarios.py), `patches/` |
 | Controller | Asks for plans, enforces the budget, feeds failures back | `migproto/agents/loop.py` |
 | Dry run | Tries a plan on a database copy and lists problems | `migproto/preflight.py` |
-| Runner | Executes a plan for real and gives the verdict | `migproto/runner_api.py`, `staged.py`, `checks.py` |
+| Runner | Executes a plan and decides the verdict | [Runner API](../migproto/runner_api.py), [staged execution](../migproto/staged.py) |
 | Second judge | Runs Saleor's own tests on the plan's database, after the review | `migproto/saleor_tests.py`, `scripts/saleor_judge.py` |
 | Run record | Every event, check, plan and failed attempt | `migproto/runlog.py` |
 | Evidence and UI | Search and replay of finished runs; the UI can also start reviews | `migproto/memory/`, `migproto/ui/` |
 | Model serving | Starts Qwen on ARC and runs batches of reviews | `scripts/arc/` |
+
+## Application boundary
+
+Both apps use PostgreSQL and Django. The shared staged path validates the plan, runs its stages,
+enforces the retirement gate, owns cleanup and decides the verdict. The selected application
+provides its seed, server processes and compatibility checks. Saleor uses the main
+[scenario registry](../migproto/scenarios.py) and its own [checks](../migproto/checks.py). Tickets
+uses a distinct staged-only scenario and [check suite](../migproto/ticket_checks.py). Its runner
+requires the mandatory checks to run. Agent reviews, Gym verification and the independent second
+judge are Saleor paths. See [adapter design and Tickets results](release/v0.1.0/adapters.md).
 
 ## What a plan looks like
 
@@ -131,7 +142,7 @@ Each execution uses a fresh copy of a seeded database, deleted afterwards. After
 runner checks what applies to that scenario, including:
 
 - **Both versions work together:** one version can read what the other wrote, for existing and new
-  customers.
+  records.
 - **Data survives:** existing values are not lost or changed, and paired columns agree.
 - **The structure is right:** required columns have values, and the expected columns exist at the
   end.
@@ -142,10 +153,10 @@ A plan passes the runner only if every stage completes and no check fails.
 
 ## The second judge
 
-After a review, the last executed plan is also judged with Saleor's own account tests: the old
+For Saleor, the separate second judge can test the last executed plan with Saleor's own account tests: the old
 version's while both versions run, and the new version's at the end. A plan counts as passed only
 if both judges pass. This judge is independent of the project, but it cannot see lost data or
-writes that fail to reach the other version. See [saleor-judge.md](saleor-judge.md).
+writes that fail to reach the other version. See [saleor-judge.md](saleor-judge/README.md).
 
 ## Safety limits
 
@@ -153,7 +164,7 @@ writes that fail to reach the other version. See [saleor-judge.md](saleor-judge.
   protection, but it is not a security sandbox.
 - Scripted solutions, expected verdicts and reference patches are never shown to agents.
 - Model keys and run folders stay out of git.
-- NVIDIA Brev is not used. GPU work runs on NC State ARC; see [serving-arc.md](serving-arc.md).
+- NVIDIA Brev is not used. GPU work runs on NC State ARC; see [serving-arc.md](guides/serving-arc.md).
 
 ## Known limits
 
@@ -161,7 +172,9 @@ writes that fail to reach the other version. See [saleor-judge.md](saleor-judge.
   but it cannot see data loss, so that part rests on our own checks.
 - **A PASS covers only what was checked.** For example, some `shorten-note` plans passed without
   enforcing the new length limit.
-- **Real concurrency is not tested.** Old and new writes take turns; they do not overlap.
+- **Concurrency evidence is scoped.** Basic cross-version checks use ordered operations. Saleor's
+  strict cases can add background traffic. Results cover only the traffic, versions and execution
+  patterns exercised.
 - **Swarm planners share one model,** so they can share a blind spot.
 - **No design has been shown to be better.** The Qwen pilots are too small to rank designs, and no
-  large reference model has been run. See [results-qwen-pilots.md](results-qwen-pilots.md).
+  large reference model has been run. See [results-qwen-pilots.md](research/results-qwen-pilots.md).

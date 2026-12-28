@@ -114,7 +114,7 @@ Configuration K compared two ways of organizing Nemotron 3.5 Lightning, with 18 
 - `roles` used **46.36% fewer tokens** but more summed review time. The match counts showed no difference (Fisher exact p = 1.0).
 - A match means agreement with labels written in this project, including one case where the right answer is to reject the change. It is not a pass from Saleor's tests.
 
-[Full record](docs/results.md#configuration-k-results-done-0800)
+[Full record](docs/research/results.md#configuration-k-results-done-0800)
 
 ### 2. Qwen, December 2026 (pilot)
 

@@ -4,7 +4,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`docs/contracts.md`**: the shared data contracts and the terms they define.
+- **`docs/contracts/README.md`**: the shared data contracts and the terms they define.
 - **`GLOSSARY.md`** at the repo root, if it exists.
 - **`docs/decisions/`**: read the decision records that touch the area you're about to work in. This repo uses this folder instead of `docs/adr/`.
 
@@ -17,7 +17,7 @@ This is a single-context repo:
 ```
 /
 ├── GLOSSARY.md              ← created when there are terms to record
-├── docs/contracts.md
+├── docs/contracts/README.md
 ├── docs/decisions/          ← decision records
 └── migproto/
 ```
@@ -26,7 +26,7 @@ When a skill says to write an ADR to `docs/adr/`, write it to `docs/decisions/<d
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md` or `docs/contracts.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md` or `docs/contracts/README.md`. Don't drift to synonyms the glossary explicitly avoids.
 
 If the concept you need isn't in either yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 

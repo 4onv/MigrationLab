@@ -40,7 +40,7 @@ There is no root license, contributing guide, security policy or CI workflow.
 
 | Application | First judge | Second judge | How to report a success |
 |---|---|---|---|
-| Saleor | This project's runner and checks | [Saleor's own tests](../saleor-judge.md), run after the review | Passed only if both pass. Show both results |
+| Saleor | This project's runner and checks | [Saleor's own tests](../saleor-judge/README.md), run after the review | Passed only if both pass. Show both results |
 | Tickets (Package 6) | This project's runner and checks | None | "Runner PASS, no second judge" |
 
 A tickets success is not equivalent to a Saleor pass. Never add the two together or describe tickets as independently judged. A missing or unrun second judge is unknown, not a pass.
@@ -202,7 +202,7 @@ Do not start Package 2.
 
 ## Package 2: test tiers and CPU CI
 
-**Problem.** The database fixtures in [test_merge_data.py](../../tests/test_merge_data.py) and [test_merge_state.py](../../tests/test_merge_state.py) have no availability check. [test_preflight.py](../../tests/test_preflight.py) checks only the connection, although it also needs the seed and the Saleor environment. Some Gym and Phase 9 tests skip without local worktrees or untracked runs.
+**Problem.** The database fixtures in [test_merge_data.py](../../tests/migrations/test_merge_data.py) and [test_merge_state.py](../../tests/migrations/test_merge_state.py) have no availability check. [test_preflight.py](../../tests/migrations/test_preflight.py) checks only the connection, although it also needs the seed and the Saleor environment. Some Gym and Phase 9 tests skip without local worktrees or untracked runs.
 
 **Tasks**
 

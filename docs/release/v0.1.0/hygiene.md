@@ -33,16 +33,16 @@ Ignore rules do not untrack files, clean Git history or filter every kind of arc
 
 | Files | Proposal | Before excluding |
 |---|---|---|
-| `docs/team/`, `docs/bounties.md`, `docs/submission.md`, `gym/HANDOFF.md` | Exclude: internal hackathon notes | Fix the links listed below |
-| `docs/superpowers/plans/` | Exclude: agent working plans | Fix `docs/decisions/swarm-specialists.md:53` |
+| `docs/history/team/`, `docs/history/bounties.md`, `docs/history/submission.md`, `gym/HANDOFF.md` | Exclude: internal hackathon notes | Fix the links listed below |
+| `docs/history/superpowers/plans/` | Exclude: agent working plans | Fix `docs/decisions/swarm-specialists.md:53` |
 | `docs/history/` | Harsha decides. If published, keep the "record only" label | `AGENTS.md` points to it, and it contains old bounty and Brev details |
-| `docs/demo-script.md`, `docs/local-standin-runs.md` | Harsha decides | Linked from `README.md:324` and `docs/results.md:29` |
+| `docs/history/demo-script.md`, `docs/research/local-standin-runs.md` | Harsha decides | Linked from `README.md:324` and `docs/research/results.md:29` |
 | `.env`, `.claude/`, `.agent-logs/`, `.superpowers/`, `.scratch/`, `.github/modernize/` | Exclude | None. `.env` was not opened. `.claude/settings.json` only enables two plugins |
 | `runs/`, `demo/runs/`, `vendor/`, `data/`, caches | Exclude | None |
 
 References to update if the internal documents are excluded:
 
-- **Documents:** `REPORT.md:173`, `docs/contracts.md:3,121`, `docs/results-scenarios.md:53`, `docs/model-validation.md:298`, `docs/serving.md:20`, `gym/README.md:3,36`
+- **Documents:** `docs/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `docs/research/results-scenarios.md:53`, `docs/research/model-validation.md:298`, `docs/research/serving.md:20`, `gym/README.md:3,36`
 - **Code and tests:** `migproto/memory/adapter.py:183`, `migproto/memory/query.py:3`, `scripts/brev/serve_lightning.sh:63`, `tests/memory/test_v1.py:1`, `tests/memory/fixtures/v1-synthetic-staged/summary.json:2`
 
 Do not edit `migproto/**/*.py` before Phase 9 is scored, because its source hashes cover those files. Check whether a test depends on the fixture text before changing it.
@@ -51,12 +51,12 @@ Do not edit `migproto/**/*.py` before Phase 9 is scored, because its source hash
 
 | Item | Finding | Proposal |
 |---|---|---|
-| Home paths in configuration and notes | `gym/resources_server/migproto_review/configs/migproto_review.yaml:9`, `docs/team/04-gym.md:10` | Use a placeholder in the YAML. The second file is proposed for exclusion |
-| Home paths in evidence | Seven lines each in `docs/dry-run-accuracy-20261225.jsonl` and `docs/dry-run-accuracy-20261225-2.jsonl` | Leave out, or publish a labeled redacted copy. Never edit the originals |
+| Home paths in configuration and notes | `gym/resources_server/migproto_review/configs/migproto_review.yaml:9`, `docs/history/team/04-gym.md:10` | Use a placeholder in the YAML. The second file is proposed for exclusion |
+| Home paths in evidence | Seven lines each in `docs/research/dry-run-accuracy-20261225.jsonl` and `docs/research/dry-run-accuracy-20261225-2.jsonl` | Leave out, or publish a labeled redacted copy. Never edit the originals |
 | Author details | All 35 patch files have an author email header | Harsha decides. A regenerated patch must still work with `git am` |
-| Email-like text | Outside `patches/` and `dataset/`: `docs/saleor-judge/known-plans.jsonl` (2 lines), `gym/tasks/migration_review.jsonl` (3), and single lines in `AGENTS.md`, `docs/history/AGENTS-root-2026-12-26.md`, `docs/superpowers/plans/2026-12-25-swarm-specialists.md` and `migproto/config.py` | Confirm each is a test value. They were counted, not classified |
+| Email-like text | Outside `patches/` and `dataset/`: `docs/saleor-judge/known-plans.jsonl` (2 lines), `gym/tasks/migration_review.jsonl` (3), and single lines in `AGENTS.md`, `docs/history/AGENTS-root-2026-12-26.md`, `docs/history/superpowers/plans/2026-12-25-swarm-specialists.md` and `migproto/config.py` | Confirm each is a test value. They were counted, not classified |
 | Sample users | `dataset/seed/account_user.jsonl` | Confirm every row is generated sample data |
-| Cluster details | `docs/serving-arc.md`, `scripts/arc/`, `docs/decisions/` | Check for account names, hostnames and private endpoints. Not reviewed line by line |
+| Cluster details | `docs/guides/serving-arc.md`, `scripts/arc/`, `docs/decisions/` | Check for account names, hostnames and private endpoints. Not reviewed line by line |
 | Recorded runs | `examples/`, `dataset/`, `demo/runs.tar.xz` | Scan for private data and Saleor excerpts, including inside the archive. Keep failed attempts and historical labels |
 | Images and video | `docs/images/`, `docs/demo/` | Look for names, paths, browser details and logos |
 

@@ -50,7 +50,7 @@ writes and reads alone. The runner already checks undo when a plan includes a ro
 
 ## How to test it
 
-Steps and decision rules: `docs/superpowers/plans/2026-12-25-swarm-specialists.md`.
+Steps and decision rules: `docs/history/superpowers/plans/2026-12-25-swarm-specialists.md`.
 
 1. **Without a full batch:** give the specialists saved plans with known runner verdicts. Measure
    how many bad plans they break that the dry run called clean, and how often they break good ones.

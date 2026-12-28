@@ -1,6 +1,6 @@
 # MigrationLab v0.1.0 release preparation
 
-**Not cleared for release.** This record covers base commit `b1747e9` and uncommitted working-tree edits. Harsha's approval is pending for the license, public file list, root-facing configuration and publication. The [publication decision](../../decisions/publication.md) is drafted and awaits approval. No history rewrite, tag, push, publication or external post was performed for this preparation.
+**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `934a2b1` with unstaged changes. Harsha's approval is pending for the license, public file list, root-facing configuration and publication. The [publication decision](../../decisions/publication.md) is drafted and awaits approval. No history rewrite, tag, push, publication or external post was performed for this preparation.
 
 ## Phase checklist
 
@@ -27,7 +27,9 @@ The extended scan checked 292 commit messages with zero findings, 1,507 blobs, 7
 
 | Area | Evidence and limits |
 |---|---|
-| Current CPU snapshot | Fresh checkout of `b1747e9` with uncommitted working changes overlaid, offline locked sync and no `vendor/`, `runs/` or `.claude/`. It collected 1,515 tests and passed 1,326 CPU tests (1,267 unit, 59 replay) in 31.94 s, with zero skips and 189 deselected (184 integration, 5 local). Ruff 0.14.0 passed the draft CI rules. The approved release revision still needs verification. |
+| Reorganized checkout | 46 test modules moved. The 1,515 collected test IDs and tier selections matched after path normalization. The tier checker passed 18 of 18 cases. AST and executable shell comparisons confirmed source reference changes were limited to comments and docstrings. |
+| Clean CPU verification after reorganization | A fresh checkout with the reorganized changes overlaid completed an offline locked sync and passed 1,326 CPU tests (1,267 unit, 59 replay), with 189 deselected and zero skips in 30.96 s. Ruff 0.14.0 passed the draft CI rules. |
+| Earlier CPU execution | Fresh checkout of `b1747e9` with uncommitted working changes overlaid, offline locked sync and no `vendor/`, `runs/` or `.claude/`. It collected 1,515 tests and passed 1,326 CPU tests (1,267 unit, 59 replay) in 31.94 s, with zero skips and 189 deselected (184 integration, 5 local). Ruff 0.14.0 passed the draft CI rules. The approved release revision still needs verification. |
 | Earlier CPU tooling | Before Tickets, 1,096 CPU tests passed. Ruff 0.14.0 passed `E9,F63,F7,F82` across `migproto`, `tests`, `scripts` and `gym`. The later Tickets tree passed the same lint rules and all 18 tier-checker cases. All five draft GitHub YAML files parsed locally. GitHub-hosted jobs remain pending. |
 | Earlier Tickets tree | Before the plan-ID fixes, separate runs on the existing setup passed 1,246 CPU, 184 integration and 5 local tests. The final CPU verification did not rerun the full integration or local tier. See [tier history](tiers.md#evidence). |
 | Provider transport and interchange | 58 mocked transport tests and 75 interchange tests passed. Live provider compatibility and migration quality remain unverified. |
@@ -38,7 +40,8 @@ The extended scan checked 292 commit messages with zero findings, 1,507 blobs, 7
 | Final Saleor scripted runner | The default `rename-note` run `20261227-234630-agent-loop-scripted` exited 0 in 56.041 s. Attempt 1 had 21 passes, 8 failures and 1 contract refusal. Attempt 2 passed all 34 project-authored runner checks. Saleor's own tests, the second judge, were not run. |
 | Tickets staged CLI | `20261227-234558-staged/a1` passed all 43 runner checks, with every mandatory check type exercised. The fresh isolated Tickets environment used locked offline packages and the existing local PostgreSQL server. No new run databases or app ports remained. All nine focused Tickets tests passed in 27.20 s with zero skips or errors, including database and port cleanup. This project wrote the app and checks. Runner PASS, no second judge. [Source hashes and scope](adapters.md#isolated-staged-cli-check) |
 | Plan-ID validation | Invalid IDs are refused before writing plan artifacts and reported as null. Valid IDs use bounded ASCII database labels. [Details](adapters.md#limits) |
-| Phase 9 | Offline run `runs/phase9-offline-posttickets-02` reached the expected first retry for all eight cells at digest `201472a27ba2d69d37be60df9f1e0c883c48b3c5d604e2fa360ac4028e3c0593`. Four cells have pinned reply hashes and four do not. The Phase 5 response schema is unknown. Recheck the approved revision and obtain new approval before any live run. [Tracker](../../decisions/adaptive-migration-review.md#release-preparation-note-2026-12-27) |
+| Phase 9 after reorganization | Offline run `runs/phase9-offline-structure-01` reached the expected first retry for all eight cells without services, at source SHA-256 `da5ebaa33da15ee1304170608c1b5956aebcb4e3d685ce177e46c6ff507477d2`. Four cells have pinned reply hashes and four do not. The Phase 5 response schema remains unknown. Recheck the approved revision and obtain approval before a live run. [Tracker](../../decisions/adaptive-migration-review.md#reorganization-verification-2026-12-28) |
+| Earlier Phase 9 | Offline run `runs/phase9-offline-posttickets-02` reached the expected first retry for all eight cells at digest `201472a27ba2d69d37be60df9f1e0c883c48b3c5d604e2fa360ac4028e3c0593`. Four cells have pinned reply hashes and four do not. The Phase 5 response schema is unknown. Recheck the approved revision and obtain new approval before any live run. [Tracker](../../decisions/adaptive-migration-review.md#release-preparation-note-2026-12-27) |
 
 ## Commands
 

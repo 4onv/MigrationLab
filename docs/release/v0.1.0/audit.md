@@ -86,8 +86,8 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | vLLM | 0.27.1, `scripts/brev/serve_lightning.sh:14`, `scripts/arc/serve_qwen.sh:46` | Unknown here | Serving only, separate environment |
 | NVIDIA CUDA compiler packages | 13.0.88.*, `scripts/brev/serve_lightning.sh:33-34` | Unknown here | Historical Brev script |
 | `uv` | Unpinned, `render.yaml:10`. `scripts/brev/serve_lightning.sh:23` pipes a remote installer to a shell | Unknown here | |
-| Qwen3.8-27B-FP8, Nemotron 3.5 Lightning | Revisions pinned in `docs/model-inventory.md:9,18` | Unknown here | Weights not committed. Check terms covering published outputs |
-| Olist dataset | User download, `migproto/olist.py:3-4` | CC BY-NC-SA 4.0, as the code states | Not committed. The test fixture says it is hand-written synthetic text (`tests/test_olist.py:1-2`) |
+| Qwen3.8-27B-FP8, Nemotron 3.5 Lightning | Revisions pinned in `docs/research/model-inventory.md:9,18` | Unknown here | Weights not committed. Check terms covering published outputs |
+| Olist dataset | User download, `migproto/olist.py:3-4` | CC BY-NC-SA 4.0, as the code states | Not committed. The test fixture says it is hand-written synthetic text (`tests/runner/test_olist.py:1-2`) |
 
 ## JavaScript, CI, Docker and desktop
 
@@ -97,7 +97,7 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | JS assets | The UI is plain HTML, CSS and JS served locally. No CDN URL, `@import`, `@font-face` or library license header was found in first-party web files |
 | Unused script | `migproto/ui/static/reactive-jquery.js` expects jQuery and Bootstrap (lines 1, 49-72). No page loads it or them, and nothing references it |
 | Demo renderer | `scripts/demo/render.mjs` uses Node built-ins, Google Chrome and ffmpeg with libx264. No npm packages. The tools are not versioned or redistributed |
-| Previews | Three tracked HTML files in `ui-preview/`. No other tracked text file refers to them |
+| Previews | Three tracked HTML files in `docs/history/ui-preview/`. No other tracked text file refers to them |
 | CI | **None.** The repository has no `.github/workflows/`. Local `.github/modernize/` holds an editor tool's runtime hooks, including telemetry scripts. It is untracked and ignored by its own nested `.gitignore` |
 | Docker | One Compose file with two loopback-only services and local default credentials. No Dockerfile or application image |
 | Desktop | No desktop app. `migproto/setup_env.py:31` tries to start the `docker-desktop` user service when Docker is down, which will not suit Docker Engine users |
@@ -124,25 +124,25 @@ Tracked status is inferred: a file on disk that is neither ignored nor listed as
 
 | Finding | Location | Proposed action |
 |---|---|---|
-| Local home paths | `docs/team/04-gym.md:10`; `gym/resources_server/migproto_review/configs/migproto_review.yaml:9` | Replace with a placeholder. The YAML path also breaks other machines |
-| Local home paths in evidence | `docs/dry-run-accuracy-20261225.jsonl:29,33,47,61,69,70,107`; `docs/dry-run-accuracy-20261225-2.jsonl:28,29,47,61,66,70,107` | Publish a redacted copy with a note, or leave out of the release. Do not silently rewrite evidence |
+| Local home paths | `docs/history/team/04-gym.md:10`; `gym/resources_server/migproto_review/configs/migproto_review.yaml:9` | Replace with a placeholder. The YAML path also breaks other machines |
+| Local home paths in evidence | `docs/research/dry-run-accuracy-20261225.jsonl:29,33,47,61,69,70,107`; `docs/research/dry-run-accuracy-20261225-2.jsonl:28,29,47,61,66,70,107` | Publish a redacted copy with a note, or leave out of the release. Do not silently rewrite evidence |
 | Not a leak | `scripts/export_demo_runs.py:35` | This is the sanitizer's pattern. Keep |
 | Author emails | Header of every `patches/**/*.patch` | Decide with row 5 above. Regeneration must keep `git am` working |
 | CSV files | Three in `tests/fixtures/olist-mini/` | Intentional synthetic fixtures. Keep |
 | SQLite | `data/memory.sqlite` | Ignored local store. Never include it in an archive |
 | Local output | `runs/`, `demo/runs/`, `vendor/`, `gym/**/__pycache__/` | Already ignored. Keep on disk |
 | Agent tool folders | `.claude/`, which is untracked and visible; `.agent-logs/` and `.superpowers/`, which appear to be hidden by nested ignore files | Not reviewed. Exclude from release |
-| Private addresses | Pattern check found one IP-like match, in `tests/test_guard_and_schema.py` | Confirm it is a test value |
+| Private addresses | Pattern check found one IP-like match, in `tests/runner/test_guard_and_schema.py` | Confirm it is a test value |
 
 ### Internal documents and historical records
 
 | Files | Reading | Proposed action |
 |---|---|---|
-| `docs/team/`, `docs/bounties.md`, `docs/submission.md`, `gym/HANDOFF.md` | Event hand-offs and submission notes | Move under `docs/history/` with a banner, or leave out. Fix inbound links first, including `REPORT.md:173`, `docs/contracts.md:3,121`, `docs/results-scenarios.md:53`, `docs/model-validation.md:298`, `docs/serving.md:20`, `gym/README.md:3` and `gym/HANDOFF.md:24` |
-| `docs/superpowers/plans/` | Agent working plans | Same choice. `docs/decisions/swarm-specialists.md:53` links here |
+| `docs/history/team/`, `docs/history/bounties.md`, `docs/history/submission.md`, `gym/HANDOFF.md` | Event hand-offs and submission notes | Move under `docs/history/` with a banner, or leave out. Fix inbound links first, including `docs/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `docs/research/results-scenarios.md:53`, `docs/research/model-validation.md:298`, `docs/research/serving.md:20`, `gym/README.md:3` and `gym/HANDOFF.md:24` |
+| `docs/history/superpowers/plans/` | Agent working plans | Same choice. `docs/decisions/swarm-specialists.md:53` links here |
 | `docs/history/` | Intentional record, currently untracked | Keep. Review names before publishing |
-| `REPORT.md`, `docs/results*.md`, `docs/rescored*/`, `docs/decisions/`, `docs/serving.md` | Evidence and decisions, including failures | Keep as historical records |
-| `REPORT.md:158,163`, `docs/model-inventory.md:3`, `docs/model-validation.md:3,59`, `docs/contracts.md` (from line 3) | Old "Owner N" roles | Add a note that ownership is historical |
+| `docs/history/REPORT.md`, `docs/results*.md`, `docs/rescored*/`, `docs/decisions/`, `docs/research/serving.md` | Evidence and decisions, including failures | Keep as historical records |
+| `docs/history/REPORT.md:158,163`, `docs/research/model-inventory.md:3`, `docs/research/model-validation.md:3,59`, `docs/contracts/README.md` (from line 3) | Old "Owner N" roles | Add a note that ownership is historical |
 | `migproto/memory/{adapter,query,retrieval,store}.py`, `migproto/ui/{review,server}.py`, `migproto/ui/static/style.css:122` | Old owner or event wording in comments | Tidy after Phase 9 scoring: its source hashes cover every `migproto/**/*.py` file |
 
 ## Proposed configuration changes

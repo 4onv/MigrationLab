@@ -30,7 +30,7 @@ Evidence: `runs/phase8-diagnosis-20261227-115923`.
 
 ## Checks
 
-The full suite passed 808 tests, 8 of them new, in `tests/test_dry_run_diagnose.py`. Scripted loop
+The full suite passed 808 tests, 8 of them new, in `tests/migrations/test_dry_run_diagnose.py`. Scripted loop
 `20261227-120505-agent-loop-scripted`: PASS, with 9 failed checks on attempt 1 (its plan is flawed on purpose) and 0 on
 attempt 2. These project-authored checks are not Saleor's tests; the Saleor judge was not run.
 
