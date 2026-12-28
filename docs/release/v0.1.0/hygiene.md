@@ -1,6 +1,6 @@
 # v0.1.0 repository hygiene
 
-Status: draft for review, 2026-12-27. Nothing here has been applied: no file was deleted, moved, redacted, staged or published. It builds on the [release audit](audit.md) and [hardening checklist](hardening.md).
+Status: proposal from 2026-12-27, updated 2026-12-28 for `dev` at `752886a`. The license and notices are now at the root. The exclusions and redactions below still await Harsha's decision. Counts and scan scope are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28), and its [decision list](audit.md#decisions-for-harsha) is the current one. See also the [hardening checklist](hardening.md).
 
 ## Drafts
 
@@ -53,12 +53,12 @@ Phase 9 is paused, so `migproto/**/*.py` can be edited. Check whether a test dep
 |---|---|---|
 | Home paths in configuration and notes | `research/evaluation/gym/resources_server/migproto_review/configs/migproto_review.yaml:9`, `research/history/team/04-gym.md:10` | Use a placeholder in the YAML. The second file is proposed for exclusion |
 | Home paths in evidence | Seven lines each in `research/results/dry-run-accuracy-20261225.jsonl` and `research/results/dry-run-accuracy-20261225-2.jsonl` | Leave out, or publish a labeled redacted copy. Never edit the originals |
-| Author details | All 35 patch files have an author email header | Harsha decides. A regenerated patch must still work with `git am` |
+| Author details | All 35 patch files have an author header | Harsha decides. A regenerated patch must still work with `git am` |
 | Email-like text | Outside `research/scenarios/patches/` and `research/snapshots/dataset/`: `research/evaluation/saleor-judge/known-plans.jsonl` (2 lines), `research/evaluation/gym/tasks/migration_review.jsonl` (3), and single lines in `AGENTS.md`, `research/history/superpowers/plans/2026-12-25-swarm-specialists.md` and `migproto/core/config.py` | Confirm each is a test value. They were counted, not classified |
-| Sample users | `research/snapshots/dataset/seed/account_user.jsonl` | Confirm every row is generated sample data |
+| Sample users | `research/snapshots/dataset/`, including `seed/account_user.jsonl`: 245 sample addresses, 200 under `.test` and 45 at `example.com` | Harsha decides whether to accept them as sample data |
 | Cluster details | `docs/guides/serving-arc.md`, `scripts/arc/`, `research/decisions/` | Check for account names, hostnames and private endpoints. Not reviewed line by line |
-| Recorded runs | `examples/`, `research/snapshots/dataset/`, `research/snapshots/demo/runs.tar.xz` | Scan for private data and Saleor excerpts, including inside the archive. Keep failed attempts and historical labels |
-| Images and video | `docs/images/`, `docs/demo/` | Look for names, paths, browser details and logos |
+| Recorded runs | `examples/`, `research/snapshots/dataset/`, `research/snapshots/demo/runs.tar.xz` | Scanned on 2026-12-28 with zero findings. Saleor references are present and counted. Harsha decides on notices and data terms. Keep failed attempts and historical labels |
+| Images and video | `docs/images/`, `docs/demo/`. The [demo README](../../demo/README.md) records the video workflow, with rights clearance pending | Look for names, paths, browser details and logos, and confirm the origin |
 
 Results, scores and decision records stay as they are, including negative findings.
 
@@ -75,5 +75,7 @@ Results, scores and decision records stay as they are, including negative findin
 Excluding a file from a new commit does not remove it from earlier commits. If the existing history is published, those versions are public too. Decide whether to accept that or publish from a fresh history; do not rewrite this repository's history as routine preparation.
 
 ## Limits of this review
+
+This describes the 2026-12-27 review. The later archive and secret scans are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28).
 
 It used file listings and text searches, without running Git, tests or a secret scanner. It did not open the demo archive, images, video, `.env` or Git history. The new ignore rules were checked by reading them against file listings, not by running Git.

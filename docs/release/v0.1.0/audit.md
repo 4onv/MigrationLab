@@ -1,8 +1,61 @@
 # v0.1.0 release audit: dependencies and repository hygiene
 
-Phase 1, 2026-12-27. Read-only inspection at `b1747e9` plus uncommitted local work. Only this file and `scripts/release/inventory.py` were added. Nothing was changed, deleted, staged or published.
+Current state: the [2026-12-28 review](#source-and-privacy-review-2026-12-28) of `dev` at `752886a`. Everything from [Decide first](#decide-first) on is the original audit with its later addenda, kept as a record. Where they disagree, the review wins.
 
 Licenses below are what each package or file declares. This document draws no legal conclusions. "Unknown" means not established here.
+
+## Source and privacy review, 2026-12-28
+
+This covers `752886a` only. It records counts, not approval. Private values are omitted.
+
+| Material | Found |
+|---|---|
+| `research/snapshots/demo/runs.tar.xz` | 6,014 members: 5,317 regular UTF-8 files, 697 directories, no links. 227 review groups have a summary and events, with Nemotron in their model fields. 28 other groups |
+| Saleor references in the demo archive | 226 `search_hits` files, 172 of them nonempty, with 6,820 context entries that reference Saleor |
+| Saleor references in `examples/` | 2 nonempty `search_hits` files, with 92 context entries that reference Saleor |
+| `research/evaluation/gym/tasks/migration_review.jsonl` | All 16 prompts reference Saleor `.py` paths |
+| `research/snapshots/dataset/` | 226 Nemotron reviews and 213 plans. 245 sample addresses: 200 under `.test`, 45 at `example.com` |
+| `research/scenarios/patches/` | 35 patch files with an author header |
+| Home-path indicators | 4 tracked text files under `research/`: the Gym config, `research/history/team/04-gym.md` and the two dry-run accuracy JSONL files |
+| `docs/demo/` | Its [README](../../demo/README.md) records how the video was made. The video is H.264, 1280x720, without audio. Rights clearance is pending |
+
+The demo archive (227) and the dataset (226) are separate snapshots. They share 224 run IDs, with 2 only in the dataset and 3 only in the archive. Why they differ was not established.
+
+After `752886a`, the Gym config was changed to use a placeholder path. The home paths in the other three files, and in earlier commits, remain.
+
+**Follow-up on `752886a`**
+
+- **Dataset:** all 216 checksums in the manifest match. This shows the files are unchanged since the manifest was written, not that they are cleared to share.
+- **Demo archive:** a broader review found two distinct email-like strings outside example and test domains, in 25 members. Both are now explained, and neither is evidence of a private address:
+  - 108 raw matches are an escaped JSON newline followed by a Python decorator. They disappear when the JSON is decoded.
+  - 2 occurrences are one synthetic test address from [`runner/checks.py`](../../../migproto/runner/checks.py), cut short by an ellipsis in the logs.
+
+**Secret scans**
+
+- **History:** Gitleaks 8.30.1, with redaction, covered 315 commits from the local origin tracking refs. The latest changed Dependabot `uv.lock` diff was scanned separately. The one match was a false positive: a fixed prompt-counting label. Private refs were not scanned.
+- **Snapshots:** the `safe_export.py` scan covered 5,611 tracked files (76 in `examples/`, 218 in the dataset, 5,317 in the demo archive), with zero findings and zero unscanned files.
+
+These scans cannot prove that secrets or private data are absent.
+
+**Changed since the original audit:** Apache-2.0 and the notices file were adopted, [CI is active](ci.md), the contributor files were added, and Phase 9 is paused.
+
+### Decisions for Harsha
+
+1. **Saleor-derived material:** accept the [notices](../../../THIRD_PARTY_NOTICES.md) for the patches, search results and Gym prompts, or leave some of it out.
+2. **Recorded data:** choose the terms for `examples/`, the dataset and the demo archive, and confirm which Nemotron terms apply to the published output.
+3. **Patch author headers:** keep, or regenerate with a neutral identity that still works with `git am`.
+4. **Home paths:** the Gym config now uses a placeholder. For the team note and the two evidence files, keep, leave out or publish a labeled redacted copy. Never edit the original evidence.
+5. **Addresses:** accept the dataset's sample addresses, or leave them out. The two email-like strings in the demo archive are traced and need no decision.
+6. **Images and video:** confirm the origin and permission for the footage, names and logos.
+7. **Dependencies:** accept the notices for those marked for review. Bundling `pglast` in a build is [a separate decision](licensing-options.md).
+8. **Git history:** nothing to choose. The repository is already public and its history stays as it is. The choices above affect later commits and release files only; earlier commits keep the originals.
+9. **Release:** approve the file list and the exact commit.
+
+Record each outcome in the [publication decisions](../publication.md).
+
+## Original audit scope
+
+Phase 1, 2026-12-27. Read-only inspection at `b1747e9` plus uncommitted local work. Only this file and `scripts/release/inventory.py` were added. Nothing was changed, deleted, staged or published.
 
 **Not covered:** secrets (a separate Gitleaks process), Git history, the contents of `research/snapshots/demo/runs.tar.xz`, images and video, and GitHub-side settings. No tests, builds, Docker or network calls were run.
 

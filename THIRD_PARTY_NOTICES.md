@@ -6,15 +6,15 @@ The [Apache-2.0 license](LICENSE) covers original MigrationLab code only. It doe
 
 MigrationLab tests migrations against [Saleor](https://github.com/saleor/saleor), commit `0c0e2697`. `migproto setup` clones Saleor into `vendor/`, which is not committed or distributed with this project. MigrationLab is not affiliated with or endorsed by Saleor.
 
-The notice below applies to Saleor-derived material in this repository:
+The notice below applies to Saleor-derived material in this repository. Counts from 2026-12-28 are in the [source review](docs/release/v0.1.0/audit.md#source-and-privacy-review-2026-12-28).
 
 | Path | Material | Status |
 |---|---|---|
 | `research/scenarios/patches/` | Diffs containing Saleor source lines, plus experimental changes | Saleor-derived |
-| `examples/*/agents/search_hits.json` | Recorded search results from Saleor's source | Contains excerpts. Extent not measured |
-| `research/evaluation/gym/tasks/migration_review.jsonl` | Task prompts that include Saleor search results | Contains excerpts. Extent not measured |
+| `examples/*/agents/search_hits.json` | Recorded search results from Saleor's source | Contains excerpts |
+| `research/evaluation/gym/tasks/migration_review.jsonl` | Task prompts that include Saleor search results | Contains excerpts. All 16 prompts reference Saleor source files |
 | Other files in `examples/`, `research/snapshots/dataset/`, `docs/` | Generated SQL, plans, logs and sample rows from Saleor's data command | Open: may contain excerpts |
-| `research/snapshots/demo/runs.tar.xz` | Recorded runs | Open: contents not inspected |
+| `research/snapshots/demo/runs.tar.xz` | Recorded runs, including search results | Contains Saleor references. Open: acceptance of this notice for the archive |
 
 The following text is copied from Saleor's `LICENSE` file:
 
@@ -73,8 +73,8 @@ MigrationLab imports `pglast`, which declares GPL-3.0-or-later. This repository 
 
 | Artifact | Question | Status |
 |---|---|---|
-| `research/snapshots/dataset/`, `examples/`, `research/snapshots/demo/runs.tar.xz` | Which license covers the data, and which model terms apply to published output? | Open |
-| `docs/images/`, `docs/demo/` | Where did the images, video, names and logos come from? | Open |
+| `research/snapshots/dataset/`, `examples/`, `research/snapshots/demo/runs.tar.xz` | Which license covers the data, and which model terms apply to published output? The dataset and demo reviews record Nemotron models | Open |
+| `docs/images/`, `docs/demo/` | Where did the images, video, names and logos come from? The [demo README](docs/demo/README.md) records the video workflow | Open: rights clearance pending |
 
 ## Used but not distributed
 
