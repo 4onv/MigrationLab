@@ -2,8 +2,8 @@
 
 Everything here is derived from the scenario registry (`migproto/definitions/scenarios.py`): the change
 description, the variants the runner can deploy, and the runner's own check configuration.
-Never read scripted plans (proposals/scripted/), expected verdicts (proposals/manual/),
-patches/ or examples/ here: those are answers, and prompts must not contain them.
+Never read scripted plans (research/scenarios/proposals/scripted/), expected verdicts (research/scenarios/proposals/manual/),
+research/scenarios/patches/ or examples/ here: those are answers, and prompts must not contain them.
 
 `rename-note` keeps its original, hand-written prompt text (roles.SCENARIO-era facts and
 roles.PLAN_CONTRACT). Since configuration D, PLAN_CONTRACT also lists the two deployable builds

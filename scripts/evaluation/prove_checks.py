@@ -1,8 +1,8 @@
-"""Prove the strict checks of a case in docs/cases/ on the real apps.
+"""Prove the strict checks of a case in research/scenarios/cases/ on the real apps.
 
 Each bad plan must fail on the check named for it, with its SQL running fine, so a typing error
 proves nothing (unless that failure is what the check named for it is about). Two good plans that work differently must pass several times on different data.
-Never show the plans in proposals/strict/ or these results to evaluated agents.
+Never show the plans in research/scenarios/proposals/strict/ or these results to evaluated agents.
 
     uv run python scripts/evaluation/prove_checks.py [--case rename-note] [--good-runs 5] [--only NAME ...]
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
-PLANS = ROOT / "proposals" / "strict"
+PLANS = ROOT / "research" / "scenarios" / "proposals" / "strict"
 LARGE, SMALL = 100_000, 3_000
 # bad plan -> the check that must catch it, and how many customers it needs
 BAD = {

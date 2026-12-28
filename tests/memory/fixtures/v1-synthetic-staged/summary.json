@@ -1,5 +1,5 @@
 {
-  "note": "SYNTHETIC test fixture, hand-written to the v1 field list in docs/history/team/handoff-01.md. Not runner output. Replace with a real examples/v1/ run once Harsha exports one.",
+  "note": "SYNTHETIC test fixture, hand-written to the v1 field list in research/history/team/handoff-01.md. Not runner output. Replace with a real examples/v1/ run once Harsha exports one.",
   "contract_version": "migproto.contracts/v1",
   "run_id": "20261017-150000-staged",
   "command": "staged",

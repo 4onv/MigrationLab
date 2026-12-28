@@ -15,7 +15,7 @@ import pytest
 
 from migproto.apps.tickets import ticket_app
 from migproto.apps.tickets.ticket_app import TicketError, TicketServer
-from migproto.core import db
+from migproto.databases.postgresql import db
 
 DB = "migproto_run_tickets_test"
 FAKE_MANAGE = r'''

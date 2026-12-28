@@ -7,7 +7,7 @@ import pytest
 from test_dry_run_all_errors import plan
 from test_strict import needs_db
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.dry_run import failure_context, preflight
 
 DUPLICATE = plan(

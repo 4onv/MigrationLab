@@ -35,10 +35,10 @@ Read each line when the time comes up, for a live talk or a voice-over.
 - **Both attempts, the dry runs, the SQL change and the counts:** read by `scripts/demo/build_data.py`
   from [`examples/agent-repair-move-columns`](../../examples/agent-repair-move-columns).
 - **The rename's errors:** [`examples/unsafe-rename`](../../examples/unsafe-rename). The 110 passing
-  tests are four of Saleor's account test files ([docs/history/REPORT.md](../history/REPORT.md)); that number is written
+  tests are four of Saleor's account test files ([research/history/REPORT.md](../../research/history/REPORT.md)); that number is written
   into the scene by hand.
 - **Saleor's own tests on the final plan:** launch 1 in
-  [phase5-solo-pilot.md](../decisions/phase5-solo-pilot.md).
+  [phase5-solo-pilot.md](../../research/decisions/phase5-solo-pilot.md).
 - The two test runs are played faster than they happened. The model's thinking time is not shown.
 
 ## Questions people may ask

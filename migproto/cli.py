@@ -153,7 +153,7 @@ def main(argv=None) -> int:
     s.add_argument("--scenario", default="rename-note",
                    help="schema change under review (see migproto/definitions/scenarios.py)")
     s.add_argument("--strict", action="store_true",
-                   help="also run the strict checks of docs/cases/rename-note.md")
+                   help="also run the strict checks of research/scenarios/cases/rename-note.md")
     s.add_argument("--seed", type=int, default=0,
                    help="with --strict: varies the synthetic notes and requests")
     s.add_argument("--rows", type=int,

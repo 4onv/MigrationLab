@@ -12,8 +12,8 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLAN = "docs/decisions/open-source-implementation.md"
-RECORD = "docs/decisions/publication.md"
+PLAN = "docs/release/open-source-implementation.md"
+RECORD = "docs/release/publication.md"
 COLUMNS = ["Area", "Status", "Decision", "Date", "Files", "Evidence"]
 BLANK = {"", "-", "none", "pending", "tbd", "todo", "unknown"}
 

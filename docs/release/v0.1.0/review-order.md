@@ -1,6 +1,6 @@
 # Local commit review order
 
-The status review covers the mixed working tree at `b1747e9`. These are suggested local checkpoints. Release scope and activation still depend on the [publication decision](../../decisions/publication.md). This review did not stage or commit anything.
+The status review covers the mixed working tree at `b1747e9`. These are suggested local checkpoints. Release scope and activation still depend on the [publication decision](../publication.md). This review did not stage or commit anything.
 
 | Order | Checkpoint | Review boundaries |
 |---|---|---|
@@ -14,7 +14,7 @@ Use explicit paths and hunk selection for mixed files. Check each proposed commi
 
 ## Staging risks found
 
-- `.claude/settings.json` is **untracked and visible to broad staging**. Exclude `.claude/` and other local agent state. Leave ignored `.env`, `.agent-logs/`, `.github/modernize/`, virtual environments including the Tickets one, caches, databases, `runs/`, `demo/runs/`, `vendor/` and any unreviewed experiment outputs out of the commits.
+- `.claude/settings.json` is **untracked and visible to broad staging**. Exclude `.claude/` and other local agent state. Leave ignored `.env`, `.agent-logs/`, `.github/modernize/`, virtual environments including the Tickets one, caches, databases, `runs/`, `research/snapshots/demo/runs/`, `vendor/` and any unreviewed experiment outputs out of the commits.
 - Root `.gitignore` already has tracked edits. Review them separately from `proposed/gitignore.txt`. A nested `.github` exists under the draft tree intentionally. Moving those files to the root changes their effect.
-- `apps/tickets/` and `proposals/scripted/tickets-rename-memo/` contain new source, a lock and control plans. The plans belong with runner regression coverage and must stay outside evaluated-agent inputs. Avoid collecting ignored app environment files with the source.
-- Root and agent `AGENTS.md` contain broad existing edits alongside test-command cleanup. Review the pending `docs/agents/` and `docs/history/` additions with their owner. The histories carry internal context and need an explicit public-snapshot decision. Preserve the frozen dataset and demo evidence.
+- `examples/apps/tickets/` and `research/scenarios/proposals/scripted/tickets-rename-memo/` contain new source, a lock and control plans. The plans belong with runner regression coverage and must stay outside evaluated-agent inputs. Avoid collecting ignored app environment files with the source.
+- Root and agent `AGENTS.md` contain broad existing edits alongside test-command cleanup. Review the pending `docs/agents/` and `research/history/` additions with their owner. The histories carry internal context and need an explicit public-snapshot decision. Preserve the frozen dataset and demo evidence.

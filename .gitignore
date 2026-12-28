@@ -37,7 +37,7 @@ runs/
 *.tar.gz
 *.zip
 migproto.lock
-demo/runs/
+research/snapshots/demo/runs/
 
 # Local issue tracker (docs/agents/issue-tracker.md); not published
 .scratch/

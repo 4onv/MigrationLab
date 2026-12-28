@@ -48,7 +48,7 @@ local machine.
 
 | Part | Job | Code |
 |---|---|---|
-| Scenarios | The change, both app versions and the checks that apply | [Scenario registry](../migproto/definitions/scenarios.py), `patches/` |
+| Scenarios | The change, both app versions and the checks that apply | [Scenario registry](../migproto/definitions/scenarios.py), `research/scenarios/patches/` |
 | Controller | Asks for plans, enforces the budget, feeds failures back | `migproto/agents/loop.py` |
 | Dry run | Tries a plan on a database copy and lists problems | `migproto/dry_run/preflight.py` |
 | Runner | Executes a plan and decides the verdict | [Runner API](../migproto/runner_api.py), [staged execution](../migproto/runner/staged.py) |
@@ -69,7 +69,7 @@ provides its seed, server processes and compatibility checks. Saleor uses the ma
 [scenario registry](../migproto/definitions/scenarios.py) and its own [checks](../migproto/runner/checks.py). Tickets
 uses a distinct staged-only scenario and [check suite](../migproto/apps/tickets/ticket_checks.py). Its runner
 requires the mandatory checks to run. Agent reviews, Gym verification and the independent second
-judge are Saleor paths. See [adapter design and Tickets results](release/v0.1.0/adapters.md).
+judge are Saleor paths. See [adapter design and Tickets results](guides/adapters.md).
 
 ## What a plan looks like
 
@@ -138,7 +138,7 @@ The topology is the thing being compared. The runner, the scenarios and the mode
 - No model acts as leader or picks the winner.
 
 Version 2 is off by default (`MIGPROTO_SWARM_V2=1`). The reasons for its design, and the comparison
-rules, are in [decisions/swarm.md](decisions/swarm.md).
+rules, are in [decisions/swarm.md](../research/decisions/swarm.md).
 
 ## How the runner decides
 
@@ -160,7 +160,7 @@ A plan passes the runner only if every stage completes and no check fails.
 For Saleor, the separate second judge can test the last executed plan with Saleor's own account tests: the old
 version's while both versions run, and the new version's at the end. A plan counts as passed only
 if both judges pass. This judge is independent of the project, but it cannot see lost data or
-writes that fail to reach the other version. See [saleor-judge.md](saleor-judge/README.md).
+writes that fail to reach the other version. See [saleor-judge.md](../research/evaluation/saleor-judge/README.md).
 
 ## Safety limits
 
@@ -181,4 +181,4 @@ writes that fail to reach the other version. See [saleor-judge.md](saleor-judge/
   patterns exercised.
 - **Swarm planners share one model,** so they can share a blind spot.
 - **No design has been shown to be better.** The Qwen pilots are too small to rank designs, and no
-  large reference model has been run. See [results-qwen-pilots.md](research/results-qwen-pilots.md).
+  large reference model has been run. See [results-qwen-pilots.md](../research/results/results-qwen-pilots.md).

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import requests
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import (
     ADMIN_EMAIL,
     ADMIN_PASSWORD,

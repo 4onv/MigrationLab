@@ -27,7 +27,7 @@ The `--tier` option and prerequisite checks come from [tests/conftest.py](../../
 
 - `cpu` means `unit` plus `replay`.
 - **Any skip or xfail fails the run.** Tests declare what they need with a marker. The local tier checker passed all 18 cases, including unexpected skips and simulated missing prerequisites.
-- The full CPU command follows [tiers.md](tiers.md) and names `tests` explicitly. The Windows command lists each selected module.
+- The full CPU command follows [tiers.md](../../guides/tiers.md) and names `tests` explicitly. The Windows command lists each selected module.
 
 The jobs pin the same checkout commit. [actions/checkout commit](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd)
 

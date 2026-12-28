@@ -109,10 +109,10 @@ Open a batch to see:
 **Scoring.** The column is labelled "scored against manual expected verdicts (never shown to
 agents)". The rule is the same as `scripts/brev/score_scenarios.py`'s `target()` (copied into
 `query.expected_target` until that script is on this branch): PASS with any listed PASS
-recommendation when a safe plan exists in `proposals/manual/scenarios/<id>.json`, else
+recommendation when a safe plan exists in `research/scenarios/proposals/manual/scenarios/<id>.json`, else
 FAIL/reject. A run matches when the runner's verdict and `runner_recommendation` for the
 final plan equal that target. Runs named in `INFRA-NOTE` are never scored. `rename-note`
-has no expected file and is not scored. Scripted plans (`proposals/scripted`) are never
+has no expected file and is not scored. Scripted plans (`research/scenarios/proposals/scripted`) are never
 read. Agent-facing code (`memory.retrieval`, the controller) never calls this scoring.
 
 **Infrastructure failures.** Sometimes a run fails because of our setup, for example the
@@ -163,9 +163,9 @@ Saleor. LLM mode from the UI has not been exercised.
 - Failed attempts stay visible next to the final one.
 - Missing information is shown as unknown, never guessed.
 - A pass only covers what was tested: that data, those versions, that machine.
-- Expected answers and reference solutions (`proposals/manual`, `proposals/scripted`,
-  `patches/`) are never shown to agents. The Batches page scores finished runs against
-  `proposals/manual/scenarios/` on the evaluation side only, and labels the column to say
+- Expected answers and reference solutions (`research/scenarios/proposals/manual`, `research/scenarios/proposals/scripted`,
+  `research/scenarios/patches/`) are never shown to agents. The Batches page scores finished runs against
+  `research/scenarios/proposals/manual/scenarios/` on the evaluation side only, and labels the column to say
   so. Scripted plans are never read.
 
 ## For developers

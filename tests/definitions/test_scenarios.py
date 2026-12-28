@@ -102,7 +102,7 @@ def test_rollback_check_and_variant_rules():
 def test_scripted_plans_valid_and_labelled():
     import json
     from pathlib import Path
-    root = Path(__file__).resolve().parents[2] / "proposals"
+    root = Path(__file__).resolve().parents[2] / "research" / "scenarios" / "proposals"
     for label_file in (root / "manual" / "scenarios").glob("*.json"):
         scenario = scenarios.get(label_file.stem)
         labels = json.loads(label_file.read_text(encoding="utf-8"))["plans"]

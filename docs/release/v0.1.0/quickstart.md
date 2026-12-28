@@ -24,7 +24,7 @@ It takes no arguments and stops at the first failure:
 | 2 | `migproto setup` | Starts Postgres and Valkey from [docker-compose.yml](../../../docker-compose.yml), then fetches Saleor and builds its versions and environment in `vendor/` |
 | 3 | Read-only seed check | Stops if a different or incomplete `migproto_seed` database exists |
 | 4 | `migproto baseline --skip-pytest` | Creates the standard test data, or reuses it, and checks the old app |
-| 5 | `migproto agent-loop --proposals scripted` | Runs [plan_v1](../../../proposals/scripted/plan_v1.json), then the revised [plan_v2](../../../proposals/scripted/plan_v2.json) |
+| 5 | `migproto agent-loop --proposals scripted` | Runs [plan_v1](../../../research/scenarios/proposals/scripted/plan_v1.json), then the revised [plan_v2](../../../research/scenarios/proposals/scripted/plan_v2.json) |
 
 The sample is the default `rename-note` scenario: Saleor's `account_user.note` becomes `customer_note`. The first plan should **fail**, because old-app writes after the backfill never reach the new column. The second should **pass**. The script exits 0 only if the loop ends in a pass.
 

@@ -36,8 +36,8 @@ First planned public release. This is a research tool, and its interfaces may ch
 
 These are separate experiments with different models, settings and scoring. Do not compare or combine them. Both used Saleor only, not Tickets.
 
-- **Nemotron 3.5 Lightning, configuration K (October 2026, historical).** `roles` and `single` each matched the project's expected outcomes in 11 of 18 reviews. `roles` used 1,716,848 tokens and `single` 3,200,390, or 46.36% fewer for `roles`. Summed review time was 4.8 h for `roles` and 4.1 h for `single`. These are the project's labels, not results from Saleor's tests. [Record](docs/research/results.md#configuration-k-results-done-0800)
-- **Qwen3.8-27B-FP8, Phase 5 (December 2026, pilot).** Current `solo` settings were compared with a bundle of one fallback and three dry-run probes. Reviews reached the runner in 1 of 4 and 4 of 4 cases, and passed both the project's runner and Saleor's tests in 1 of 4 and 2 of 4. No merge-duplicates review passed, and no recovery from a live deadlock was observed. The pilot does not show that the bundle caused any difference. [Record](docs/decisions/phase5-solo-pilot.md#pilot-results-2026-12-27)
+- **Nemotron 3.5 Lightning, configuration K (October 2026, historical).** `roles` and `single` each matched the project's expected outcomes in 11 of 18 reviews. `roles` used 1,716,848 tokens and `single` 3,200,390, or 46.36% fewer for `roles`. Summed review time was 4.8 h for `roles` and 4.1 h for `single`. These are the project's labels, not results from Saleor's tests. [Record](research/results/results.md#configuration-k-results-done-0800)
+- **Qwen3.8-27B-FP8, Phase 5 (December 2026, pilot).** Current `solo` settings were compared with a bundle of one fallback and three dry-run probes. Reviews reached the runner in 1 of 4 and 4 of 4 cases, and passed both the project's runner and Saleor's tests in 1 of 4 and 2 of 4. No merge-duplicates review passed, and no recovery from a live deadlock was observed. The pilot does not show that the bundle caused any difference. [Record](research/decisions/phase5-solo-pilot.md#pilot-results-2026-12-27)
 
 ### Known limits
 

@@ -45,8 +45,8 @@ Set up once. Tickets gets its own environment from a locked requirements file:
 
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked
-uv venv --python 3.12 apps/tickets/.venv
-uv pip install --python apps/tickets/.venv/bin/python -r apps/tickets/requirements.lock
+uv venv --python 3.12 examples/apps/tickets/.venv
+uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/tickets/requirements.lock
 docker compose up -d --wait db
 ```
 
@@ -55,8 +55,8 @@ Run the staged plan:
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto staged \
   --scenario tickets-rename-memo \
-  --plan proposals/scripted/tickets-rename-memo/staged.json \
-  --tests proposals/scripted/tickets-rename-memo/tester.json \
+  --plan research/scenarios/proposals/scripted/tickets-rename-memo/staged.json \
+  --tests research/scenarios/proposals/scripted/tickets-rename-memo/tester.json \
   --provenance scripted
 ```
 
@@ -114,7 +114,7 @@ Configuration K compared two ways of organizing Nemotron 3.5 Lightning, with 18 
 - `roles` used **46.36% fewer tokens** but more summed review time. The match counts showed no difference (Fisher exact p = 1.0).
 - A match means agreement with labels written in this project, including one case where the right answer is to reject the change. It is not a pass from Saleor's tests.
 
-[Full record](docs/research/results.md#configuration-k-results-done-0800)
+[Full record](research/results/results.md#configuration-k-results-done-0800)
 
 ### 2. Qwen, December 2026 (pilot)
 
@@ -130,7 +130,7 @@ Phase 5 ran `solo`, a single agent, on Qwen3.8-27B-FP8. It compared current sett
 - The pilot is too small, and the settings too bundled, to say that they caused any difference.
 - The lock probe saw one session wait for another and both finish. No recovery from a live deadlock was observed.
 
-[Full record](docs/decisions/phase5-solo-pilot.md#pilot-results-2026-12-27)
+[Full record](research/decisions/phase5-solo-pilot.md#pilot-results-2026-12-27)
 
 ## Limits
 

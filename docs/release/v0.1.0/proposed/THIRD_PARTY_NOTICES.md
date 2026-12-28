@@ -12,11 +12,11 @@ The notice below applies to Saleor-derived material in this repository:
 
 | Path | Material | Status |
 |---|---|---|
-| `patches/` | Diffs containing Saleor source lines, plus experimental changes | Saleor-derived |
+| `research/scenarios/patches/` | Diffs containing Saleor source lines, plus experimental changes | Saleor-derived |
 | `examples/*/agents/search_hits.json` | Recorded search results from Saleor's source | Contains excerpts. Extent not measured |
-| `gym/tasks/migration_review.jsonl` | Task prompts that include Saleor search results | Contains excerpts. Extent not measured |
-| Other files in `examples/`, `dataset/`, `docs/` | Generated SQL, plans, logs and sample rows from Saleor's data command | Open: may contain excerpts |
-| `demo/runs.tar.xz` | Recorded runs | Open: contents not inspected |
+| `research/evaluation/gym/tasks/migration_review.jsonl` | Task prompts that include Saleor search results | Contains excerpts. Extent not measured |
+| Other files in `examples/`, `research/snapshots/dataset/`, `docs/` | Generated SQL, plans, logs and sample rows from Saleor's data command | Open: may contain excerpts |
+| `research/snapshots/demo/runs.tar.xz` | Recorded runs | Open: contents not inspected |
 
 The following text is copied from Saleor's `LICENSE` file:
 
@@ -73,7 +73,7 @@ The full list of 37 packages is in the [release audit](../audit.md#python-depend
 
 | Artifact | Question | Status |
 |---|---|---|
-| `dataset/`, `examples/`, `demo/runs.tar.xz` | Which license covers the data, and which model terms apply to published output? | Open |
+| `research/snapshots/dataset/`, `examples/`, `research/snapshots/demo/runs.tar.xz` | Which license covers the data, and which model terms apply to published output? | Open |
 | `docs/images/`, `docs/demo/` | Where did the images, video, names and logos come from? | Open |
 
 ## Used but not distributed

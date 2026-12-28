@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.dry_run import dry_move_locks, preflight
 
 pytestmark = pytest.mark.seed

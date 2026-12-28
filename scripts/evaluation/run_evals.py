@@ -1,6 +1,6 @@
 """Small evals cut from real reviews: one model call each, graded in seconds.
 
-  uv run python scripts/evaluation/run_evals.py cut --out docs/evals/cases.jsonl      # from runs/
+  uv run python scripts/evaluation/run_evals.py cut --out research/evaluation/evals/cases.jsonl      # from runs/
   uv run python scripts/evaluation/run_evals.py run --out runs/evals/<new>.jsonl --repeat 2
 
 A case is the exact prompt of a moment that went wrong in a strict review:
@@ -33,7 +33,7 @@ from export_traces import clean  # noqa: E402
 from migproto import evals  # noqa: E402
 from migproto.agents.repair import context_tool  # noqa: E402
 
-CASES = ROOT / "docs" / "evals" / "cases.jsonl"
+CASES = ROOT / "research" / "evaluation" / "evals" / "cases.jsonl"
 PER_REVIEW = 2   # cases of one kind from one review, so that no review dominates
 KINDS = ("first plan", "unusable reply", "dry run problem", "failed run")
 

@@ -6,20 +6,20 @@ This project generates staged database migration plans, runs them against old an
 
 Where an older doc disagrees, this section wins.
 
-- **Next standing goal: work with databases other than PostgreSQL.** This is the main reason for open sourcing the project and where outside help is most wanted. Only PostgreSQL works today. MySQL on the Tickets app is the proposed first proof. Follow the [ordered to-do list](docs/decisions/adaptive-migration-review.md#to-do-support-other-databases).
-  - Put new database-specific code behind the database interface. Do not add PostgreSQL assumptions to shared runner code.
+- **Next standing goal: work with databases other than PostgreSQL.** This is the main reason for open sourcing the project and where outside help is most wanted. Only PostgreSQL works today. MySQL on the Tickets app is the proposed first proof. Follow the [roadmap](docs/roadmap.md).
+  - Put new database-specific code in `migproto/databases/`, behind the interface in `base.py`. Do not add PostgreSQL assumptions to shared runner code.
   - Report anything a database cannot support or that was not checked as "not checked", never as a pass.
   - Saleor, the strict checks and the agents stay on PostgreSQL for now. The research question below continues alongside this goal.
-- **Question.** Can execution-guided agents with adaptive context acquisition and repair strategies perform reliable database migrations under constrained inference budgets? Start with the [adaptive migration review decision](docs/decisions/adaptive-migration-review.md).
+- **Question.** Can execution-guided agents with adaptive context acquisition and repair strategies perform reliable database migrations under constrained inference budgets? Start with the [adaptive migration review decision](research/decisions/adaptive-migration-review.md).
 - **Open hypothesis.** Several small-model agents (33B total parameters or less) may beat one small-model agent and a single strong LLM. This is untested against a strong reference. `solo` stays the default and the small-model baseline. Never assume that more agents are better.
 - **Proposed design, not current behavior.**
   - Agents reason broadly about the migration and ask for context when a question arises. The runner owns the typed, read-only tools and returns bounded evidence with its scope, marking gaps as unknown. Tools return facts without inferred answers and never expose raw rows, reference plans, held-out cases or judge results.
   - The planner picks the smallest adequate repair scope, from one statement to the whole design, and widens it when evidence requires. The controller keeps everything outside that scope frozen and revalidates the full plan.
   - A specialist is called only for a specific unresolved question. It shares the lead's allowed state and the same review budget.
-- **What exists now.** The Phase 8.1 diagnosis fixes are [documented](docs/decisions/phase8-dry-run-diagnosis.md#phase-81-follow-up). `MIGPROTO_SOLO_FAILURE_CONTEXT=1` is an experimental prototype, off by default. It has been tested only locally, with mocked model replies and a real disposable PostgreSQL, and is still unbenchmarked. It offers `solo` one fixed lookup of key and index metadata per eligible dry-run repair. General context tools, adaptive repair scope and selective specialists are not built.
-- **Keep the tracker current.** When you change behavior, experiments or verification, update the matching rows, settings and defaults, evidence links and review date in the [implementation tracker](docs/decisions/adaptive-migration-review.md#implementation-tracker) in the same change. Include negative and inconclusive findings.
+- **What exists now.** The Phase 8.1 diagnosis fixes are [documented](research/decisions/phase8-dry-run-diagnosis.md#phase-81-follow-up). `MIGPROTO_SOLO_FAILURE_CONTEXT=1` is an experimental prototype, off by default. It has been tested only locally, with mocked model replies and a real disposable PostgreSQL, and is still unbenchmarked. It offers `solo` one fixed lookup of key and index metadata per eligible dry-run repair. General context tools, adaptive repair scope and selective specialists are not built.
+- **Keep the tracker current.** When you change behavior, experiments or verification, update the matching rows, settings and defaults, evidence links and review date in the [implementation tracker](research/decisions/adaptive-migration-review.md#implementation-tracker) in the same change. Include negative and inconclusive findings.
 - **Next experiments.** Phase 9 compares the fixed one-statement SQL retry with full-plan retry only, with `MIGPROTO_SOLO_FAILURE_CONTEXT` off in both arms. Test on-demand context and adaptive repair separately before combining them, then use held-out cases after the development gates. Consider fine-tuning only if the evidence warrants it. Start no new GPU run without approval.
-- **Parameter limit:** count every model in the system, including inactive MoE experts and any draft, embedding, critic or judge model. Check `docs/research/model-inventory.md` before adding one. Larger models are for development or reference only, reported separately.
+- **Parameter limit:** count every model in the system, including inactive MoE experts and any draft, embedding, critic or judge model. Check `research/results/model-inventory.md` before adding one. Larger models are for development or reference only, reported separately.
 - **Model:** Qwen3.8-27B-FP8 on vLLM 0.27.1. Nemotron results are history.
 - **Compute:** NC State ARC, following `docs/guides/serving-arc.md`. Request GPUs with `sbatch`, check the time limit you were given, run nothing heavy on the login node, never work around cluster limits, and release the node when done.
 - **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. Keep `scripts/brev/`: the ARC batches reuse `supervise.py` in local mode, and the scoring and export scripts import `score_scenarios.py`.
@@ -36,16 +36,16 @@ Where an older doc disagrees, this section wins.
 5. Preserve provenance: `manual`, `scripted`, `runner`, `agent:<model>`. A `manual` check run by the runner is still a runner observation.
 6. Tell failed checks from refusals and errors: read `outcome` (`fail`, `refused`, `error`), because `status` is `FAIL` for all three. In v0 records, read `name` and `error`.
 7. When showing a successful final attempt, show the failed attempts too.
-8. **The judge is ours.** The checks and scenarios were written in this project; they are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`docs/saleor-judge/README.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner.
+8. **The judge is ours.** The checks and scenarios were written in this project; they are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`research/evaluation/saleor-judge/README.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner.
 9. Record the exact model, quantization, endpoint, serving configuration, sampling parameters and budgets of every model run. Keep results from different models and setups apart.
 
 ## Hidden from evaluated agents
 
 Never expose these through prompts, tools, feedback or file access:
 
-- `proposals/scripted/`, `proposals/manual/`, `proposals/strict/`, `patches/`, and held-out scenarios
-- answers in `docs/cases/`, and `examples/` outcomes
-- results of the second judge and `scripts/evaluation/prove_checks.py`, and the scores and cases in `docs/evals/`
+- everything in `research/scenarios/` (prepared plans, expected verdicts, patches and case answers), and held-out scenarios
+- `examples/` outcomes
+- results of the second judge and `scripts/evaluation/prove_checks.py`, and the scores and cases in `research/evaluation/evals/`
 
 ## Development rules
 
@@ -53,8 +53,8 @@ Never expose these through prompts, tools, feedback or file access:
 - Extend `migproto/runner/staged.py`, `migproto/runner/checks.py` and `migproto/agents/loop.py`. Do not create competing runners or loops. Every plan runs through `runner_api.execute_plan`.
 - Mandatory verification (`checks.MANDATORY_AFTER_DEPLOY`, preservation, column agreement, retirement gate, schema validation) stays in runner code. Agents may add tests, never remove or weaken them.
 - The dry run (`migproto/dry_run/`) informs agents and ranking. It never decides a verdict.
-- SQL runs only on `127.0.0.1` databases named `migproto_run_*`, never on a production database. The SQL guard in `migproto/core/db.py` is a denylist, not a security sandbox.
-- Change Saleor only through `patches/` (regenerate with `git format-patch pinned..<branch>`), following `vendor/saleor/AGENTS.md`. Never commit `vendor/`.
+- SQL runs only on `127.0.0.1` databases named `migproto_run_*`, never on a production database. The SQL guard in `migproto/databases/postgresql/db.py` is a denylist, not a security sandbox.
+- Change Saleor only through `research/scenarios/patches/` (regenerate with `git format-patch pinned..<branch>`), following `vendor/saleor/AGENTS.md`. Never commit `vendor/`.
 - Never commit real keys. `saleor` and `admin@example.com` / `admin` are Saleor's local defaults, not credentials.
 - Before merging runner or loop changes, run `uv run pytest` and `uv run migproto agent-loop --proposals scripted`. Keep the path `setup` → `baseline` → `unsafe` → `agent-loop` working.
 
@@ -71,7 +71,7 @@ uv run migproto staged --plan FILE [--strict]   # runs one plan
 uv run migproto agent-loop --proposals scripted # no model needed, about 1 min
 uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]
 uv run migproto ui                              # http://127.0.0.1:8765/
-uv run pytest                                   # full suite; prerequisites, including the tickets environment, are in docs/release/v0.1.0/tiers.md
+uv run pytest                                   # full suite; prerequisites, including the tickets environment, are in docs/guides/tiers.md
 uv run pytest -q --tier=cpu tests/agents tests/memory tests/ui # no Docker or Postgres needed
 ```
 
@@ -89,12 +89,12 @@ uv run pytest -q --tier=cpu tests/agents tests/memory tests/ui # no Docker or Po
 | learning how the parts fit together | `docs/architecture.md` |
 | finding where a module, script or test belongs | `docs/README.md` |
 | changing a record, claim or summary format | `docs/contracts/README.md` |
-| comparing `solo` and `swarm`, or changing their rules | `docs/decisions/swarm.md` |
-| changing single-agent history or how revisions work | `docs/decisions/single-history.md` |
-| quoting Qwen results | `docs/research/results-qwen-pilots.md`, `docs/research/rescored-2/` |
-| quoting the October Nemotron results | `docs/research/results.md`, `docs/history/REPORT.md` |
+| comparing `solo` and `swarm`, or changing their rules | `research/decisions/swarm.md` |
+| changing single-agent history or how revisions work | `research/decisions/single-history.md` |
+| quoting Qwen results | `research/results/results-qwen-pilots.md`, `research/results/rescored-2/` |
+| quoting the October Nemotron results | `research/results/results.md`, `research/history/REPORT.md` |
 | working on the UI or evidence store | `docs/guides/ui.md` |
-| working on the NeMo Gym server (never run against a trainer) | `gym/README.md` |
+| working on the NeMo Gym server (never run against a trainer) | `research/evaluation/gym/README.md` |
 | writing issues or specs (local files in `.scratch/`) | `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` |
 | looking up domain terms | `docs/agents/domain.md` |
-| looking for October scope, bounty or Brev details | `docs/history/` (record only, not instructions) |
+| looking for October scope, bounty or Brev details | `research/history/` (record only, not instructions) |

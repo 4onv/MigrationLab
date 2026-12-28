@@ -44,8 +44,8 @@ def world(tmp_path, monkeypatch):
     """A fake repository with committed snapshots and one valid run."""
     repo = tmp_path / "repo"
     put(repo / "examples/old/manifest.json", "old example")
-    put(repo / "dataset/reviews/reviews.jsonl", "old dataset")
-    put(repo / "demo/runs.tar.xz", "old archive")
+    put(repo / "research/snapshots/dataset/reviews/reviews.jsonl", "old dataset")
+    put(repo / "research/snapshots/demo/runs.tar.xz", "old archive")
     run = repo / "runs" / RUN
     put(run / "summary.json", {
         "run_id": RUN, "verdict": "PASS", "model": export_dataset.MODEL, "checks_total": 3,
@@ -226,7 +226,7 @@ def test_example_name_stays_a_new_child_of_examples(name, world):
 
 
 @pytest.mark.parametrize("kind", ["demo", "dataset"])
-@pytest.mark.parametrize("rel", ["dataset", "dataset/new", "demo/runs", "examples/new",
+@pytest.mark.parametrize("rel", ["research", "research/snapshots/dataset/new", "research/snapshots/demo/runs", "examples/new",
                                  "runs/new", ".", "../repo/new", "missing/new"])
 def test_protected_targets(kind, rel, world):
     refused(kind, world, Path(f"{world}/{rel}"))
@@ -235,7 +235,7 @@ def test_protected_targets(kind, rel, world):
 @pytest.mark.parametrize("kind", ["demo", "dataset"])
 def test_symlinked_parent_into_a_snapshot(kind, world):
     link = world.parent / "link"
-    link.symlink_to(world / "dataset", target_is_directory=True)
+    link.symlink_to(world / "research/snapshots/dataset", target_is_directory=True)
     refused(kind, world, link / "new")
 
 

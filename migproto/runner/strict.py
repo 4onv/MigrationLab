@@ -1,4 +1,4 @@
-"""Strict checks: the rename case (rules and answers in docs/cases/rename-note.md), and the parts
+"""Strict checks: the rename case (rules and answers in research/scenarios/cases/rename-note.md), and the parts
 that other cases share (strict_move.py).
 
 The runner (`strict=True` in staged.py) calls the observer below around every stage. It is off by default,
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import psycopg
 from psycopg import sql as pgsql
 
-from ..core import db
+from ..databases.postgresql import db
 from ..core.config import ADMIN_EMAIL
 from .traffic import Traffic
 

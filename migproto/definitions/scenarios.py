@@ -2,7 +2,7 @@
 
 A scenario names the schema change under review, the new application versions that implement
 it, and the runner-side checks that decide pass/fail. Each new version is a git worktree built
-from `patches/<version>/` (see setup_env.ensure_worktrees):
+from `research/scenarios/patches/<version>/` (see setup_env.ensure_worktrees):
 
 - `apply` variant: the naive Django change; deploying it runs its migration's real SQL.
 - `state_only` variant: same code, migration wrapped in SeparateDatabaseAndState so the plan's
@@ -10,8 +10,8 @@ from `patches/<version>/` (see setup_env.ensure_worktrees):
 
 `rename-note` is the original User.note -> customer_note scenario; its checks keep their
 original, rename-specific form (`rename_hooks`) so existing results do not change.
-Scripted plans live in proposals/scripted/<id>/ and expected verdicts in
-proposals/manual/scenarios/<id>.json; neither may be shown to evaluated agents.
+Scripted plans live in research/scenarios/proposals/scripted/<id>/ and expected verdicts in
+research/scenarios/proposals/manual/scenarios/<id>.json; neither may be shown to evaluated agents.
 """
 
 import re
@@ -29,7 +29,7 @@ _IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 @dataclass(frozen=True)
 class Variant:
-    version: str      # worktree key; patches/<version>/ holds its patch series
+    version: str      # worktree key; research/scenarios/patches/<version>/ holds its patch series
     migration: str    # Django migration name in APP_LABEL
 
 

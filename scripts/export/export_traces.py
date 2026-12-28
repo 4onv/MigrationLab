@@ -28,7 +28,7 @@ import requests  # noqa: E402
 
 from migproto import evals  # noqa: E402
 
-NOTES = ROOT / "docs" / "evals" / "not-counted.json"
+NOTES = ROOT / "research" / "evaluation" / "evals" / "not-counted.json"
 PAGE = ROOT / "scripts" / "export" / "traces_page.html"
 LIMIT = 3_000_000   # bytes per request
 

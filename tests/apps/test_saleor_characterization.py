@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from gym.migration_review import tasks
+from migration_review import tasks
 from migproto.agents.prompts import facts, roles
 from migproto.agents.prompts.request import (
     load_review_request,

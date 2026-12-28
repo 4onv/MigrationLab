@@ -2,7 +2,7 @@
 
 import re
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import PORTS, ROOT, SEED_DB
 from ...core.runlog import MANUAL, RunLog
 from . import scope, seed

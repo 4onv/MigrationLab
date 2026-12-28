@@ -11,7 +11,7 @@ Usage (one --pair per frozen draft; write - for a review that has no run folder)
 --cells holds the driver's cell folders. Every review needs its live replay.json from there.
 
 Prints a JSON report. Exit code: 0 advance, 1 do not advance, 2 blocked or bad arguments.
-The rule is preregistered in docs/decisions/phase9-fixed-draft-pairs.md. Unknown stays null, and any
+The rule is preregistered in research/decisions/phase9-fixed-draft-pairs.md. Unknown stays null, and any
 missing or contradictory evidence blocks the decision. Evaluation side only: never show the
 output to agents. It never decides a runner verdict.
 """
@@ -531,7 +531,7 @@ def check_mapping(pairs: list[tuple[Path, Path | None, Path | None]]) -> None:
 def report(pairs: list[tuple[Path, Path | None, Path | None]], saleor: dict, cells: Path) -> dict:
     check_mapping(pairs)
     scored = [score_pair(load_source(s), a, b, saleor, cells) for s, a, b in pairs]
-    return {"protocol": "docs/decisions/phase9-fixed-draft-pairs.md", **decide(scored),
+    return {"protocol": "research/decisions/phase9-fixed-draft-pairs.md", **decide(scored),
             "notes": notes(scored), "pairs": scored}
 
 

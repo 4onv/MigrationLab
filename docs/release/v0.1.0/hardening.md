@@ -68,7 +68,7 @@ See [secret scanning](https://docs.github.com/en/code-security/secret-scanning/i
 | Check which features this repository's visibility and plan allow | Pending | |
 | Enable secret scanning alerts and repository push protection where available | Pending | |
 | Confirm who receives alerts, and that they arrive | Pending | |
-| Scan the working files, full Git history, `examples/`, `dataset/` and the **unpacked** contents of `demo/runs.tar.xz` before publication. Record the tool, patterns, findings and anything not scanned | Pending | |
+| Scan the working files, full Git history, `examples/`, `research/snapshots/dataset/` and the **unpacked** contents of `research/snapshots/demo/runs.tar.xz` before publication. Record the tool, patterns, findings and anything not scanned | Pending | |
 
 **Limits.** Scanning mainly finds known token formats. It can miss passwords, custom keys, encoded values, compressed files, images and personal data. Push protection covers fewer patterns than scanning and can be bypassed. A clean result means "nothing matched", not "no secrets".
 
@@ -108,8 +108,8 @@ If a real secret turns up:
 |---|---|---|
 | **Distribution review.** Build the source archive and wheel, list their contents and check each file is meant to ship. The wheel is configured to package only `migproto`; the source archive has no include list, so inspect it closely. Also review GitHub's automatic source archives, which contain the tracked files | Pending | |
 | **Notices.** Confirm what Saleor, dependencies, container images, recorded model output and media require. Use the output of `scripts/release/inventory.py` as input, not as a legal conclusion | Pending | |
-| **Patches.** `patches/` holds changes derived from Saleor, and all 35 files have a `From:` author header. Confirm attribution, and decide whether those names and emails may be published | Pending | |
-| **Historical outputs.** Review `examples/`, `dataset/`, `demo/` and recorded results for private data. Keep them labeled as historical, with their failed attempts, and do not alter results to tidy them. Any redaction must be noted | Pending | |
+| **Patches.** `research/scenarios/patches/` holds changes derived from Saleor, and all 35 files have a `From:` author header. Confirm attribution, and decide whether those names and emails may be published | Pending | |
+| **Historical outputs.** Review `examples/`, `research/snapshots/dataset/`, `research/snapshots/demo/` and recorded results for private data. Keep them labeled as historical, with their failed attempts, and do not alter results to tidy them. Any redaction must be noted | Pending | |
 | **Local details.** Remove usernames, home directory paths, hostnames, cluster account details and private endpoints from release files | Pending | |
 | **Untracked and ignored files.** Confirm `.env`, `runs/`, `vendor/`, local databases and editor or agent folders are absent. Stage files by name | Pending | |
 | **No live infrastructure.** The release includes no hosted service, shared database, runner, model endpoint or cluster access. Examples use `127.0.0.1` | Pending | |

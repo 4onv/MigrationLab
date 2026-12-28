@@ -39,7 +39,7 @@ def test_tickets_scenario_uses_a_separate_staged_catalogue():
 
 
 def test_tickets_is_refused_by_agent_gym_and_saleor_judge():
-    from gym.migration_review import scoring, tasks
+    from migration_review import scoring, tasks
 
     with pytest.raises(ValueError, match="review request scenario"):
         request.load_review_request(None, "scripted", scenario=TICKETS)

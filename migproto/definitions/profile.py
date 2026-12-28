@@ -11,7 +11,7 @@ The profile is taken on a throwaway clone of the seed template with the scenario
 
 from psycopg import sql as pgsql
 
-from ..core import db
+from ..databases.postgresql import db
 from . import scenarios
 
 # Change keys that may name an existing column (new_column / new_attribute / new_table do not

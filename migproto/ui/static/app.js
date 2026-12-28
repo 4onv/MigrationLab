@@ -674,7 +674,7 @@ async function pageMetrics(id) {
       <pre>${esc(JSON.stringify(r.start_states, null, 2))}</pre></details>` : ""}
     ${calls ? `<details><summary>Per call</summary><div class="table-wrap"><table>
       <tr><th>role</th><th>seconds</th><th>tokens</th></tr>${calls}</table></div></details>` : ""}
-    <h2>NeMo Gym</h2><p class="muted">Not connected (no gym/results/ yet).</p>`;
+    <h2>NeMo Gym</h2><p class="muted">Not connected (no research/evaluation/gym/results/ yet).</p>`;
 }
 
 async function pageEvidence(oid) {

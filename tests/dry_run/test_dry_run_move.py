@@ -12,7 +12,7 @@ from test_strict import needs_db
 from test_strict_move import GOOD, SQL, changed
 
 pytestmark = needs_db
-FOLDER = Path(__file__).resolve().parents[2] / "proposals/strict/move-columns"
+FOLDER = Path(__file__).resolve().parents[2] / "research/scenarios/proposals/strict/move-columns"
 
 
 @pytest.fixture

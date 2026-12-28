@@ -1,4 +1,4 @@
-"""Print docs/research/results.md rows for a Brev batch, read only from saved run directories.
+"""Print research/results/results.md rows for a Brev batch, read only from saved run directories.
 
 Usage: uv run python scripts/brev/summarize.py runs/brev-batch-<ts> [more batch dirs]
 

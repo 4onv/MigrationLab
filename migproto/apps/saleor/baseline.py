@@ -4,7 +4,7 @@ import re
 import subprocess
 import time
 
-from ...core import db
+from ...databases.postgresql import db
 from . import olist, scope, seed
 from ...core.config import (OLIST_PREPARED_DIR, PORTS, SEED_CUSTOMERS, SEED_DB, SEED_EMAIL_DOMAIN,
                             VENV_PY, WORKTREES)

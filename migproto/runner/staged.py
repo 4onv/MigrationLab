@@ -11,10 +11,12 @@ import time
 from contextlib import ExitStack, nullcontext
 
 from ..apps.saleor import scope
-from ..core import db
+from ..databases.postgresql import db
 from ..definitions import merge_state, plans, scenarios
 from . import checks, strict as strict_checks
-from .adapters import DatabaseAdapter, DjangoMigrationEngine, MigrationEngine, PostgresAdapter
+from ..databases.base import DatabaseAdapter
+from ..databases.postgresql.adapter import PostgresAdapter
+from .migration_engine import DjangoMigrationEngine, MigrationEngine
 from ..core.config import PORTS, SEED_DB
 from ..core.runlog import MANUAL, SCOPE_KEYS, RunLog
 from ..apps.saleor.saleor_app import AppServer, manage, port_open
@@ -339,7 +341,7 @@ def _run(log: RunLog, plan: dict, tests: dict | None, provenance: str, keep_db: 
          scenario: scenarios.Scenario | str | None, strict: bool, rows: int,
          seed: int, database: DatabaseAdapter, migrations: MigrationEngine | None,
          app_id: str | None) -> dict:
-    """`strict` adds the checks of the scenario's page in docs/cases/ (see strict.for_scenario). With `rows` the
+    """`strict` adds the checks of the scenario's page in research/scenarios/cases/ (see strict.for_scenario). With `rows` the
     table also gets that many synthetic customers, and scripted requests run during the plan.
     `seed` varies those customers' notes and the requests."""
     sc = scenario if isinstance(scenario, scenarios.Scenario) else None

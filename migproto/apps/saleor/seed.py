@@ -2,7 +2,7 @@
 
 import random
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import SEED_CUSTOMERS, SEED_EMAIL_DOMAIN
 
 SPECIAL_NOTES = [

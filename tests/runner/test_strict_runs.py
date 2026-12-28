@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.runner import staged, strict, traffic
 from migproto.core.config import ADMIN_EMAIL
 from migproto.core.runlog import RunLog
@@ -21,7 +21,7 @@ from test_strict import ADD, COPY, STALE_COPY, needs_db
 
 pytestmark = needs_db
 ROOT = Path(__file__).resolve().parents[2]
-GOOD = json.loads((ROOT / "proposals/scripted/plan_v2.json").read_text())
+GOOD = json.loads((ROOT / "research/scenarios/proposals/scripted/plan_v2.json").read_text())
 
 
 class SqlApp:

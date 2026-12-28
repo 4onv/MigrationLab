@@ -11,7 +11,7 @@ from migproto.dry_run import preflight
 from test_strict import needs_db
 
 pytestmark = needs_db
-STRICT = Path(__file__).resolve().parents[2] / "proposals/strict"
+STRICT = Path(__file__).resolve().parents[2] / "research/scenarios/proposals/strict"
 
 
 @pytest.fixture

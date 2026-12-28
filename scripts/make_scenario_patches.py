@@ -7,9 +7,9 @@ Run inside the runner environment (Linux/WSL) from the repo root after `migproto
 
 For every scenario variant it creates a throwaway worktree of the pinned Saleor commit, applies
 exact text edits (each must match exactly once), writes the Django migration, commits, and
-exports `git format-patch pinned..HEAD` into patches/<scenario>/<variant>/. These are manual,
+exports `git format-patch pinned..HEAD` into research/scenarios/patches/<scenario>/<variant>/. These are manual,
 intentionally introduced experiments, not upstream Saleor changes. The rename-note patches
-(patches/new-unsafe, patches/new-staged) are not touched.
+(research/scenarios/patches/new-unsafe, research/scenarios/patches/new-staged) are not touched.
 """
 
 import shutil
@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path.cwd()
 SALEOR = ROOT / "vendor" / "saleor"
-PATCHES = ROOT / "patches"
+PATCHES = ROOT / "research" / "scenarios" / "patches"
 DEP = '("account", "0106_merge_20260807_0748")'
 
 MODELS = "saleor/account/models.py"

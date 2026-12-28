@@ -1,6 +1,6 @@
 # Shared Contracts
 
-Contract owner and coordinator: **Harsha** (Owner 1). Other owners propose changes in their handoff notes (see `docs/history/team/README.md`). Nobody changes a contract shape unilaterally.
+Contract owner and coordinator: **Harsha** (Owner 1). Other owners propose changes in their handoff notes (see `research/history/team/README.md`). Nobody changes a contract shape unilaterally.
 
 ## Versions
 
@@ -24,7 +24,7 @@ Every v1 record carries `"contract_version": "migproto.contracts/v1"`.
 | `claim_id` | `<attempt_id>/<role>/<k>` | proposed | agents |
 | `app_version` | `old`, `new-staged`, `new-unsafe` plus pinned commit and patch set, see below | partial | `migproto/core/config.py::WORKTREES`, `setup` run `worktree` events |
 
-`app_version` note: `git am` re-creates the experimental commits, so their hashes differ between machines. Identify new versions by worktree name plus the SHA-256 of the files in `patches/<version>/`. The old version is `old@0c0e2697cc72aa999f7786ae8aeda7665bd4285f`. Inside check steps, `"app": "old"` means the old version and `"app": "new"` means `new-staged` (for `staged`/`agent-loop`) or `new-unsafe` (for `unsafe`).
+`app_version` note: `git am` re-creates the experimental commits, so their hashes differ between machines. Identify new versions by worktree name plus the SHA-256 of the files in `research/scenarios/patches/<version>/`. The old version is `old@0c0e2697cc72aa999f7786ae8aeda7665bd4285f`. Inside check steps, `"app": "old"` means the old version and `"app": "new"` means `new-staged` (for `staged`/`agent-loop`) or `new-unsafe` (for `unsafe`).
 
 ## v0 derivation rules (official, deterministic)
 
@@ -86,7 +86,7 @@ flowchart LR
 | | |
 |---|---|
 | Status | **exists**, validated by `migproto/definitions/plans.py::validate_plan` (unknown keys rejected) |
-| Producer | planner role (`migproto/agents/prompts/roles.py::plan`) or scripted file (`proposals/scripted/plan_v*.json`) |
+| Producer | planner role (`migproto/agents/prompts/roles.py::plan`) or scripted file (`research/scenarios/proposals/scripted/plan_v*.json`) |
 | Consumer | runner (`staged.py::run`) |
 
 Allowed keys: `plan_id`, `summary`, `write_consistency`, `revision_notes`, `provenance`, `stages[]`. Stage keys: `id`, `kind` (`sql` / `deploy_new` / `retire_old`), `phase` (`expand` / `backfill` / `contract`, sql only), `description`, `sql[]`, `repeat_until_zero_rows`. Exactly one `deploy_new` and one `retire_old`, at least one `expand` and one `contract` sql stage. Real example (live run, attempt 2, SQL abbreviated, from `examples/live-ordering-revision/plan-a2-a2-rename-note-002.json`):
@@ -118,7 +118,7 @@ Tester proposal (also exists, `plans.py::validate_tests`): `{"checks": [catalogu
 | Status | **implicit**. Today a Python call `staged.run(log, plan, tests, provenance)` (the CLI `staged` command wraps it) |
 | Producer | controller |
 | Consumer | runner |
-| Owner | Harsha (stable interface is task 2 in `docs/history/team/01-runner.md`) |
+| Owner | Harsha (stable interface is task 2 in `research/history/team/01-runner.md`) |
 
 ```json
 {

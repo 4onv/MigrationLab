@@ -47,7 +47,7 @@ import time
 
 from psycopg import sql as pgsql
 
-from ..core import db
+from ..databases.postgresql import db
 from ..definitions import merge_data, merge_state, plans, scenarios
 from ..runner import strict, strict_merge
 from . import dry_diagnose, dry_move_locks, dry_race, failure_context

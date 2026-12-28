@@ -24,7 +24,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import RUN_DB_PREFIX, RUNS, VENV_PY, WORKTREES
 from ...definitions import plans, scenarios
 from .saleor_app import saleor_env

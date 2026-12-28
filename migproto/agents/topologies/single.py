@@ -5,7 +5,7 @@ resending the whole conversation mostly repeats itself (on Lightning about 250k 
 tokens were prompt tokens). `Memory` keeps the system prompt, the investigator exchange, the
 most recent plan exchange and the most recent runner-evidence exchange in full, and replaces
 every other earlier exchange with a short deterministic note built from runner results by
-the controller (never written by a model). See docs/decisions/single-history.md.
+the controller (never written by a model). See research/decisions/single-history.md.
 """
 
 SYSTEM = """You are the sole agent in a database-migration review. Across a sequence of

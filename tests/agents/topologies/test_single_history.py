@@ -1,4 +1,4 @@
-"""Single-agent memory compaction (docs/decisions/single-history.md)."""
+"""Single-agent memory compaction (research/decisions/single-history.md)."""
 
 import json
 

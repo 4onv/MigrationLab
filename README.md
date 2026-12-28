@@ -40,7 +40,7 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 | Strict checks with background traffic | No | Rename, move-columns and merge-duplicates only |
 | Second judge | None | Saleor's own tests, run separately |
 
-No other application, framework or database is supported.
+No other application, framework or database is supported yet. **Our next goal is to support databases other than PostgreSQL, and we want help with it.** See the [roadmap](docs/roadmap.md).
 
 ## How to contribute
 
@@ -58,14 +58,14 @@ The runner works on a disposable database and checks reads, writes and data acro
 
 ## Results so far
 
-We study whether agents can use execution results to decide what context to ask for and how much of a migration plan to repair under a limited inference budget. One open hypothesis is that several agents using models totaling at most 33B parameters can outperform both one small-model agent and one strong model. No strong reference model has been run yet. See the [research plan](docs/decisions/adaptive-migration-review.md#research-question).
+We study whether agents can use execution results to decide what context to ask for and how much of a migration plan to repair under a limited inference budget. One open hypothesis is that several agents using models totaling at most 33B parameters can outperform both one small-model agent and one strong model. No strong reference model has been run yet. See the [research plan](research/decisions/adaptive-migration-review.md#research-question).
 
 With Qwen3.8-27B on Saleor in December 2026, counting a plan as passed only if both the runner and Saleor's tests passed it:
 
 - **Two easier cases:** one agent and a six-planner swarm each passed 5 of 5 reviews per case. The swarm used about 7 times the tokens.
 - **Merging duplicate customers:** 0 of 25 counted reviews passed.
 
-These samples are small and show no advantage for several agents. Read the [full trials](docs/decisions/swarm.md) and the [latest pilot](docs/decisions/phase5-solo-pilot.md). Earlier [Nemotron results](docs/history/nemotron-overview.md) used different settings and are not comparable.
+These samples are small and show no advantage for several agents. Read the [full trials](research/decisions/swarm.md) and the [latest pilot](research/decisions/phase5-solo-pilot.md). Earlier [Nemotron results](research/history/nemotron-overview.md) used different settings and are not comparable.
 
 ## Limits
 
@@ -78,8 +78,9 @@ These samples are small and show no advantage for several agents. Read the [full
 | To | Read |
 |---|---|
 | Run plans, tests or a model | [Running guide](docs/guides/running.md) |
+| See what comes next | [Roadmap](docs/roadmap.md) |
 | Follow one review from failure to repair | [Walkthrough](docs/guides/walkthrough.md) |
 | Find anything else, or see where files belong | [Documentation index](docs/README.md) |
 | Change the code | [Maintainer and agent rules](AGENTS.md) |
 
-The license decision is pending. See the [publication decisions](docs/decisions/publication.md).
+The license decision is pending. See the [publication decisions](docs/release/publication.md).

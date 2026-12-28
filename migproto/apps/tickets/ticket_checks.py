@@ -10,7 +10,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.runlog import MANUAL, RunLog
 from ...definitions import plans
 

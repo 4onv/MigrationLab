@@ -91,7 +91,7 @@ A new or changed check also needs a known bad plan that it catches and a valid p
 Saleor plans have two judges:
 
 1. **This project's runner** executes the plan and checks reads, writes and data across both versions. We wrote these checks, so they are not independent.
-2. **[Saleor's own tests](docs/saleor-judge/README.md)** run afterward. They are independent, but they can miss data loss.
+2. **[Saleor's own tests](research/evaluation/saleor-judge/README.md)** run afterward. They are independent, but they can miss data loss.
 
 A Saleor plan counts as passed only if **both** pass. Report the two results separately, and write "not run" if one was not run. A missing result is not a pass, and replaying a recorded run is not a new result.
 
@@ -120,7 +120,7 @@ Agents under evaluation must never see expected answers. Do not add reference pl
 3. List the commands you ran, their results, and what you did not run.
 4. Stage files by name, so local files do not slip in. Never commit `vendor/`, `runs/` or `.env`.
 
-Changes to Saleor go through `patches/`, not `vendor/`. [AGENTS.md](AGENTS.md) has the full development rules, which also apply to work done with coding agents. You are responsible for anything you submit, however it was written.
+Changes to Saleor go through `research/scenarios/patches/`, not `vendor/`. [AGENTS.md](AGENTS.md) has the full development rules, which also apply to work done with coding agents. You are responsible for anything you submit, however it was written.
 
 This is a small project and does not promise response times.
 

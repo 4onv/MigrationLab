@@ -4,7 +4,7 @@ Phase 1, 2026-12-27. Read-only inspection at `b1747e9` plus uncommitted local wo
 
 Licenses below are what each package or file declares. This document draws no legal conclusions. "Unknown" means not established here.
 
-**Not covered:** secrets (a separate Gitleaks process), Git history, the contents of `demo/runs.tar.xz`, images and video, and GitHub-side settings. No tests, builds, Docker or network calls were run.
+**Not covered:** secrets (a separate Gitleaks process), Git history, the contents of `research/snapshots/demo/runs.tar.xz`, images and video, and GitHub-side settings. No tests, builds, Docker or network calls were run.
 
 ## Decide first
 
@@ -13,7 +13,7 @@ Licenses below are what each package or file declares. This document draws no le
 | 1 | There is no root license, notice file or license metadata. MIT is **proposed** for original code, not adopted | Harsha's choice, and confirmation of past contributors' rights |
 | 2 | `pglast` 8.6, a **direct runtime** dependency, declares **GPL-3.0-or-later** and lists no license file in its metadata | Qualified review of how it fits the MIT proposal, or replace or isolate it, before choosing a license |
 | 3 | `psycopg` and `psycopg-binary` 3.3.6 declare LGPL-3.0-only. `certifi` declares MPL-2.0 | Manual review, including what the binary wheel bundles |
-| 4 | Saleor (BSD-3-Clause) code appears in `patches/`, with no Saleor notice in the tracked tree. Recorded runs also hold source search results | Add the notice and state which files it covers |
+| 4 | Saleor (BSD-3-Clause) code appears in `research/scenarios/patches/`, with no Saleor notice in the tracked tree. Recorded runs also hold source search results | Add the notice and state which files it covers |
 | 5 | All 35 patch files carry an author email header, and 9 also have a co-author or sign-off trailer | Keep, or regenerate with a neutral identity. Git history needs its own review |
 | 6 | A clean checkout of the commit differs from this working tree | Choose the exact release snapshot |
 
@@ -82,11 +82,11 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | Saleor's own dependencies | Saleor's lock at that commit | Not inventoried | Installed locally into `vendor/venv`. Review separately if ever redistributed |
 | Postgres image | `postgres:15-alpine`, `docker-compose.yml:5` | Unknown here | Mutable tag, no digest |
 | Valkey image | `valkey:8.1-alpine`, `docker-compose.yml:20` | Unknown here | Mutable tag, no digest |
-| `nemo-gym[dev]` | 0.7.0 per `gym/README.md:11`. `requirements.txt` uses an unpinned relative path | Unknown here | Not in the runner venv. The README says it needs Python >= 3.13.14, while `migproto` needs 3.12 |
+| `nemo-gym[dev]` | 0.7.0 per `research/evaluation/gym/README.md:11`. `requirements.txt` uses an unpinned relative path | Unknown here | Not in the runner venv. The README says it needs Python >= 3.13.14, while `migproto` needs 3.12 |
 | vLLM | 0.27.1, `scripts/brev/serve_lightning.sh:14`, `scripts/arc/serve_qwen.sh:46` | Unknown here | Serving only, separate environment |
 | NVIDIA CUDA compiler packages | 13.0.88.*, `scripts/brev/serve_lightning.sh:33-34` | Unknown here | Historical Brev script |
 | `uv` | Unpinned, `render.yaml:10`. `scripts/brev/serve_lightning.sh:23` pipes a remote installer to a shell | Unknown here | |
-| Qwen3.8-27B-FP8, Nemotron 3.5 Lightning | Revisions pinned in `docs/research/model-inventory.md:9,18` | Unknown here | Weights not committed. Check terms covering published outputs |
+| Qwen3.8-27B-FP8, Nemotron 3.5 Lightning | Revisions pinned in `research/results/model-inventory.md:9,18` | Unknown here | Weights not committed. Check terms covering published outputs |
 | Olist dataset | User download, `migproto/apps/saleor/olist.py:3-4` | CC BY-NC-SA 4.0, as the code states | Not committed. The test fixture says it is hand-written synthetic text (`tests/apps/test_olist.py:1-2`) |
 
 ## JavaScript, CI, Docker and desktop
@@ -97,11 +97,11 @@ uv run --offline --no-sync python scripts/release/inventory.py
 | JS assets | The UI is plain HTML, CSS and JS served locally. No CDN URL, `@import`, `@font-face` or library license header was found in first-party web files |
 | Unused script | `migproto/ui/static/reactive-jquery.js` expects jQuery and Bootstrap (lines 1, 49-72). No page loads it or them, and nothing references it |
 | Demo renderer | `scripts/demo/render.mjs` uses Node built-ins, Google Chrome and ffmpeg with libx264. No npm packages. The tools are not versioned or redistributed |
-| Previews | Three tracked HTML files in `docs/history/ui-preview/`. No other tracked text file refers to them |
+| Previews | Three tracked HTML files in `research/history/ui-preview/`. No other tracked text file refers to them |
 | CI | **None.** The repository has no `.github/workflows/`. Local `.github/modernize/` holds an editor tool's runtime hooks, including telemetry scripts. It is untracked and ignored by its own nested `.gitignore` |
 | Docker | One Compose file with two loopback-only services and local default credentials. No Dockerfile or application image |
 | Desktop | No desktop app. `migproto/apps/saleor/setup_env.py:31` tries to start the `docker-desktop` user service when Docker is down, which will not suit Docker Engine users |
-| Hosting | `render.yaml` serves a public read-only replay from `examples/` and `demo/runs.tar.xz` |
+| Hosting | `render.yaml` serves a public read-only replay from `examples/` and `research/snapshots/demo/runs.tar.xz` |
 
 ## Data, recorded output and notices
 
@@ -109,11 +109,11 @@ Do not edit or regenerate published data. Each row needs a redistribution decisi
 
 | Material | Question |
 |---|---|
-| `dataset/` | No data license is stated. It holds seed rows, scenarios, 226 reviews and 213 model-written plans. The seed includes 45 users from Saleor's sample-data command |
-| `demo/runs.tar.xz` | Contents not inspected. The exporter copies agent JSON and strips home paths (`scripts/export/export_demo_runs.py:10-16`). Check for Saleor excerpts, and confirm the counts: `README.md:266` says 226 reviews, `README.md:286` says 227 |
+| `research/snapshots/dataset/` | No data license is stated. It holds seed rows, scenarios, 226 reviews and 213 model-written plans. The seed includes 45 users from Saleor's sample-data command |
+| `research/snapshots/demo/runs.tar.xz` | Contents not inspected. The exporter copies agent JSON and strips home paths (`scripts/export/export_demo_runs.py:10-16`). Check for Saleor excerpts, and confirm the counts: `README.md:266` says 226 reviews, `README.md:286` says 227 |
 | `examples/` | Contains recorded model output, and source search results in `examples/*/agents/search_hits.json` |
-| `patches/` | Diffs against Saleor files. Needs Saleor's notice, separate from the license for original code |
-| `gym/tasks/migration_review.jsonl` | Task prompts include search hits from Saleor's source (`gym/README.md:55`) |
+| `research/scenarios/patches/` | Diffs against Saleor files. Needs Saleor's notice, separate from the license for original code |
+| `research/evaluation/gym/tasks/migration_review.jsonl` | Task prompts include search hits from Saleor's source (`research/evaluation/gym/README.md:55`) |
 | `docs/images/`, `docs/demo/` | Confirm the origin of images, video and any third-party names or logos shown |
 
 Proposed split, for review: original code under the chosen license (MIT proposed); original documentation and data under a stated license; Saleor-derived material under Saleor's notice; dependencies and models under their own terms, listed in a third-party notices file.
@@ -124,13 +124,13 @@ Tracked status is inferred: a file on disk that is neither ignored nor listed as
 
 | Finding | Location | Proposed action |
 |---|---|---|
-| Local home paths | `docs/history/team/04-gym.md:10`; `gym/resources_server/migproto_review/configs/migproto_review.yaml:9` | Replace with a placeholder. The YAML path also breaks other machines |
-| Local home paths in evidence | `docs/research/dry-run-accuracy-20261225.jsonl:29,33,47,61,69,70,107`; `docs/research/dry-run-accuracy-20261225-2.jsonl:28,29,47,61,66,70,107` | Publish a redacted copy with a note, or leave out of the release. Do not silently rewrite evidence |
+| Local home paths | `research/history/team/04-gym.md:10`; `research/evaluation/gym/resources_server/migproto_review/configs/migproto_review.yaml:9` | Replace with a placeholder. The YAML path also breaks other machines |
+| Local home paths in evidence | `research/results/dry-run-accuracy-20261225.jsonl:29,33,47,61,69,70,107`; `research/results/dry-run-accuracy-20261225-2.jsonl:28,29,47,61,66,70,107` | Publish a redacted copy with a note, or leave out of the release. Do not silently rewrite evidence |
 | Not a leak | `scripts/export/export_demo_runs.py:35` | This is the sanitizer's pattern. Keep |
-| Author emails | Header of every `patches/**/*.patch` | Decide with row 5 above. Regeneration must keep `git am` working |
+| Author emails | Header of every `research/scenarios/patches/**/*.patch` | Decide with row 5 above. Regeneration must keep `git am` working |
 | CSV files | Three in `tests/fixtures/olist-mini/` | Intentional synthetic fixtures. Keep |
 | SQLite | `data/memory.sqlite` | Ignored local store. Never include it in an archive |
-| Local output | `runs/`, `demo/runs/`, `vendor/`, `gym/**/__pycache__/` | Already ignored. Keep on disk |
+| Local output | `runs/`, `research/snapshots/demo/runs/`, `vendor/`, `research/evaluation/gym/**/__pycache__/` | Already ignored. Keep on disk |
 | Agent tool folders | `.claude/`, which is untracked and visible; `.agent-logs/` and `.superpowers/`, which appear to be hidden by nested ignore files | Not reviewed. Exclude from release |
 | Private addresses | Pattern check found one IP-like match, in `tests/core/test_guard_and_schema.py` | Confirm it is a test value |
 
@@ -138,11 +138,11 @@ Tracked status is inferred: a file on disk that is neither ignored nor listed as
 
 | Files | Reading | Proposed action |
 |---|---|---|
-| `docs/history/team/`, `docs/history/bounties.md`, `docs/history/submission.md`, `gym/HANDOFF.md` | Event hand-offs and submission notes | Move under `docs/history/` with a banner, or leave out. Fix inbound links first, including `docs/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `docs/research/results-scenarios.md:53`, `docs/research/model-validation.md:298`, `docs/research/serving.md:20`, `gym/README.md:3` and `gym/HANDOFF.md:24` |
-| `docs/history/superpowers/plans/` | Agent working plans | Same choice. `docs/decisions/swarm-specialists.md:53` links here |
-| `docs/history/` | Intentional record, currently untracked | Keep. Review names before publishing |
-| `docs/history/REPORT.md`, `docs/research/results*.md`, `docs/research/rescored*/`, `docs/decisions/`, `docs/research/serving.md` | Evidence and decisions, including failures | Keep as historical records |
-| `docs/history/REPORT.md:158,163`, `docs/research/model-inventory.md:3`, `docs/research/model-validation.md:3,59`, `docs/contracts/README.md` (from line 3) | Old "Owner N" roles | Add a note that ownership is historical |
+| `research/history/team/`, `research/history/bounties.md`, `research/history/submission.md`, `research/evaluation/gym/HANDOFF.md` | Event hand-offs and submission notes | Move under `research/history/` with a banner, or leave out. Fix inbound links first, including `research/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `research/results/results-scenarios.md:53`, `research/results/model-validation.md:298`, `research/results/serving.md:20`, `research/evaluation/gym/README.md:3` and `research/evaluation/gym/HANDOFF.md:24` |
+| `research/history/superpowers/plans/` | Agent working plans | Same choice. `research/decisions/swarm-specialists.md:53` links here |
+| `research/history/` | Intentional record, currently untracked | Keep. Review names before publishing |
+| `research/history/REPORT.md`, `research/results/results*.md`, `research/results/rescored*/`, `research/decisions/`, `research/results/serving.md` | Evidence and decisions, including failures | Keep as historical records |
+| `research/history/REPORT.md:158,163`, `research/results/model-inventory.md:3`, `research/results/model-validation.md:3,59`, `docs/contracts/README.md` (from line 3) | Old "Owner N" roles | Add a note that ownership is historical |
 | `migproto/memory/{adapter,query,retrieval,store}.py`, `migproto/ui/{review,server}.py`, `migproto/ui/static/style.css:122` | Old owner or event wording in comments | Tidy after Phase 9 scoring: its source hashes cover every `migproto/**/*.py` file |
 
 ## Proposed configuration changes
@@ -153,7 +153,7 @@ None applied. Each needs approval.
 2. **`pyproject.toml`.** Add `license`, `license-files`, `readme` and `urls`. Constrain `hatchling`. Consider moving `langfuse` to an extra, which needs a lock update and import checks.
 3. **Source archive.** No sdist file list is configured, so a build from this directory could pick up untracked work. Set an explicit list, build only from a clean checkout and inspect the archive.
 4. **`.gitignore`.** It already has uncommitted edits, so merge by hand. Consider `data/`, `.agent-logs/`, `.superpowers/`, `.github/modernize/` and local agent settings.
-5. **CI.** Add a CPU-only workflow with read-only permissions and no secrets, after the test tiers in the [open-source plan](../../decisions/open-source-implementation.md#package-2-test-tiers-and-cpu-ci).
+5. **CI.** Add a CPU-only workflow with read-only permissions and no secrets, after the test tiers in the [open-source plan](../open-source-implementation.md#package-2-test-tiers-and-cpu-ci).
 6. **Reproducibility.** Pin image digests and the `uv` version in `render.yaml`.
 7. **Contributor files.** Add `CONTRIBUTING.md` and `SECURITY.md`.
 
@@ -180,11 +180,11 @@ PyPI release metadata identifies the license for each Windows-only dependency ab
 - `colorama` 0.4.6 uses BSD-3-Clause. [PyPI release](https://pypi.org/project/colorama/0.4.6/)
 - `tzdata` 2026.5 uses Apache-2.0. [PyPI release](https://pypi.org/project/tzdata/2026.5/)
 
-The follow-up scans included the demo archive. The extended scan checked 5,317 archive members, and the snapshot pattern scan covered 5,589 text files across `examples/`, `dataset/` and the demo archive with zero findings or unscanned files. See the [release audit trail](README.md#audit-trail) for scope and the reviewed matches. This leaves manual review of Saleor excerpts, data notices and redistribution rights open.
+The follow-up scans included the demo archive. The extended scan checked 5,317 archive members, and the snapshot pattern scan covered 5,589 text files across `examples/`, `research/snapshots/dataset/` and the demo archive with zero findings or unscanned files. See the [release audit trail](README.md#audit-trail) for scope and the reviewed matches. This leaves manual review of Saleor excerpts, data notices and redistribution rights open.
 
 ## Tickets dependency addendum
 
-The bundled Tickets app has its own [requirements lock](../../../apps/tickets/requirements.lock) and environment. The installed versions below match that lock. License declarations came from `importlib.metadata` in the Tickets environment. The installed sqlparse license file supplies the three-clause detail absent from its classifier. The conditional Windows package uses the PyPI verification above.
+The bundled Tickets app has its own [requirements lock](../../../examples/apps/tickets/requirements.lock) and environment. The installed versions below match that lock. License declarations came from `importlib.metadata` in the Tickets environment. The installed sqlparse license file supplies the three-clause detail absent from its classifier. The conditional Windows package uses the PyPI verification above.
 
 | Distribution | Locked version | Declared license | Verification |
 |---|---:|---|---|

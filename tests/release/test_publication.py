@@ -32,10 +32,10 @@ RECORD = ("# Decisions\n\n| Area | Status | Decision | Date | Files | Evidence |
 
 @pytest.fixture
 def repo(tmp_path):
-    (tmp_path / "docs" / "decisions").mkdir(parents=True)
+    (tmp_path / "docs" / "release").mkdir(parents=True)
     (tmp_path / check.PLAN).write_text(PLAN)
     (tmp_path / check.RECORD).write_text(RECORD)
-    (tmp_path / "docs" / "decisions" / "evidence.md").write_text("reviewed\n")
+    (tmp_path / "docs" / "release" / "evidence.md").write_text("reviewed\n")
     (tmp_path / "LICENSE").write_text("terms\n")
     return tmp_path
 
@@ -67,7 +67,7 @@ def test_one_incomplete_row_fails(repo, old, new, expected):
     assert check.main(repo) == 1
 
 
-@pytest.mark.parametrize("name", ["LICENSE", "docs/decisions/evidence.md", check.RECORD, check.PLAN])
+@pytest.mark.parametrize("name", ["LICENSE", "docs/release/evidence.md", check.RECORD, check.PLAN])
 def test_one_missing_file_fails(repo, name):
     (repo / name).unlink()
     assert any(Path(name).name in line for line in check.problems(repo))

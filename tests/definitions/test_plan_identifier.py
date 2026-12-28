@@ -5,7 +5,7 @@ import re
 import pytest
 
 from migproto import cli, runner_api
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.core.config import PROPOSALS, ROOT
 from migproto.core.runlog import RunLog
 from migproto.definitions import plans, scenarios

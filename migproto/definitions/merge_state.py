@@ -1,7 +1,7 @@
 """What the merge-duplicates case must leave behind, computed from the database before the merge.
 
 Used by the strict checks and by the dry run. The rules are the ones the agents are told
-(docs/cases/merge-duplicates.md): this module holds no answers of its own.
+(research/scenarios/cases/merge-duplicates.md): this module holds no answers of its own.
 """
 
 import re
@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from psycopg import sql as pgsql
 
-from ..core import db
+from ..databases.postgresql import db
 
 TABLE = "account_user"
 LINKS = """

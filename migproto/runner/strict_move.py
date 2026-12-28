@@ -1,10 +1,10 @@
-"""Strict checks for the move-columns case: the rules and answers in docs/cases/move-columns.md.
+"""Strict checks for the move-columns case: the rules and answers in research/scenarios/cases/move-columns.md.
 
 What the cases share is in strict.py. Expected values are never shown to agents. All customers
 are synthetic.
 """
 
-from ..core import db
+from ..databases.postgresql import db
 from . import strict
 from .strict import GONE, WAIT_LIMIT_S, Row
 from .traffic import Traffic

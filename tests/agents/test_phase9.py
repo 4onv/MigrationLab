@@ -497,7 +497,7 @@ def test_unsafe_endpoint_is_refused(url, tmp_path):
 
 
 def test_eight_isolated_cells_differ_only_in_the_sql_retry():
-    # The order preregistered in docs/decisions/phase9-fixed-draft-pairs.md.
+    # The order preregistered in research/decisions/phase9-fixed-draft-pairs.md.
     assert phase9.CELLS == [("A", "003848"), ("B", "003848"), ("B", "003854"), ("A", "003854"),
                             ("B", "003851"), ("A", "003851"), ("A", "003900"), ("B", "003900")]
     envs = [phase9.cell_env(n, {}, URL) for n in range(1, 9)]

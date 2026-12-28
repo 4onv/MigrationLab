@@ -6,7 +6,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 - **`docs/contracts/README.md`**: the shared data contracts and the terms they define.
 - **`GLOSSARY.md`** at the repo root, if it exists.
-- **`docs/decisions/`**: read the decision records that touch the area you're about to work in. This repo uses this folder instead of `docs/adr/`.
+- **`research/decisions/`**: read the decision records that touch the area you're about to work in. This repo uses this folder instead of `docs/adr/`.
 
 If `GLOSSARY.md` doesn't exist, **proceed silently**. Don't flag its absence; don't suggest creating it upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates it lazily when terms actually get resolved.
 
@@ -18,11 +18,11 @@ This is a single-context repo:
 /
 ├── GLOSSARY.md              ← created when there are terms to record
 ├── docs/contracts/README.md
-├── docs/decisions/          ← decision records
+├── research/decisions/          ← decision records
 └── migproto/
 ```
 
-When a skill says to write an ADR to `docs/adr/`, write it to `docs/decisions/<descriptive-name>.md` instead. Use a descriptive filename like the existing ones (`swarm.md`, `single-history.md`), not a number, and put a `Status:` line under the title. Check the status when reading: some records are proposals that were never implemented.
+When a skill says to write an ADR to `docs/adr/`, write it to `research/decisions/<descriptive-name>.md` instead. Use a descriptive filename like the existing ones (`swarm.md`, `single-history.md`), not a number, and put a `Status:` line under the title. Check the status when reading: some records are proposals that were never implemented.
 
 ## Use the glossary's vocabulary
 
@@ -34,4 +34,4 @@ If the concept you need isn't in either yet, that's a signal: either you're inve
 
 If your output contradicts an existing decision record, surface it explicitly rather than silently overriding:
 
-> _Contradicts `docs/decisions/single-history.md` (D2), but worth reopening because…_
+> _Contradicts `research/decisions/single-history.md` (D2), but worth reopening because…_

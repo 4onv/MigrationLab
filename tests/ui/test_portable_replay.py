@@ -36,7 +36,8 @@ def test_replay_serves_only_fixtures_with_offline_chat_and_cleans_up(tmp_path):
     repo = tmp_path / "checkout"
     shutil.copytree(ROOT / "migproto", repo / "migproto",
                     ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copytree(ROOT / "examples", repo / "examples")
+    shutil.copytree(ROOT / "examples", repo / "examples",
+                    ignore=shutil.ignore_patterns(".venv"))
     private = repo / "runs" / "private-run"
     shutil.copytree(repo / "examples" / "unsafe-rename", private)
     db = repo / "data" / "memory.sqlite"

@@ -4,7 +4,7 @@ import hashlib
 import subprocess
 from functools import cache
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import PATCHES, SALEOR_COMMIT, WORKTREES
 
 

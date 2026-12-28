@@ -4,7 +4,7 @@ Usage:
     uv run python scripts/export/export_demo_runs.py [--src runs] --out <new-dir>
 
 Writes <new-dir>/ and <new-dir>.tar.xz beside it. The directory must be new or empty, the archive
-must not exist, and both must be outside the committed snapshots, so demo/runs.tar.xz (which
+must not exist, and both must be outside the committed snapshots, so research/snapshots/demo/runs.tar.xz (which
 render.yaml unpacks at build time) is never replaced. Name the directory `runs` if the archive is
 meant to succeed that one. File modification times are kept, because the UI calls a batch without
 a DONE line "running" until its supervisor.log has been quiet for 45 minutes.

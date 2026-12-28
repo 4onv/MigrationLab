@@ -2,7 +2,7 @@
 
 `MIGPROTO_LLM_PROVIDER` selects one. Unset or `vllm` returns None, and llm.py then behaves
 exactly as it does without this module. Tested with mocked HTTP only; see
-docs/release/v0.1.0/providers.md.
+docs/guides/providers.md.
 """
 
 import json

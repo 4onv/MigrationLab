@@ -118,11 +118,11 @@ def test_batches_are_read_only():
 def test_answer_labels_only_in_scoring_and_never_on_the_agent_path():
     read = lambda *p: ROOT.joinpath("migproto", *p).read_text(encoding="utf-8")
     query_src = read("memory", "query.py")
-    # query.py reads proposals/manual/scenarios through EXPECTED_VERDICTS and nothing else.
+    # query.py reads research/scenarios/proposals/manual/scenarios through EXPECTED_VERDICTS and nothing else.
     assert re.findall(r'"proposals"[^\n]*', query_src) == [
         '"proposals" / "manual" / "scenarios"']
     assert not re.search(r"""["'/]scripted\b""", query_src)
-    assert query.EXPECTED_VERDICTS == ROOT / "proposals" / "manual" / "scenarios"
+    assert query.EXPECTED_VERDICTS == ROOT / "research" / "scenarios" / "proposals" / "manual" / "scenarios"
     for source in (read("ui", "server.py"), read("ui", "static", "app.js")):
         assert not re.search(r"""["'/]proposals\b""", source)
     # Agent-facing code never reaches the scoring.

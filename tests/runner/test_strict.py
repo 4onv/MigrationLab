@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.runner import strict
 
-PAGE = Path(__file__).resolve().parents[2] / "docs" / "cases" / "rename-note.md"
+PAGE = Path(__file__).resolve().parents[2] / "research" / "scenarios" / "cases" / "rename-note.md"
 needs_db = pytest.mark.seed
 
 ADD = "ALTER TABLE account_user ADD COLUMN customer_note text"

@@ -76,7 +76,7 @@ New app                                             [starts ====  stop/start ===
 - **Reliability varies with the budget.** Across two later pilots, limited to 5 model calls and 110,000 tokens per review and with varying settings, `solo` passed 5 of 7 move-columns reviews. None of their 7 merge-duplicates reviews passed.
 - **Some passes are incomplete.** Without the strict checks, the runner can accept a plan that leaves the old column in place, or a shortened column that does not enforce its new limit.
 
-All reviews from this batch are in the [Phase 5 pilot](../decisions/phase5-solo-pilot.md). Other Qwen results are in the [design trials](../decisions/swarm.md) and the [first pilots](../research/results-qwen-pilots.md), which used weaker checks.
+All reviews from this batch are in the [Phase 5 pilot](../../research/decisions/phase5-solo-pilot.md). Other Qwen results are in the [design trials](../../research/decisions/swarm.md) and the [first pilots](../../research/results/results-qwen-pilots.md), which used weaker checks.
 
 ## Data and provenance
 
@@ -85,9 +85,9 @@ All reviews from this batch are in the [Phase 5 pilot](../decisions/phase5-solo-
 | Customer rows (245 in `account_user`) | **Synthetic only.** 200 customers from [`seed.py`](../../migproto/apps/saleor/seed.py) (deterministic, `random.Random(42)`), plus Saleor's `populatedb` sample data and its local superuser. No real personal data. Each run records a snapshot hash (`seed:61e4e7a7f3caa544`) |
 | Added customers | **Synthetic only.** The strict checks add 100,000 by default ([`traffic.py`](../../migproto/runner/traffic.py)) |
 | Optional Olist seed | `baseline --seed-source olist` uses review comments from the public Kaggle "Brazilian E-Commerce Public Dataset by Olist" as note text. The user downloads it; it is not committed. No reported result uses it |
-| Saleor | Pinned at `0c0e2697`. The old and new versions for each scenario come from [`patches/`](../../patches) |
+| Saleor | Pinned at `0c0e2697`. The old and new versions for each scenario come from [`research/scenarios/patches/`](../../research/scenarios/patches) |
 | Saleor scenarios (16) | Written for this project in [`scenarios.py`](../../migproto/definitions/scenarios.py). Every schema change was **introduced on purpose**; none is an upstream Saleor bug |
-| Expected outcomes and scripted plans | Written by hand in `proposals/`. Labels are used only for scoring, and both are hidden from evaluated agents |
+| Expected outcomes and scripted plans | Written by hand in `research/scenarios/proposals/`. Labels are used only for scoring, and both are hidden from evaluated agents |
 | Recorded examples | Sanitized exports of real runs, described in [`examples/`](../../examples/README.md) |
-| Published dataset | A historical snapshot of the Nemotron work: 14 scenarios and 226 reviews, failures included. See its [datasheet](../../dataset/README.md) |
-| Model in this review | `Qwen/Qwen3.8-27B-FP8` @ `c3a462cc3d38cf351f3b26cbd763469eeb74ef81`, 27.8B parameters, on vLLM 0.27.1. See the [model inventory](../research/model-inventory.md) |
+| Published dataset | A historical snapshot of the Nemotron work: 14 scenarios and 226 reviews, failures included. See its [datasheet](../../research/snapshots/dataset/README.md) |
+| Model in this review | `Qwen/Qwen3.8-27B-FP8` @ `c3a462cc3d38cf351f3b26cbd763469eeb74ef81`, 27.8B parameters, on vLLM 0.27.1. See the [model inventory](../../research/results/model-inventory.md) |

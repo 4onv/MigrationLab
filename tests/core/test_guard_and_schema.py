@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.core.config import PROPOSALS
 from migproto.definitions import plans
 

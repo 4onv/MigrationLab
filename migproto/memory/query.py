@@ -1,6 +1,6 @@
 """Exact-scope queries over the evidence store.
 
-Rules (docs/history/team/03-memory-ui.md, AGENTS.md evidence rules):
+Rules (research/history/team/03-memory-ui.md, AGENTS.md evidence rules):
 - Filters match exactly. A filter left as None does not filter. NULL (unknown) scope never
   matches a concrete filter value.
 - Outcomes from different runs, attempts or scopes are returned side by side with their
@@ -29,7 +29,7 @@ BATCH_VERDICTS = ("PASS", "FAIL", "INCOMPLETE", "ERROR")
 STALE_LOG_SECONDS = 45 * 60
 # Answer labels for scoring finished batches in the UI. Evaluation side only: nothing an agent
 # calls (memory.retrieval, the controller) may use expected_target or this path.
-EXPECTED_VERDICTS = Path(__file__).resolve().parents[2] / "proposals" / "manual" / "scenarios"
+EXPECTED_VERDICTS = Path(__file__).resolve().parents[2] / "research" / "scenarios" / "proposals" / "manual" / "scenarios"
 _BATCH_ID = re.compile(r"brev-batch-[\w.-]+")
 _RUN_ID = re.compile(r"\w[\w.-]*")  # one path component, never "." or ".."
 _SCENARIO_ID = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -276,7 +276,7 @@ def results_panel(conn, run_id) -> dict:
                                          meta.get("start_states") or []
                                          if s.get("database_snapshot_id")}) or None,
         "start_states": meta.get("start_states") or [],
-        "gym": None,  # NeMo Gym results not connected (gym/results/ does not exist)
+        "gym": None,  # NeMo Gym results not connected (research/evaluation/gym/results/ does not exist)
     }
 
 

@@ -36,13 +36,13 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "runs"
-PROTOCOL = ROOT / "docs" / "decisions" / "phase9-fixed-draft-pairs.md"
+PROTOCOL = ROOT / "research" / "decisions" / "phase9-fixed-draft-pairs.md"
 SCORER = ROOT / "scripts" / "evaluation" / "score_phase9.py"
 CHECK_TIMEOUT = 5   # seconds, for each precheck request
 sys.path.insert(0, str(ROOT))
 
 SOURCES = ("003848", "003854", "003851", "003900")
-# Launch order from docs/decisions/phase9-fixed-draft-pairs.md. Every draft appears once per arm.
+# Launch order from research/decisions/phase9-fixed-draft-pairs.md. Every draft appears once per arm.
 CELLS = [(arm, s) for s, order in zip(SOURCES, ("AB", "BA", "BA", "AB")) for arm in order]
 # Reply hashes recorded by Phase 6. The other two replies have no earlier recorded hash.
 PINS = {"003848": "663ecd5f900b7d81f73087830338ec09b45891d65a578f996479adb548868e0d",
@@ -469,7 +469,7 @@ def check_batch(n: int, now: dict) -> None:
 def check_machine(env: dict) -> None:
     """Read-only: the app ports are free, the cache answers and the seed database exists."""
     import psycopg
-    from migproto.core import db
+    from migproto.databases.postgresql import db
     for name in ("MIGPROTO_PORT_OLD", "MIGPROTO_PORT_NEW"):
         try:
             socket.create_connection(("127.0.0.1", int(env[name])), CHECK_TIMEOUT).close()

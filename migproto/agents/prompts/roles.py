@@ -20,7 +20,7 @@ CONTEXT_LINES = 2
 MAX_HITS = 80
 
 
-# Experiment annotations in scenario old builds (patches/<scenario>/old) explain the trap; they
+# Experiment annotations in scenario old builds (research/scenarios/patches/<scenario>/old) explain the trap; they
 # are answers, not code under review.
 _ANNOTATION_RE = re.compile(r"#.*\b(EXPERIMENT|not upstream)\b")
 

@@ -10,7 +10,8 @@ import pytest
 
 from migproto import cli
 from migproto.apps.tickets import ticket_checks, ticket_app
-from migproto.core import config, db
+from migproto.core import config
+from migproto.databases.postgresql import db
 from migproto.core.runlog import RunLog
 
 pytestmark = [pytest.mark.postgres, pytest.mark.tickets]

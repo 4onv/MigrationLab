@@ -4,7 +4,7 @@ import json
 import unicodedata
 from pathlib import Path
 
-from ..core import db
+from ..databases.postgresql import db
 
 STAGE_KINDS = {"sql", "deploy_new", "retire_old", "rollback_check"}
 SQL_PHASES = {"expand", "backfill", "contract"}

@@ -1,4 +1,4 @@
-"""Strict checks for the merge-duplicates case: the rules and answers in docs/cases/merge-duplicates.md.
+"""Strict checks for the merge-duplicates case: the rules and answers in research/scenarios/cases/merge-duplicates.md.
 
 What the cases share is in strict.py; what a merge must leave behind is computed in merge_state.py.
 Expected values are never shown to agents. All customers are synthetic.
@@ -7,7 +7,7 @@ Expected values are never shown to agents. All customers are synthetic.
 from contextlib import contextmanager
 from typing import NamedTuple
 
-from ..core import db
+from ..databases.postgresql import db
 from ..definitions import merge_data, merge_state
 from . import strict
 from .strict import WAIT_LIMIT_S

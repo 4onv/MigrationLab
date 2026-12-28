@@ -2,7 +2,7 @@
 
 Usage: uv run python scripts/export/export_dataset.py [--runs runs] --out <new-dir>
 
-The committed dataset/ is a historical snapshot (226 reviews, 14 scenarios) and is never a valid
+The committed research/snapshots/dataset/ is a historical snapshot (226 reviews, 14 scenarios) and is never a valid
 target. <new-dir> must be new or empty. All inputs are validated before anything is written.
 
 Needs the local Postgres from `migproto setup` with the seed template (`migproto baseline`).
@@ -26,7 +26,7 @@ from pathlib import Path
 import safe_export
 from safe_export import ExportError
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.core.config import SEED_DB
 from migproto.definitions import scenarios
 
@@ -63,7 +63,7 @@ def export_scenarios(bundle: safe_export.Bundle) -> int:
 
 
 # Batches whose CONFIG-NOTE is missing or does not name the configuration; mapping from
-# docs/research/results.md (configuration A settings, H second half, I, scenario sweeps 1-2).
+# research/results/results.md (configuration A settings, H second half, I, scenario sweeps 1-2).
 BATCH_LABELS = {
     "brev-batch-20261017-184356": "A", "brev-batch-20261017-185514": "A",
     "brev-batch-20261017-191348": "A", "brev-batch-20261017-204405": "SWEEP-1",
@@ -158,7 +158,7 @@ def export_reviews(runs: Path, bundle: safe_export.Bundle) -> int:
 def export(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", default=str(ROOT / "runs"))
-    ap.add_argument("--out", required=True, help="new or empty directory outside dataset/")
+    ap.add_argument("--out", required=True, help="new or empty directory outside research/snapshots/dataset/")
     args = ap.parse_args(argv)
     runs = Path(args.runs).resolve()
     safe_export.check_target(args.out, [runs])

@@ -2,7 +2,7 @@
 
 Start with a recorded review, or contribute CPU tests, profiling, documentation or accessibility work. These tasks need no model, GPU or paid service.
 
-The license and contribution terms are still [pending](../decisions/publication.md). Ask the maintainer how to share your work before preparing a large change.
+The license and contribution terms are still [pending](../release/publication.md). Ask the maintainer how to share your work before preparing a large change.
 
 ## Start without installing anything
 
@@ -115,14 +115,14 @@ Check the path with mocked HTTP before using any quota.
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu tests/agents/client/test_compatible_transport.py
 ```
 
-These tests cover JSON object replies, the completion token cap and token usage. A live endpoint must support all three for the [provider settings](../release/v0.1.0/providers.md) that use JSON mode. Model reviews work only with Saleor. Send synthetic data only, and keep secrets and [hidden answers](../../AGENTS.md#hidden-from-evaluated-agents) out of prompts. Get approval before using project GPUs or credits, follow the [33B parameter rule](../../AGENTS.md#current-direction), and report results separately from the benchmarks.
+These tests cover JSON object replies, the completion token cap and token usage. A live endpoint must support all three for the [provider settings](providers.md) that use JSON mode. Model reviews work only with Saleor. Send synthetic data only, and keep secrets and [hidden answers](../../AGENTS.md#hidden-from-evaluated-agents) out of prompts. Get approval before using project GPUs or credits, follow the [33B parameter rule](../../AGENTS.md#current-direction), and report results separately from the benchmarks.
 
 ### Resources to investigate
 
 Checked 2026-12-28. Quotas change, and open weights do not imply free hosting.
 
 - **Colab** suits small interactive experiments. Eligible accounts on Google's Gemini plans get 50 Colab compute units with [Google AI Plus](https://support.google.com/accounts/answer/16882689?hl=en) or 200 with [Google AI Pro](https://support.google.com/googleone/answer/14534406?hl=en). Check your account and country. Trials are excluded. Free Colab [does not guarantee GPU access or hours](https://research.google.com/colaboratory/faq.html).
-- **Groq** has a [free plan with rate limits](https://console.groq.com/docs/rate-limits) that includes models such as `openai/gpt-oss-20b`. Our [`groq` adapter](../release/v0.1.0/providers.md) has been tested only with mocks.
+- **Groq** has a [free plan with rate limits](https://console.groq.com/docs/rate-limits) that includes models such as `openai/gpt-oss-20b`. Our [`groq` adapter](providers.md) has been tested only with mocks.
 - **OpenRouter** offers [exact `:free` model variants](https://openrouter.ai/docs/guides/routing/model-variants/free). Avoid paid fallbacks and add-ons. This project has no named adapter for it.
 - **Cloudflare Workers AI** has a [free daily allocation](https://developers.cloudflare.com/workers-ai/platform/pricing/), with overages charged on the paid plan. This project has no named adapter for it.
 - **Coding helpers** can assist with your changes. OpenCode's [free chat](https://opencode.ai/docs/console/api/inference/) works only within OpenCode. [Hermes Agent](https://hermes-agent.nousresearch.com/) can use free models through Nous Portal or a provider you configure. Neither is a supported MigrationLab endpoint.

@@ -31,6 +31,6 @@ def test_replay_adds_no_tester_cases(monkeypatch):
                         lambda plan, **kw: seen.update(kw) or Report())
     argv = commands[0][3:]
     argv[argv.index("--plan") + 1] = str(
-        Path(__file__).parents[2] / "proposals/scripted/plan_v2.json")
+        Path(__file__).parents[2] / "research/scenarios/proposals/scripted/plan_v2.json")
     cli.main(argv)
     assert seen["extra_tests"] is None

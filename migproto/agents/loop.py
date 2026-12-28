@@ -58,7 +58,7 @@ SWARM_SIZE = int(os.environ.get("MIGPROTO_SWARM_SIZE", "6"))
 # run or repeat a failed plan. 0 sends the whole round at once.
 SWARM_SCOUTS = int(os.environ.get("MIGPROTO_SWARM_SCOUTS", "0"))
 SWARM_SHARE = os.environ.get("MIGPROTO_SWARM_SHARE", "1") == "1"
-# Swarm version 2 (docs/decisions/swarm.md): no investigator or selector call, choice by dry-run
+# Swarm version 2 (research/decisions/swarm.md): no investigator or selector call, choice by dry-run
 # facts, one repair wave when every plan has a known problem, and half of the planners told to
 # look for a working plan before giving up. Needs MIGPROTO_DRY_RUN_FACTS=1 to be useful.
 SWARM_V2 = os.environ.get("MIGPROTO_SWARM_V2", "") == "1"
@@ -76,7 +76,7 @@ STATE_GOAL = os.environ.get("MIGPROTO_STATE_GOAL", "") == "1"
 GOAL = ("Goal: after your last stage the change under review is really in effect for data written "
         "from then on, and every check below passed on the way. A plan that passes by leaving the "
         "change out is not a solution.\n")
-# Also judge plans by the strict checks (docs/cases/rename-note.md, rename cases only), and tell the
+# Also judge plans by the strict checks (research/scenarios/cases/rename-note.md, rename cases only), and tell the
 # agents those rules. The runner adds STRICT_ROWS synthetic customers.
 STRICT = os.environ.get("MIGPROTO_STRICT", "") == "1"
 STRICT_ROWS = int(os.environ.get("MIGPROTO_STRICT_ROWS", "100000"))

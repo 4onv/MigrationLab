@@ -1,4 +1,4 @@
-"""gym/eval_policy.py against a local fake endpoint (no model, no GPU); staged.run mocked."""
+"""research/evaluation/gym/eval_policy.py against a local fake endpoint (no model, no GPU); staged.run mocked."""
 
 import hashlib
 import json

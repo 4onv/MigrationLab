@@ -5,7 +5,7 @@ import re
 from pglast import scan
 from pglast.parser import ParseError
 
-from ..core import db
+from ..databases.postgresql import db
 
 _MISSING = re.compile(r'^relation "([^"]+)" does not exist$')
 _GROUPS = ("SELECT count(*) FROM (SELECT 1 FROM public.account_user WHERE email IS NOT NULL "

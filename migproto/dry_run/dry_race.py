@@ -6,7 +6,7 @@ on the throwaway copy, and reports what was lost. The planners already know thes
 strict checks force their own changes on other customers, and the runner alone decides.
 """
 
-from ..core import db
+from ..databases.postgresql import db
 from ..definitions import merge_data, merge_state
 from ..runner import strict
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from ..apps.saleor import seed
 from ..apps.saleor.saleor_app import AppServer, OpResult
-from ..core import db
+from ..databases.postgresql import db
 from ..core.runlog import MANUAL, RunLog
 
 # Manually authored catalogue (provenance: manual). Steps use user labels; the

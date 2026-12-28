@@ -2,7 +2,7 @@
 
 Usage: uv run python scripts/brev/score_scenarios.py runs/brev-batch-<ts> [more batch dirs]
 
-Reads proposals/manual/scenarios/<id>.json, which agents never see. For each run it compares:
+Reads research/scenarios/proposals/manual/scenarios/<id>.json, which agents never see. For each run it compares:
 - the runner's verdict and recommendation for the agent's final plan, against
 - the set of (verdict, recommendation) outcomes the manual file lists as acceptable for that
   scenario: a staged/accepted PASS when a safe plan exists, or reject when every listed plan
@@ -16,12 +16,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED = ROOT / "proposals" / "manual" / "scenarios"
+EXPECTED = ROOT / "research" / "scenarios" / "proposals" / "manual" / "scenarios"
 
 
 def target(scenario: str) -> dict:
     if scenario == "rename-note":
-        # No manual file: the documented target is the staged rollout (docs/history/REPORT.md, plan v2).
+        # No manual file: the documented target is the staged rollout (research/history/REPORT.md, plan v2).
         return {"verdict": "PASS", "recommendations": ["staged_rollout"]}
     plans = json.loads((EXPECTED / f"{scenario}.json").read_text())["plans"]
     passing = sorted({v["recommendation"] for v in plans.values() if v["verdict"] == "PASS"})

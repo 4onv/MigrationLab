@@ -11,8 +11,8 @@ def venv_python(venv: Path) -> Path:
 ROOT = Path(__file__).resolve().parents[2]
 VENDOR = ROOT / "vendor"
 RUNS = ROOT / "runs"
-PATCHES = ROOT / "patches"
-PROPOSALS = ROOT / "proposals"
+PATCHES = ROOT / "research" / "scenarios" / "patches"
+PROPOSALS = ROOT / "research" / "scenarios" / "proposals"
 
 SALEOR_REPO = "https://github.com/saleor/saleor"
 SALEOR_COMMIT = "0c0e2697cc72aa999f7786ae8aeda7665bd4285f"

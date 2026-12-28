@@ -1,4 +1,4 @@
-"""Test tiers and prerequisites. See docs/release/v0.1.0/tiers.md.
+"""Test tiers and prerequisites. See docs/guides/tiers.md.
 
 A test declares what it needs with a marker. A selected test whose prerequisite is missing stops the
 session before any test runs. Nothing is skipped for a missing service, and any skip fails the run.
@@ -46,7 +46,8 @@ def tier(item) -> str:
 def missing(required, artifacts=()) -> list[str]:
     """One line for each missing prerequisite. Reads only: a query, or whether a path exists."""
     from migproto.apps.tickets import ticket_app
-    from migproto.core import config, db
+    from migproto.core import config
+    from migproto.databases.postgresql import db
     from migproto.definitions import scenarios  # noqa: F401 - registers its worktrees
 
     out = []
@@ -72,8 +73,8 @@ def missing(required, artifacts=()) -> list[str]:
                 for p in paths if not p.is_file()]
     if "tickets" in required and not ticket_app.VENV_PY.is_file():
         out.append(f"tickets: {ticket_app.VENV_PY} does not exist; run: uv venv --python 3.12 "
-                   f'apps/tickets/.venv && uv pip install --python "{ticket_app.VENV_PY}" '
-                   "-r apps/tickets/requirements.lock")
+                   f'examples/apps/tickets/.venv && uv pip install --python "{ticket_app.VENV_PY}" '
+                   "-r examples/apps/tickets/requirements.lock")
     return out + [f"local_artifacts: {p} does not exist; it is local and not in git"
                   for p in sorted(set(artifacts)) if not (ROOT / p).exists()]
 

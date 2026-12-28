@@ -2,7 +2,7 @@
 proposals/manual/**, patches/, examples/ outcomes or expected verdicts to evaluated agents).
 
 Same answer corpus as tests/agents/prompts/test_prompt_isolation.py, applied to every string in
-gym/tasks/migration_review.jsonl, plus the scenario titles and tags, which the controller does
+research/evaluation/gym/tasks/migration_review.jsonl, plus the scenario titles and tags, which the controller does
 not show either ("... with duplicates", "safe-control").
 """
 
@@ -129,4 +129,4 @@ def test_builder_reads_no_answer_files(monkeypatch):
 
 @pytest.mark.saleor
 def test_frozen_tasks_are_current():
-    assert tasks.build_all() == ROWS, "run: uv run python gym/build_tasks.py"
+    assert tasks.build_all() == ROWS, "run: uv run python research/evaluation/gym/build_tasks.py"

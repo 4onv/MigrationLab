@@ -1,0 +1,13 @@
+"""The PostgreSQL implementation of `migproto.databases.base.DatabaseAdapter`."""
+
+from . import db
+
+
+class PostgresAdapter:
+    """PostgreSQL through migproto/databases/postgresql/db.py, whose target and statement guards always apply."""
+
+    def run_guarded(self, dbname: str, statements: list[str]) -> list[dict]:
+        return db.run_guarded(dbname, statements)
+
+    def columns(self, dbname: str, table: str) -> list[str]:
+        return db.columns(dbname, table)

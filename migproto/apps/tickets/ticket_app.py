@@ -1,7 +1,7 @@
 """Run the bundled tickets application: manage.py commands, loopback servers and its seed.
 
-This project wrote the application under apps/tickets/. It has its own environment
-(apps/tickets/.venv, from requirements.lock) and never uses Saleor's seed, code or cache."""
+This project wrote the application under examples/apps/tickets/. It has its own environment
+(examples/apps/tickets/.venv, from requirements.lock) and never uses Saleor's seed, code or cache."""
 
 import hashlib
 import http.client
@@ -16,10 +16,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import PG_HOST, PG_PASSWORD, PG_PORT, PG_USER, ROOT, venv_python
 
-APP_DIR = ROOT / "apps" / "tickets"
+APP_DIR = ROOT / "examples" / "apps" / "tickets"
 VENV_PY = venv_python(APP_DIR / ".venv")
 # Source directories of each version. The first holds manage.py; later ones are overlays.
 SOURCES = {

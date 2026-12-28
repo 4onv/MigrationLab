@@ -6,7 +6,7 @@ import uuid
 
 from psycopg import sql as pgsql
 
-from ..core import db
+from ..databases.postgresql import db
 from ..core.config import PG_HOST, RUN_DB_PREFIX
 
 WAIT_S = 3.0

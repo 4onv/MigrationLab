@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.definitions import scenarios
 from migproto.runner import staged, strict, strict_move
 from migproto.core.runlog import RunLog
@@ -18,8 +18,8 @@ from test_strict import needs_db
 from test_strict_runs import SqlApp
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = ROOT / "docs/cases/move-columns.md"
-GOOD = json.loads((ROOT / "proposals/strict/move-columns/batched-trigger.json").read_text())
+PAGE = ROOT / "research/scenarios/cases/move-columns.md"
+GOOD = json.loads((ROOT / "research/scenarios/proposals/strict/move-columns/batched-trigger.json").read_text())
 SQL = {s["id"]: s["sql"] for s in GOOD["stages"] if s["kind"] == "sql"}
 ROWS = 3000
 PROFILE = "account_customerprofile"

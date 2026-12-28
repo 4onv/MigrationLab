@@ -11,7 +11,7 @@ import threading
 import time
 from contextlib import contextmanager
 
-from ..core import db
+from ..databases.postgresql import db
 from ..core.config import SEED_DB, RUN_DB_PREFIX
 from ..apps.saleor.saleor_app import OpResult
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from migproto.apps.saleor import saleor_tests
-from migproto.core import db
+from migproto.databases.postgresql import db
 from migproto.definitions import scenarios
 from migproto.runner import staged, strict, strict_merge
 from migproto.agents.prompts import facts
@@ -20,8 +20,8 @@ from test_strict import needs_db
 from test_strict_runs import SqlApp
 
 ROOT = Path(__file__).resolve().parents[2]
-PLANS = ROOT / "proposals/strict/merge-duplicates"
-PAGE = ROOT / "docs/cases/merge-duplicates.md"
+PLANS = ROOT / "research/scenarios/proposals/strict/merge-duplicates"
+PAGE = ROOT / "research/scenarios/cases/merge-duplicates.md"
 
 
 class MergeApp(SqlApp):

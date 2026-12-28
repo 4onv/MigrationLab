@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-GYM = Path(__file__).resolve().parents[2] / "gym"
+GYM = Path(__file__).resolve().parents[2] / "research" / "evaluation" / "gym"
 if str(GYM) not in sys.path:
     sys.path.insert(0, str(GYM))
 

@@ -1,6 +1,6 @@
 # AGENTS.md: agent layer (migproto/agents)
 
-Adds to the root `AGENTS.md`, which holds the rules on evidence, compute, hidden answers and the 33B limit. Read its "Current direction" section and the [adaptive migration review decision](../../docs/decisions/adaptive-migration-review.md) before changing agent behavior. They separate what exists from what is proposed. Update the [implementation tracker](../../docs/decisions/adaptive-migration-review.md#implementation-tracker) in the same change as the behavior or evidence it describes.
+Adds to the root `AGENTS.md`, which holds the rules on evidence, compute, hidden answers and the 33B limit. Read its "Current direction" section and the [adaptive migration review decision](../../research/decisions/adaptive-migration-review.md) before changing agent behavior. They separate what exists from what is proposed. Update the [implementation tracker](../../research/decisions/adaptive-migration-review.md#implementation-tracker) in the same change as the behavior or evidence it describes.
 
 ## Rules for this folder
 
@@ -9,7 +9,7 @@ Adds to the root `AGENTS.md`, which holds the rules on evidence, compute, hidden
 - **Every model call goes through the review's budget** (`client/budget.py`), including repair and selector calls.
 - **Keep comparisons fair.** Put new behaviour behind a setting that is off by default, record it in the run configuration in `loop.py`, and change one thing at a time. Give every arm the same settings, except those that apply to only one topology.
 - **Extend `loop.py`,** the only controller.
-- **Do not silently revert recorded decisions:** history compaction, invalid revisions as `FAIL`, old-version search, `parallel` and revising from the best attempt are in `docs/decisions/single-history.md`; `swarm` and `solo` are in `docs/decisions/swarm.md`.
+- **Do not silently revert recorded decisions:** history compaction, invalid revisions as `FAIL`, old-version search, `parallel` and revising from the best attempt are in `research/decisions/single-history.md`; `swarm` and `solo` are in `research/decisions/swarm.md`.
 
 ## Where things are
 
@@ -39,7 +39,7 @@ Adds to the root `AGENTS.md`, which holds the rules on evidence, compute, hidden
 
 ## Settings
 
-Off unless noted. The top of `loop.py` and `docs/decisions/swarm.md` list the rest.
+Off unless noted. The top of `loop.py` and `research/decisions/swarm.md` list the rest.
 
 **Model calls**
 
@@ -68,7 +68,7 @@ Off unless noted. The top of `loop.py` and `docs/decisions/swarm.md` list the re
 **Solo and swarm**
 
 - `MIGPROTO_SOLO_COMPACT=1`: rebuilds the conversation from the original request, the best and latest executed plans with feedback, and the current draft.
-- `MIGPROTO_SOLO_REPAIR_FALLBACK=1`: if the call or token limit blocks an optional repair, runs the round's latest dry-run draft, then ends the review (`docs/decisions/solo-repair-budget.md`).
+- `MIGPROTO_SOLO_REPAIR_FALLBACK=1`: if the call or token limit blocks an optional repair, runs the round's latest dry-run draft, then ends the review (`research/decisions/solo-repair-budget.md`).
 - `MIGPROTO_SOLO_FAILURE_CONTEXT=1`: experimental, `solo` only, not benchmarked. Keep it off in both Phase 9 arms.
   - **Eligibility:** a dry-run repair is still allowed, a SQL stage failed, PostgreSQL named one `public` table, and the budget has at least two model calls and an estimated two calls' worth of tokens left. Otherwise the ordinary repair runs. The token figure is only an estimate (average prompt so far plus the output limit) and reserves nothing; the review's call, token and time limits are what is enforced.
   - **Snapshot:** taken at the first SQL error, before `_ALL_ERRORS` probes. Covers only that table's primary, unique and foreign keys and its indexes, at most 12 of each and 4 KB. No rows, expressions, predicates, trigger bodies or incoming keys. Earlier committed statements may show. Advisory, never a verdict.

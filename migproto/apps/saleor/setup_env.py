@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import time
 
-from ...core import db
+from ...databases.postgresql import db
 from ...core.config import (
     BRANCHES,
     PATCHES,
@@ -88,7 +88,7 @@ def ensure_worktrees(log: RunLog) -> None:
         patches = sorted((PATCHES / version).glob("*.patch"))
         if not patches:
             log.event("patch_missing", provenance=MANUAL, name=version,
-                      msg=f"no patches in patches/{version}/; scenario variant not built")
+                      msg=f"no patches in research/scenarios/patches/{version}/; scenario variant not built")
             continue
         sh(log, ["git", "worktree", "add", "-q", "-b", branch, str(path), "pinned"], cwd=SALEOR_CLONE)
         sh(log, ["git", "am", "-q", *map(str, patches)], cwd=path)

@@ -51,7 +51,7 @@ __pycache__/
 *.db-shm
 *.db-wal
 
-# Local evidence store and private data. Published data lives in dataset/ and examples/.
+# Local evidence store and private data. Published data lives in research/snapshots/dataset/ and examples/.
 /data/
 
 # Raw execution runs (sanitized fixtures live in examples/)
@@ -81,4 +81,4 @@ __pycache__/
 /.github/modernize/
 
 # No rule for *.csv, *.jsonl, *.sql or *.tar.xz: test fixtures, examples,
-# dataset/ and demo/runs.tar.xz use these formats.
+# research/snapshots/dataset/ and research/snapshots/demo/runs.tar.xz use these formats.

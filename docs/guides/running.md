@@ -67,13 +67,13 @@ Run one command at a time. The services, seed databases and app ports are shared
 
 ## Tickets
 
-Tickets is a tiny Django app in [`apps/tickets/`](../../apps/tickets). Its one scenario renames `memo` to `internal_memo`.
+Tickets is a tiny Django app in [`examples/apps/tickets/`](../../examples/apps/tickets). Its one scenario renames `memo` to `internal_memo`.
 
 Set up once. Tickets has its own environment, and the first line leaves an existing one alone:
 
 ```bash
-test -x apps/tickets/.venv/bin/python || uv venv --python 3.12 apps/tickets/.venv
-uv pip install --python apps/tickets/.venv/bin/python -r apps/tickets/requirements.lock
+test -x examples/apps/tickets/.venv/bin/python || uv venv --python 3.12 examples/apps/tickets/.venv
+uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/tickets/requirements.lock
 docker compose up -d --wait db
 ```
 
@@ -82,14 +82,14 @@ Run the staged plan:
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto staged \
   --scenario tickets-rename-memo \
-  --plan proposals/scripted/tickets-rename-memo/staged.json \
-  --tests proposals/scripted/tickets-rename-memo/tester.json \
+  --plan research/scenarios/proposals/scripted/tickets-rename-memo/staged.json \
+  --tests research/scenarios/proposals/scripted/tickets-rename-memo/tester.json \
   --provenance scripted
 ```
 
 It should exit 0. Replace `staged.json` with `immediate.json` to see the old app break; that run should exit 1.
 
-Report a success as **"Runner PASS, no second judge"**, because this project wrote the app, plans and checks. Tickets does not accept model reviews, strict checks, `--rows`, `--seed` or `--keep-db`. [More about Tickets](../release/v0.1.0/adapters.md#tickets-the-second-application).
+Report a success as **"Runner PASS, no second judge"**, because this project wrote the app, plans and checks. Tickets does not accept model reviews, strict checks, `--rows`, `--seed` or `--keep-db`. [More about Tickets](adapters.md#tickets-the-second-application).
 
 ## Saleor
 
@@ -119,7 +119,7 @@ uv run migproto unsafe                           # the rename that breaks the ol
 uv run migproto agent-loop --proposals scripted  # the whole loop with prepared plans: FAIL, then PASS
 ```
 
-A runner pass is only the first of two judges. [Saleor's own tests](../saleor-judge/README.md) run separately, and a Saleor plan counts as passed only if both pass.
+A runner pass is only the first of two judges. [Saleor's own tests](../../research/evaluation/saleor-judge/README.md) run separately, and a Saleor plan counts as passed only if both pass.
 
 ## With a model
 
@@ -158,8 +158,8 @@ uv run --no-sync pytest -q --tier cpu   # no Docker, database or Saleor
 uv run pytest                           # everything; needs all services and saved local runs
 ```
 
-The full CPU tier is for Linux, macOS and WSL2. Native Windows has a [portable subset](#native-windows). A missing prerequisite stops the run and is named. See [test tiers](../release/v0.1.0/tiers.md).
+The full CPU tier is for Linux, macOS and WSL2. Native Windows has a [portable subset](#native-windows). A missing prerequisite stops the run and is named. See [test tiers](tiers.md).
 
 ## Host a read-only copy
 
-[`render.yaml`](../../render.yaml) is a [Render](https://render.com) Blueprint for the replay UI. The Blueprint is configured to serve the committed examples and the archive with `--read-only`, which disables starting reviews. The archive, `demo/runs.tar.xz`, holds 227 Nemotron reviews and 28 batch records from October 2026, without model transcripts, trace links or server logs. Check the [publication decisions](../decisions/publication.md) before deploying it.
+[`render.yaml`](../../render.yaml) is a [Render](https://render.com) Blueprint for the replay UI. The Blueprint is configured to serve the committed examples and the archive with `--read-only`, which disables starting reviews. The archive, `research/snapshots/demo/runs.tar.xz`, holds 227 Nemotron reviews and 28 batch records from October 2026, without model transcripts, trace links or server logs. Check the [publication decisions](../release/publication.md) before deploying it.

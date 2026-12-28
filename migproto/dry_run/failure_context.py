@@ -7,7 +7,7 @@ view later, after the disposable database has been dropped. No model chooses SQL
 import hashlib
 import json
 
-from ..core import db
+from ..databases.postgresql import db
 from ..core.config import PG_HOST
 
 VERSION = "solo-failure-context/v1"
