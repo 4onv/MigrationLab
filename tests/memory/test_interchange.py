@@ -6,7 +6,6 @@ import json
 import shutil
 import threading
 import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote
 
@@ -84,8 +83,8 @@ def test_import_reaches_the_existing_store_and_ui(tmp_path):
     conn = store.connect(":memory:")
     for doc in (interchange.export_run(LOOP_RUN), tiny()):
         interchange.ingest_document(conn, doc, tmp_path)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0),
-                                server.make_handler(conn, threading.Lock(), runs_root=tmp_path))
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), server.make_handler(
+        conn, threading.Lock(), runs_root=tmp_path))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
     def get(path):

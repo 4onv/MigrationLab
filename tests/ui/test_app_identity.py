@@ -10,7 +10,6 @@ import subprocess
 import threading
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -128,7 +127,7 @@ def test_another_application_is_never_paired_or_scored(tmp_path):
 
 
 def test_api_shows_the_application_and_the_picker_does_not_offer_tickets(root, conn):
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), server.make_handler(
         conn, threading.Lock(), runs_root=root))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

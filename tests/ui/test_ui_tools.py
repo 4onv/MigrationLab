@@ -4,7 +4,6 @@ import json
 import shutil
 import threading
 import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from migproto.memory import store
@@ -101,7 +100,7 @@ def test_run_with_none_of_the_files(tmp_path):
 
 def _serve(runs_root):
     handler = server.make_handler(store.connect(":memory:"), threading.Lock(), runs_root=runs_root)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, f"http://127.0.0.1:{httpd.server_address[1]}"
 

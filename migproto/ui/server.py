@@ -15,6 +15,7 @@ from contextlib import ExitStack
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
 from ..memory import query, store
@@ -345,7 +346,15 @@ def make_handler(conn, lock, review: ReviewManager | None = None, runs_root=None
     return Handler
 
 
-class ReplayHTTPServer(ThreadingHTTPServer):
+class LocalHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind also looks up the machine name, which can take over
+        # 30 seconds on macOS. Nothing here uses that name.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class ReplayHTTPServer(LocalHTTPServer):
     # Finish requests before closing the temporary SQLite connection. Incomplete HTTP
     # requests time out, so an idle client cannot keep the server open after Ctrl+C.
     daemon_threads = False
@@ -371,7 +380,7 @@ def serve(host="127.0.0.1", port=8765, db=None, runs_root=None, read_only=False,
         ingested = store.ingest_all(conn, sources=(store.ROOT / "examples", runs_root))
         review = None if read_only else ReviewManager(conn, lock, runs_root=runs_root)
         handler = make_handler(conn, lock, review, runs_root, offline_chat=offline_chat)
-        server_class = ReplayHTTPServer if offline_chat and read_only else ThreadingHTTPServer
+        server_class = ReplayHTTPServer if offline_chat and read_only else LocalHTTPServer
         server = cleanup.enter_context(server_class((host, port), handler))
         print(f"evidence store: {db or store.DEFAULT_DB} ({len(ingested)} runs ingested)")
         avail = review.available() if review else {"ok": False, "reason": "read-only deployment"}

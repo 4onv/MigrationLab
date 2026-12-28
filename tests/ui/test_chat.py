@@ -2,7 +2,6 @@ import json
 import threading
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -169,7 +168,7 @@ def test_chat_endpoint_with_fake_llm(conn, tmp_path):
     def responder(question, **kwargs):
         return chat.answer(question, llm=fake, **kwargs)
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), server.make_handler(
         conn, threading.Lock(), runs_root=tmp_path, chat_answer=responder))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:

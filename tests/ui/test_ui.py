@@ -5,7 +5,6 @@ import re
 import threading
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote
 
@@ -18,11 +17,22 @@ ROOT = Path(__file__).resolve().parents[2]
 BATCH_FIXTURES = ROOT / "tests" / "memory" / "fixtures" / "batches"
 
 
+def test_servers_start_without_looking_up_the_machine_name(monkeypatch):
+    # The standard library does this while binding. On macOS it can take over 30 seconds.
+    def lookup(host):
+        raise AssertionError(f"looked up {host}")
+
+    monkeypatch.setattr("socket.getfqdn", lookup)
+    for server_class in (server.LocalHTTPServer, server.ReplayHTTPServer):
+        with server_class(("127.0.0.1", 0), server.make_handler(None, threading.Lock())) as httpd:
+            assert (httpd.server_name, httpd.server_port) == httpd.server_address
+
+
 @pytest.fixture(scope="module")
 def base_url():
     conn = store.connect(":memory:")
     store.ingest_all(conn, sources=(ROOT / "examples",))
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(conn, threading.Lock()))
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), server.make_handler(conn, threading.Lock()))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{httpd.server_address[1]}"
     httpd.shutdown()
@@ -92,7 +102,7 @@ def test_review_endpoints_over_http(tmp_path):
     review = ReviewManager(conn, lock, runs_root=runs, controller=make_controller(gate),
                            lock_module=FakeLock(),
                            runlog_factory=lambda command: FakeRunLog(runs, command))
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(conn, lock, review))
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), server.make_handler(conn, lock, review))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
 
@@ -252,7 +262,7 @@ def test_batch_endpoints_over_http():
     batch = "brev-batch-20260101-100000"
     handler = server.make_handler(store.connect(":memory:"), threading.Lock(),
                                   runs_root=BATCH_FIXTURES)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     try:
@@ -301,7 +311,7 @@ def test_counterpart_endpoint_derives_only_recorded_batch_pairs(tmp_path):
     (batch / "runs.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
 
     handler = server.make_handler(store.connect(":memory:"), threading.Lock(), runs_root=runs)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    httpd = server.LocalHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     try:

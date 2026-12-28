@@ -19,7 +19,7 @@ from migproto.databases.postgresql import db
 
 DB = "migproto_run_tickets_test"
 FAKE_MANAGE = r'''
-import json, os, signal, sys, time
+import json, os, signal, socket, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 MODE = open("mode").read()
 if sys.argv[1] != "runserver":
@@ -68,6 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(201, {"id": pk, "memo": rows[pk]})
 host, port = sys.argv[2].split(":")
 assert host == "127.0.0.1" and sys.argv[3] == "--noreload"
+socket.getfqdn = lambda name: name  # this lookup can take over 30 seconds on macOS
 HTTPServer((host, int(port)), Handler).serve_forever()
 '''
 
