@@ -2,7 +2,7 @@
 
 <!-- DRAFT, 2026-12-27. Not in force. Resolve every "Open" item, then remove this comment before moving the file to the repository root. -->
 
-The proposed MIT license covers original MigrationLab code only. It does not relicense the third-party material described here. This file records what was found; it is not a legal conclusion.
+The planned Apache-2.0 license covers original MigrationLab code only. It does not relicense the third-party material described here. This file records what was found; it is not a legal conclusion.
 
 ## Saleor
 

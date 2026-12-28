@@ -4,7 +4,7 @@ Status: **on hold**, 2026-12-27. No row is approved. This records the open decis
 
 | Area | Status | Decision | Date | Files | Evidence |
 |---|---|---|---|---|---|
-| License | Pending | Apache-2.0 for original code, once past contributors' rights are settled | 2026-12-28 | `LICENSE`, `pyproject.toml` | [Audit: decide first](v0.1.0/audit.md#decide-first), [MIT draft](v0.1.0/proposed/LICENSE) |
+| License | Pending | Apache-2.0 for original code, once past contributors' rights are settled | 2026-12-28 | `LICENSE`, `pyproject.toml` | [Audit: decide first](v0.1.0/audit.md#decide-first), [Apache-2.0 draft](v0.1.0/proposed/LICENSE) |
 | Third-party material | Pending | - | - | `THIRD_PARTY_NOTICES.md` | [Audit: data and notices](v0.1.0/audit.md#data-recorded-output-and-notices), [notices draft](v0.1.0/proposed/THIRD_PARTY_NOTICES.md) |
 | Privacy | Pending | - | - | None | [Hygiene: review before publishing](v0.1.0/hygiene.md#review-before-publishing), [secret scanning checklist](v0.1.0/hardening.md#5-secret-scanning) |
 | Contributor files | Pending | Published by Harsha's decision. Private reports go through GitHub only. The text still needs Harsha's review | 2026-12-28 | `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/bug.yml`, `.github/ISSUE_TEMPLATE/adapter.yml`, `.github/ISSUE_TEMPLATE/scenario.yml` | [Contributing draft](../../CONTRIBUTING.md), [security draft](../../SECURITY.md) |
