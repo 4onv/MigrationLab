@@ -1,7 +1,7 @@
 [project]
 name = "migproto"
 version = "0.1.0"
-description = "Feasibility prototype: database migration compatibility reviewer (Saleor target)"
+description = "Test staged PostgreSQL migrations across old and new versions of two Django apps, Saleor and Tickets."
 license = "Apache-2.0"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12,<3.13"

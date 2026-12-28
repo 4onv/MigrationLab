@@ -4,7 +4,7 @@ Status: **unreleased and unapproved**, updated 2026-12-28. None of these posts h
 
 ## Required checks before posting
 
-All are pending.
+Some [development verification](../../guides/tiers.md#evidence) has run. It does not cover a release commit, so all release commit checks below are still pending.
 
 - [ ] Harsha has approved the release commit and publication.
 - [ ] The linked files and `migproto replay` exist on `main`.
@@ -65,24 +65,11 @@ Replay the failure and repair locally: https://github.com/harsha711/MigrationLab
 
 ## Show HN
 
-**Title:** Show HN: MigrationLab – Run DB migrations against old and new app versions
+Preparation notes only. The author must personally write and submit the title and any comments in their own words.
 
-**URL:** https://github.com/harsha711/MigrationLab
-
-**First comment**
-
-In one recorded run, a model's first migration added a foreign key that broke customer deletes in the old version of Saleor, and our runner failed it. The model removed the key. The second attempt passed my project-authored runner checks, and Saleor's own account tests had no new failures. The tradeoff is that the database no longer blocks orphaned profiles.
-
-To replay it, clone the repository, then run:
-
-```bash
-env -u UV_PROJECT_ENVIRONMENT uv sync --locked
-env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay
-```
-
-Merging duplicate customers is still unsolved here. In those trials, our runner passed 0/25 counted reviews. Saleor tests weren't run. One agent and a swarm both passed 5 of 5 per easy case. I have no strong-model baseline.
-
-Today it works only with PostgreSQL, Saleor and a small Django example. I would most like to hear about breakages these checks would miss.
+- The [HN guidelines](https://news.ycombinator.com/newsguidelines.html) prohibit generated submissions and AI-edited comments.
+- The [Show HN rules](https://news.ycombinator.com/showhn.html) ask for personal work that people can run.
+- The project URL is https://github.com/harsha711/MigrationLab
 
 ---
 
