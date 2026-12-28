@@ -2,7 +2,7 @@
 
 Start with a recorded review, or contribute CPU tests, profiling, documentation or accessibility work. These tasks need no model, GPU or paid service.
 
-Read the [contribution rules](../../CONTRIBUTING.md) first, including the note on the license. To help with the next goal, supporting any database and any client application, start with the [roadmap](../roadmap.md).
+Read the [contribution rules](../../CONTRIBUTING.md) first. To help with the next goal, supporting any database and any client application, start with the [roadmap](../roadmap.md).
 
 ## Start without installing anything
 

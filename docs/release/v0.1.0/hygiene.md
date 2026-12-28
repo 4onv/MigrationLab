@@ -6,8 +6,8 @@ Status: draft for review, 2026-12-27. Nothing here has been applied: no file was
 
 | Draft | Before moving it to the root |
 |---|---|
-| [LICENSE](proposed/LICENSE) | Harsha chooses the license, confirms past contributors' rights and settles the `pglast` question (GPL-3.0-or-later, direct runtime dependency) |
-| [THIRD_PARTY_NOTICES.md](proposed/THIRD_PARTY_NOTICES.md) | Resolve every "Open" item. Its audit links must also be updated for the new location |
+| [LICENSE](../../../LICENSE) | Done on 2026-12-28: Apache-2.0 for original code |
+| [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md) | At the root since 2026-12-28. Its "Open" items still need resolving |
 | [gitignore.txt](proposed/gitignore.txt) | Merge by hand, because the root file has uncommitted edits |
 
 The draft uses a `.txt` extension so Git ignores it as configuration. Review and merge its rules into the root `.gitignore` when adopted.

@@ -2,7 +2,7 @@
 DRAFT, not in force. Links are written for the repository root. Before moving this file there:
 Local verification passed for the replay launcher and all five Docker SQL smoke checks.
 1. Complete a clean-machine run of scripts/quickstart.sh and measure the first-run time.
-2. The license is chosen, and "License" below is updated.
+2. Done: the license is chosen.
 3. CONTRIBUTING.md, SECURITY.md and CHANGELOG.md are at the root.
 4. The GIF is recorded, or its placeholder is removed.
 5. This comment is removed.
@@ -146,4 +146,4 @@ No GPU or model is needed. Start with [CONTRIBUTING.md](../../../../CONTRIBUTING
 
 ## License
 
-`LICENSE-DECISION-PENDING`
+[Apache-2.0](../../../../LICENSE) for the project's own code. See the [third-party notices](../../../../THIRD_PARTY_NOTICES.md).

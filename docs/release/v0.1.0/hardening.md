@@ -17,7 +17,7 @@ Menu names and plan limits change, so follow the linked GitHub page if it disagr
 
 | Item | State | Date and evidence |
 |---|---|---|
-| Choose the license. Until then, add no license file or license metadata. See [licensing a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) | Pending | |
+| Choose the license. See [licensing a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) | Done, 2026-12-28 | Apache-2.0 |
 | Confirm the rights of past contributors, and how they are credited | Pending | |
 | Confirm a private fallback contact for security reports | Pending | |
 | Decide whether a personal account or an organization owns the repository | Pending | |

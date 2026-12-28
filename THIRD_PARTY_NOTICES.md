@@ -1,8 +1,6 @@
 # Third-party notices
 
-<!-- DRAFT, 2026-12-27. Not in force. Resolve every "Open" item, then remove this comment before moving the file to the repository root. -->
-
-The planned Apache-2.0 license covers original MigrationLab code only. It does not relicense the third-party material described here. This file records what was found; it is not a legal conclusion.
+The [Apache-2.0 license](LICENSE) covers original MigrationLab code only. It does not relicense the third-party material described here. This file records what was found; it is not a legal conclusion. Items marked "Open" have not been settled, so do not assume that the project's license covers them.
 
 ## Saleor
 
@@ -59,7 +57,7 @@ These packages are installed separately under their own terms. Their code is not
 
 | Package | Version | Use | Declared license | Status |
 |---|---|---|---|---|
-| pglast | 8.6 | Direct, runtime | GPL-3.0-or-later | **Open, blocks the license choice** |
+| pglast | 8.6 | Direct, runtime | GPL-3.0-or-later | Stronger terms than this project's own. See below |
 | psycopg | 3.3.6 | Direct, runtime | LGPL-3.0-only | Open |
 | psycopg-binary | 3.3.6 | Through psycopg | LGPL-3.0-only | Open, including libraries bundled in the wheel |
 | certifi | 2026.7.22 | Transitive | MPL-2.0 | Open |
@@ -67,7 +65,9 @@ These packages are installed separately under their own terms. Their code is not
 | requests | 2.34.2 | Direct, runtime | Apache-2.0 | Listed |
 | pytest | 9.1.1 | Direct, development | MIT | Listed |
 
-The full list of 37 packages is in the [release audit](../audit.md#python-dependencies). Regenerate it with `scripts/release/inventory.py`. The script does not see code bundled inside binary wheels. Distributing an environment, container image or bundled application would need the complete notices for everything inside it.
+The full list of 37 packages is in the [release audit](docs/release/v0.1.0/audit.md#python-dependencies). Regenerate it with `scripts/release/inventory.py`. The script does not see code bundled inside binary wheels. Distributing an environment, container image or bundled application would need the complete notices for everything inside it.
+
+MigrationLab imports `pglast`, which declares GPL-3.0-or-later. This repository contains only MigrationLab's own source and does not include `pglast`. If you distribute something that bundles the two, such as an image or installer, the GPL's terms may apply to the whole. See the [pglast notes](docs/release/v0.1.0/licensing-options.md).
 
 ## Bundled artifacts
 

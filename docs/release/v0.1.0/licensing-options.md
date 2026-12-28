@@ -1,6 +1,6 @@
 # pglast licensing options
 
-**Decision pending.** The project declares `pglast>=8.6` as a direct runtime dependency and locks version 8.6. Its release metadata declares GPL-3.0-or-later. Harsha chose Apache-2.0 for the project's own code on 2026-12-28, replacing the earlier MIT proposal. That license concerns original MigrationLab files for which the project has permission to grant a license. How that license interacts with the distribution of a potential covered combination is a separate question. [PyPI release metadata](https://pypi.org/project/pglast/8.6/)
+**Apache-2.0 is in force for the project's own source since 2026-12-28. Distributing a build that includes pglast is not decided.** The project declares `pglast>=8.6` as a direct runtime dependency and locks version 8.6. Its release metadata declares GPL-3.0-or-later. Harsha chose Apache-2.0 for the project's own code on 2026-12-28, replacing the earlier MIT proposal. That license concerns original MigrationLab files for which the project has permission to grant a license. How that license interacts with the distribution of a potential covered combination is a separate question. [PyPI release metadata](https://pypi.org/project/pglast/8.6/)
 
 ## Release choices
 

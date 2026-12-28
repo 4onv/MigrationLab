@@ -122,9 +122,9 @@ This is a small project and does not promise response times.
 
 ## License
 
-**There is no license file yet.** Apache-2.0 is the planned license for the project's own code. Until the file is added, you do not have general permission to reuse the code, so please ask before preparing a large change.
+The project's own code is under [Apache-2.0](LICENSE). Saleor excerpts, recorded data and dependencies have [their own terms](THIRD_PARTY_NOTICES.md).
 
-By opening a pull request, you confirm that you have the right to submit the work and agree that it can be released under Apache-2.0.
+By opening a pull request, you confirm that you have the right to submit the work and agree to release it under Apache-2.0.
 
 ## Conduct
 

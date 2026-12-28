@@ -10,7 +10,7 @@ Licenses below are what each package or file declares. This document draws no le
 
 | # | Finding | Decision needed |
 |---|---|---|
-| 1 | There is no root license, notice file or license metadata. MIT is **proposed** for original code, not adopted | Harsha's choice, and confirmation of past contributors' rights |
+| 1 | Settled on 2026-12-28, after this audit: Apache-2.0 for original code, with a root license and notices file | None |
 | 2 | `pglast` 8.6, a **direct runtime** dependency, declares **GPL-3.0-or-later** and lists no license file in its metadata | Qualified review of how it fits the MIT proposal, or replace or isolate it, before choosing a license |
 | 3 | `psycopg` and `psycopg-binary` 3.3.6 declare LGPL-3.0-only. `certifi` declares MPL-2.0 | Manual review, including what the binary wheel bundles |
 | 4 | Saleor (BSD-3-Clause) code appears in `research/scenarios/patches/`, with no Saleor notice in the tracked tree. Recorded runs also hold source search results | Add the notice and state which files it covers |
