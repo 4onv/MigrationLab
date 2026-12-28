@@ -40,6 +40,10 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 
 No other application, framework or database is supported.
 
+## How to contribute
+
+The [contributing guide](docs/guides/contributing.md) starts with a task that needs no installation and covers [CPU and memory profiling](docs/guides/contributing.md#profile-evidence-ingest-and-queries), [concurrency tests](docs/guides/contributing.md#pick-a-task), and [optional model resources](docs/guides/contributing.md#resources-to-investigate).
+
 ## How it works
 
 1. **Expand:** add the new structure beside the old one.

@@ -32,7 +32,7 @@ export MIGPROTO_LLM_MAX_COMPLETION_TOKENS=8192
 
 Endpoint references for the client settings. [Ollama](https://docs.ollama.com/api/openai-compatibility) · [OpenAI](https://platform.openai.com/docs/api-reference/chat/create) · [Groq](https://console.groq.com/docs/openai) · [Anthropic](https://platform.claude.com/docs/en/api/openai-sdk)
 
-Hosted providers send prompts, including schema and code excerpts, to a third party and cost money. Follow the repository's rules on approval, and on the 33B limit for small-model systems.
+Hosted providers send prompts, including schema and code excerpts, to a third party and may cost money. Follow the repository's rules on approval, and on the 33B limit for small-model systems. The [contributing guide](../../guides/contributing.md#optional-model-experiments) lists free options to investigate and checks to run first.
 
 ## Refused before anything is sent
 

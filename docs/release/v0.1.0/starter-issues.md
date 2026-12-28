@@ -14,6 +14,8 @@ The project supports two Django and PostgreSQL applications: Saleor, the referen
 | 4 | [Explain Docker failures in setup](#4-explain-docker-failures-in-setup) | `good first issue` | **Yes** |
 | 5 | [Manage keyboard focus in the drawer and tour](#5-manage-keyboard-focus-in-the-drawer-and-tour) | `help wanted` | No |
 | 6 | [Make Langfuse an optional dependency](#6-make-langfuse-an-optional-dependency) | `help wanted` | Only if needed |
+| 7 | [Test execution lock contention and handoff](#7-test-execution-lock-contention-and-handoff) | `help wanted` | No |
+| 8 | [Profile evidence ingest and queries](#8-profile-evidence-ingest-and-queries) | `help wanted` | No |
 
 **Phase 9 hold.** Its source hashes cover every `migproto/**/*.py` file. Do not merge issue 4, or any Python change from issue 6, into the campaign checkout until Phase 9 is scored.
 
@@ -182,4 +184,42 @@ uv run --no-sync pytest -q tests/memory/test_ui.py
 ```bash
 uv run --no-sync pytest -q tests/agents/test_tracing.py
 uv run --no-sync pytest -q tests --tier=cpu
+```
+
+---
+
+## 7. Test execution lock contention and handoff
+
+`help wanted`
+
+`tests/runner/test_lock.py` covers one competing process and recovery after a holder is killed. Add a CPU-tier test in that file for several independent contenders and an orderly handoff.
+
+**Acceptance**
+
+- Point every process at the same temporary `MIGPROTO_LOCK_PATH`. Have the holder signal after `execution_lock` has acquired the lock and written its owner metadata.
+- Release the contenders together using an event or barrier while the holder still has the lock. Verify that each gets `ExecutionBusy` with the holder's PID, command and run ID.
+- Let the holder exit the context normally. Have one contender retry and verify it can acquire the lock, publish its own owner metadata and clear that metadata when it releases the lock.
+- Use bounded waits and clean up all child processes even on failure. Synchronize through events or barriers without sleeps. Keep the change in the test file.
+
+```bash
+uv run --no-sync pytest -q --tier=cpu tests/runner/test_lock.py
+```
+
+---
+
+## 8. Profile evidence ingest and queries
+
+`help wanted`
+
+Add an opt-in CPU benchmark to measure the cost of ingesting completed runs into SQLite and reading their evidence. Use `tests/memory/fixtures/owner2-synthetic-loop` as the workload and `tests/memory/test_owner2.py` as a guide to its expected results.
+
+**Acceptance**
+
+- Copy the synthetic fixture into uniquely named directories under a temporary runs directory at documented workload sizes. Use a fresh temporary SQLite database for each ingest trial and pass the temporary runs directory explicitly to `store.ingest_all`.
+- Profile `store.ingest_all` and `query.run_detail` separately. Report process CPU time and peak Python allocations in separate measurement passes, using `time.process_time` and `tracemalloc`. Keep fixture copying and database setup outside the measured operations.
+- Document the command and report workload size, repeat count, Python and SQLite versions, and results with units. Keep the benchmark opt-in and free of timing thresholds.
+- Check run and attempt counts, verdicts, scoped observation IDs, and both resolved and unresolved claim links. Scope the work to the benchmark and its instructions. Preserve the fixture, evidence semantics and query behavior.
+
+```bash
+uv run --no-sync pytest -q --tier=cpu tests/memory/test_owner2.py
 ```

@@ -6,6 +6,7 @@
 |---|---|
 | Try the project | [README](../README.md#try-it-without-a-gpu) |
 | Run Tickets, Saleor, a model or the tests | [Running guide](guides/running.md) |
+| Contribute with any hardware | [Contributing guide](guides/contributing.md) |
 | See how a failed plan was repaired | [Walkthrough](guides/walkthrough.md) |
 | Understand how the parts fit together | [Architecture](architecture.md) |
 | Use the review UI | [UI guide](guides/ui.md) |

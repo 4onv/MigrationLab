@@ -8,7 +8,7 @@ DRAFT, not in force. Links are written for the repository root. Before moving th
 
 # Contributing to MigrationLab
 
-MigrationLab runs database migration plans while an old and a new version of an app share one database, and records what breaks. You can contribute without a GPU, a model or a paid service.
+MigrationLab runs database migration plans while an old and a new version of an app share one database, and records what breaks. You can contribute without a GPU, a model or a paid service. The [contributing guide](docs/guides/contributing.md) has a first task that needs no installation and more ideas for any hardware.
 
 ## Start on a CPU
 
