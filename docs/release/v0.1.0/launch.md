@@ -1,19 +1,22 @@
 # v0.1.0 launch drafts
 
-Status: **unreleased**, 2026-12-27. Nothing here has been posted.
+Status: **unreleased and unapproved**, updated 2026-12-28. None of these posts has been sent. v0.1.0 is planned as source only.
 
-## Before posting
+## Required checks before posting
 
-- [ ] Harsha has approved the release commit, the license and publication.
-- [ ] Verify `scripts/replay_examples.sh` in a fresh clone. The launcher passed local checks in the working tree.
-- [ ] `scripts/quickstart.sh` has been run from start to finish.
-- [ ] The Tickets commands in the [proposed README](proposed/README.md#try-it-without-a-gpu) have been run in a fresh clone.
-- [ ] Every `REPO-URL` is replaced, and its links work while signed out.
-- [ ] Each community's current rules on self-promotion and AI-written text have been checked. Put the posts in your own words first.
+All are pending.
 
-**When editing results:** keep the two experiments separate. Never combine their numbers, call an expected-outcome match a Saleor pass, or say the Qwen settings caused a difference. Both experiments used Saleor only. Never credit their results to Tickets, and report a Tickets success as "Runner PASS, no second judge".
+- [ ] Harsha has approved the release commit and publication.
+- [ ] The linked files and `migproto replay` exist on `main`.
+- [ ] The replay steps below work in a fresh clone of that commit.
+- [ ] `scripts/quickstart.sh` has run from start to finish on a clean machine.
+- [ ] The [Tickets steps](../../guides/running.md#tickets) work in a fresh clone.
+- [ ] Every link works while signed out.
+- [ ] Each community's rules on self-promotion and AI-written text have been checked. Rewrite posts in your own words.
 
-Sources: [configuration K](../../../research/results/results.md#configuration-k-results-done-0800) and [Phase 5](../../../research/decisions/phase5-solo-pilot.md#pilot-results-2026-12-27).
+**Editing rules.** Keep experiments separate. Say that the runner checks are ours. Claim no advantage for either agent design, and report Tickets as "Runner PASS, no second judge".
+
+Sources are the [walkthrough](../../guides/walkthrough.md) and [design trials](../../../research/decisions/swarm.md).
 
 ---
 
@@ -21,104 +24,42 @@ Sources: [configuration K](../../../research/results/results.md#configuration-k-
 
 **Title:** MigrationLab v0.1.0 (unreleased draft)
 
-MigrationLab runs a staged database migration while the old and new versions of an app share one disposable PostgreSQL database. It records which reads, writes and data checks fail. This first release supports two Django and PostgreSQL applications: Saleor, an open-source shop and the reference implementation, and Tickets, a small example written for this project.
+A migration can succeed and still break the app version that is already running. In one recorded Saleor review, the first attempt added a foreign key that broke customer deletes in the old app, and our runner failed it. The model removed the key. The second attempt passed our project-authored runner checks, and Saleor's own account tests had no new failures. Without the key, the database no longer blocks orphaned profiles.
 
-**Included**
+MigrationLab is a research tool that runs staged PostgreSQL migrations with old and new app versions sharing one test database. See the [changelog](https://github.com/harsha711/MigrationLab/blob/main/CHANGELOG.md) for contents and limits.
 
-- A runner that executes plans stage by stage and decides pass or fail
-- Five recorded runs to replay without a GPU, including failed attempts
-- A quickstart that runs prepared plans against Saleor without a model
-- A Tickets example that runs prepared plans without Saleor. It has no planner, strict checks, background traffic or second judge
-- Optional model-written plans for Saleor through an OpenAI-compatible endpoint
-- Saleor's own account tests as a separate second judge for Saleor plans
-
-**Start here**
+**Replay the recorded runs** with `git` and [`uv`](https://docs.astral.sh/uv/). This runs no migration and calls no model.
 
 ```bash
+git clone https://github.com/harsha711/MigrationLab.git
+cd MigrationLab
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked
-bash scripts/replay_examples.sh
+env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay
 ```
 
-To run the prepared Saleor plans, use `bash scripts/quickstart.sh`. It needs Linux, Docker, `git`, `uv` and `libmagic`.
-
-To try Tickets without Saleor, first install its locked environment and start a local PostgreSQL, as the README shows. Then run:
-
-```bash
-env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto staged \
-  --scenario tickets-rename-memo \
-  --plan research/scenarios/proposals/scripted/tickets-rename-memo/staged.json \
-  --tests research/scenarios/proposals/scripted/tickets-rename-memo/tester.json \
-  --provenance scripted
-```
-
-The project wrote the Tickets app, plans and checks, so a success means "Runner PASS, no second judge".
-
-**Two separate experiments, both on Saleor**
-
-1. **Nemotron 3.5 Lightning, October 2026 (historical).** Separate agent roles and a single agent each matched this project's expected outcomes in 11 of 18 reviews. Roles used 46.36% fewer tokens (1,716,848 vs 3,200,390) but more summed review time (4.8 h vs 4.1 h). These are not passes from Saleor's tests.
-2. **Qwen3.8-27B-FP8, December 2026 (pilot).** With four settings bundled together, 4 of 4 reviews reached the runner, against 1 of 4 without them. Reviews that passed both the runner and Saleor's tests were 2 of 4 against 1 of 4. No review that merged duplicate customers passed, and no recovery from a live deadlock was observed. The pilot cannot show that the settings caused the difference.
-
-**Limits**
-
-A pass covers only the data, versions, request patterns and machine tested. It is not a zero-downtime guarantee. We wrote the scenarios and runner checks, and the SQL guard is not a sandbox. Do not use this on a production database.
+Open http://127.0.0.1:8765/#/run/agent-repair-move-columns. For native Windows, use the [PowerShell steps](https://github.com/harsha711/MigrationLab/blob/main/docs/guides/running.md#native-windows).
 
 ---
 
 ## Technical post
 
-**Title:** The migration succeeded. The old app stopped working.
+**Title:** The first migration broke customer deletes in the old app. The revision passed.
 
-During a rolling deploy, old and new servers run at the same time and share a database. A schema change can suit the new version and break the old one.
+During a rolling deploy, old and new servers share one database. I asked a model (Qwen3.8-27B) to move two columns out of the customer table in Saleor, an open-source shop.
 
-I reproduced this with Saleor, an open-source shop, by renaming one column in its customer table. The 110 account tests I ran passed, and so did the migration. The old app could then no longer read, save or create a customer. The tests had checked one version at a time.
+Its first executed plan gave the new table a foreign key to the customer table. The old app knew nothing about the new table, so the key blocked its customer deletes. 147 of 3,187 background requests failed, and the runner refused to drop the old columns.
 
-### Run both versions
+The model revised the plan from that evidence and removed the foreign key. The second attempt passed all 65 of our runner checks, and Saleor's own account tests had no new failures. The database no longer prevents a profile row without a customer, so a person should review that trade-off. This is one review and gives no success rate.
 
-MigrationLab takes a plan made of stages:
+**What is still hard.** In separate trials on merging duplicate customers, our runner passed 0/25 counted reviews. Saleor's tests weren't run because no plan passed.
 
-1. Add the new structure.
-2. Copy the data and keep both places in sync.
-3. Start the new app beside the old one.
-4. Stop the old app.
-5. Remove the old structure.
+On the easier rename and move-columns cases, one agent and a six-planner swarm each passed both judges in 5 of 5 reviews per case. The swarm used about 7 times the tokens. Five reviews per arm on cases this easy cannot rank the designs. I have not run a strong reference model. The merge trials used different settings, so do not compare their numbers with these.
 
-It runs the plan on a disposable PostgreSQL database with real servers for both versions. Saleor is the reference application. A small Tickets app that I wrote is a second, simpler example. Along the way it checks whether each version can read what the other wrote, and whether existing data survived. It refuses step 5 while the old app is running or after an earlier check has failed.
+I wrote the scenarios and runner checks. A pass covers only the data, versions, requests and machine tested.
 
-For Saleor, a person or a language model can write the plan. The model can revise it after a failure, but only the runner decides whether it passed. Tickets takes prepared plans only.
+Replay the failure and repair locally: https://github.com/harsha711/MigrationLab
 
-### A failure that is easy to miss
-
-In one recorded review, a model moved two columns from the customer table into a new table. Its first plan gave the new table a foreign key to the customer table.
-
-The old app knew nothing about the new table. When it tried to delete a customer, the foreign key blocked it. In that attempt, 147 of 3,187 background requests failed, and the runner refused to drop the old columns.
-
-The model's fix was to remove the foreign key. The second attempt passed all 65 checks, and Saleor's own account tests found no new failures. The fix has a cost: the database no longer prevents a profile row without a customer.
-
-That is one review, not a success rate.
-
-### What the experiments show
-
-I ran two separate experiments, both on Saleor. The models, settings and scoring differ, so the numbers cannot be compared.
-
-**Experiment 1: Nemotron 3.5 Lightning, October 2026.** I compared separate investigator, planner and tester roles with one agent doing the same steps. Each matched the expected outcome in 11 of 18 reviews. I wrote those expected outcomes; they are not results from Saleor's tests. Roles used 1,716,848 tokens and the single agent used 3,200,390, or 46.36% fewer for roles. Roles also took longer in total: 4.8 hours of summed review time against 4.1.
-
-**Experiment 2: Qwen3.8-27B-FP8, December 2026.** I compared one agent's current settings with a bundle of four. One setting runs the latest draft when the budget blocks another repair. The other three add checks to the dry run.
-
-| | Current settings | Bundle |
-|---|---:|---:|
-| Reached the runner | 1 of 4 | 4 of 4 |
-| Passed the runner and Saleor's tests | 1 of 4 | 2 of 4 |
-
-All three passes were on the move-columns case. Merging duplicate customers passed in none of its four reviews. The lock probe saw one session wait and both finish, so it did not test recovery from a live deadlock. With four reviews per arm and four settings changed at once, I cannot say that the bundle caused the difference.
-
-### Limits
-
-- It supports two applications, Saleor and the Tickets example, both on Django and PostgreSQL.
-- I wrote the scenarios and the runner's checks. Saleor's tests are a second judge for Saleor plans, but they can miss lost data. Tickets has no second judge.
-- A pass covers only the data, versions, requests and machine tested. It does not prove zero downtime.
-- The SQL guard blocks known dangerous statements. It is not a sandbox.
-
-You can replay the recorded runs, including the failures, without a GPU: REPO-URL
+**Help wanted.** Explain a recorded failure, add CPU tests, profile the evidence store or check accessibility. None of these needs a GPU. [Contributor tasks](https://github.com/harsha711/MigrationLab/blob/main/docs/guides/contributing.md). The larger goal is support for other databases and applications ([roadmap](https://github.com/harsha711/MigrationLab/blob/main/docs/roadmap.md)).
 
 ---
 
@@ -126,152 +67,83 @@ You can replay the recorded runs, including the failures, without a GPU: REPO-UR
 
 **Title:** Show HN: MigrationLab – Run DB migrations against old and new app versions
 
-**URL:** REPO-URL
+**URL:** https://github.com/harsha711/MigrationLab
 
 **First comment**
 
-I built this after renaming one column in Saleor, an open-source Django shop. The migration and the 110 account tests I ran all passed, but the old version could no longer read, save or create a customer. That matters in a rolling deploy, where both versions share a database for a while.
+In one recorded run, a model's first migration added a foreign key that broke customer deletes in the old version of Saleor, and our runner failed it. The model removed the key. The second attempt passed my project-authored runner checks, and Saleor's own account tests had no new failures. The tradeoff is that the database no longer blocks orphaned profiles.
 
-MigrationLab runs a staged plan on a disposable Postgres database with both versions live. It checks reads and writes across versions, and refuses to drop old columns while the old app is running. Plans can be written by hand or, for Saleor, by a model. The runner decides the result.
+To replay it, clone the repository, then run:
 
-You can replay five recorded runs without a GPU. With Docker, you can also run prepared plans against Saleor, or against Tickets, a tiny Django app I wrote that needs no Saleor setup.
+```bash
+env -u UV_PROJECT_ENVIRONMENT uv sync --locked
+env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay
+```
 
-I have run two model experiments, both on Saleor, which are not comparable:
+Merging duplicate customers is still unsolved here. In those trials, our runner passed 0/25 counted reviews. Saleor tests weren't run. One agent and a swarm both passed 5 of 5 per easy case. I have no strong-model baseline.
 
-1. Nemotron 3.5 Lightning, October: separate roles and a single agent each matched my expected outcomes in 11 of 18 reviews. Roles used 46.36% fewer tokens (1,716,848 vs 3,200,390) but more summed review time (4.8 h vs 4.1 h). Those are my labels, not Saleor's tests.
-
-2. Qwen3.8-27B, December: with four settings bundled, 4 of 4 reviews reached the runner, vs 1 of 4 without them. Passing both my runner and Saleor's tests: 2 of 4 vs 1 of 4. Merging duplicate customers never passed, and I saw no recovery from a live deadlock. The sample is too small to credit the settings.
-
-It supports only Saleor and the Tickets example, both on Django and Postgres. I wrote the runner's checks, Tickets has no second judge, and a pass is not a zero-downtime guarantee.
-
-I would most like to hear about migrations that broke an old app version in ways these checks would miss.
+Today it works only with PostgreSQL, Saleor and a small Django example. I would most like to hear about breakages these checks would miss.
 
 ---
 
 ## r/PostgreSQL
 
-**Title:** A foreign key on the new table broke deletes in the old app during a staged migration. How do you handle this?
+**Title:** A foreign key on a new table broke deletes in the old app during a staged migration. How do you handle this?
 
-I am building a tool that runs staged migrations with the old and new versions of an app connected to the same Postgres database. One recorded failure, from Saleor, seemed worth sharing.
-
-The migration moved two columns from a customer table into a new profile table. Triggers kept both in sync while the two versions ran. The new table had this:
+I am building a research tool that runs staged migrations with old and new app versions connected to one Postgres database. In a recorded Saleor run, a plan moved two customer columns into a profile table with this definition:
 
 ```sql
 user_id integer PRIMARY KEY REFERENCES account_user (id)
 ```
 
-The old app did not know about the profile table, so its customer deletes hit the foreign key. In that attempt, 147 of 3,187 background requests failed.
+The old app did not know about the profile table, so its customer deletes hit the key. In that first attempt, 147 of 3,187 background requests failed and our runner failed the plan. The revised plan removed the key and passed our runner checks, and Saleor's own account tests had no new failures. Postgres no longer prevents orphaned profiles.
 
-The revised plan removed the foreign key and passed the checks. The cost is that Postgres no longer prevents orphaned profiles.
+Would you use `ON DELETE CASCADE`, a delete trigger, or add the constraint after the old version is gone?
 
-How would you handle this: `ON DELETE CASCADE`, a delete trigger, or adding the constraint after the old version is gone?
-
-The tool is MigrationLab. It currently supports two Django apps, Saleor and a small Tickets example I wrote, tested with Postgres 15 and synthetic data. A pass is not a zero-downtime guarantee, and its SQL guard is not a sandbox. The recorded run includes both plans and the failed checks: REPO-URL
+The data is synthetic and the runner checks are mine. Both plans can be replayed: https://github.com/harsha711/MigrationLab
 
 ---
 
 ## r/LocalLLaMA
 
-**Title:** Testing local models on database migrations by running their plans against two live app versions
+**Title:** A 27B model repaired one broken migration and has not solved a merge case
 
-MigrationLab asks a model for a staged Postgres migration, then runs it with old and new versions of Saleor sharing one database. Failed checks go back to the model. The model never grades itself.
+I run model-written Postgres migrations against old and new versions of Saleor on one database. Failed checks go back to the model, and only the runner decides the result.
 
-The repository also has Tickets, a small Django example for prepared plans. It does not use a model and is not part of the results below.
+In one Qwen3.8-27B-FP8 review, the first attempt added a foreign key that broke the old app's deletes and failed our runner. The second removed it and passed our project-authored checks, and Saleor's own account tests had no new failures. The database no longer blocks orphaned profiles. In separate trials on merging duplicate customers, our runner passed 0/25 counted reviews. Saleor tests weren't run. On two easier cases, one agent and a six-planner swarm each passed 5 of 5 per case. The swarm used about 7 times the tokens.
 
-I have two separate experiments, both on Saleor. Models, settings and scoring differ, so please do not compare the numbers across them.
+These samples are small, settings differ between trials, and there is no strong-model baseline.
 
-**1. Nemotron 3.5 Lightning 30B-A3B, NVFP4 (October, historical)**
+Replay without a GPU: https://github.com/harsha711/MigrationLab
 
-18 reviews per setup, 9 scenarios:
-
-| | Separate roles | Single agent |
-|---|---:|---:|
-| Matched my expected outcome | 11/18 | 11/18 |
-| Total tokens | 1,716,848 | 3,200,390 |
-| Summed review time | 4.8 h | 4.1 h |
-
-Roles used 46.36% fewer tokens but took longer in total. The expected outcomes are my labels, not Saleor's tests.
-
-**2. Qwen3.8-27B-FP8 on vLLM 0.27.1 (December, pilot)**
-
-One agent, four reviews per arm. The second arm turned on four settings together: a fallback that runs the latest draft when the budget blocks another repair, and three dry-run probes.
-
-| | Current settings | Bundle |
-|---|---:|---:|
-| Reached the runner | 1/4 | 4/4 |
-| Passed my runner and Saleor's tests | 1/4 | 2/4 |
-| Merge-duplicates passes | 0/2 | 0/2 |
-
-This is too small, with too many settings changed at once, to say that the bundle caused anything. I also saw no recovery from a live deadlock.
-
-In the two merge reviews with current settings, the first replies failed SQL validation. The retries were then cut off at the 16,384-token output limit.
-
-Live reviews need an OpenAI-compatible endpoint. Some token-limit settings also need vLLM's tokenizer endpoint. You can replay the recorded runs without a GPU or model: REPO-URL
-
-How do you stop reasoning models from using up the output limit before they finish long structured JSON?
+Which comparison would you run first on the merge case? [Research hypotheses](https://github.com/harsha711/MigrationLab/blob/main/docs/guides/contributing.md#research-hypotheses)
 
 ---
 
 ## X
 
-A thread of five posts.
-
 **1**
 
-> In a rolling deploy, two versions of your app share one database. A migration can succeed and still break the old one.
->
-> MigrationLab runs a staged plan with both versions live on a throwaway Postgres database and records what fails.
->
-> REPO-URL
+> Attempt 1 added a foreign key that broke old Saleor's customer deletes and failed. Attempt 2 removed it, passing our runner checks and Saleor's account tests with no new failures. The database no longer blocks orphaned profiles.
 
 **2**
 
-> I renamed one column in Saleor, an open-source shop. The migration and the 110 account tests I ran all passed.
->
-> The old app could then no longer read, save or create a customer.
->
-> You can replay that recorded run without a GPU.
+> Merging duplicate customers is harder. In those trials, our runner passed 0/25 counted reviews. Saleor tests weren't run.
 
 **3**
 
-> Experiment 1 (Saleor, Nemotron 3.5 Lightning, October): separate roles and one agent each matched my expected outcomes in 11 of 18 reviews.
->
-> Roles used 46.36% fewer tokens (1,716,848 vs 3,200,390) but more summed time (4.8 h vs 4.1 h).
->
-> My labels, not Saleor's tests.
+> One agent and a swarm each passed 5 of 5 per easy case. No advantage shown, and no strong-model baseline.
 
 **4**
 
-> Experiment 2 (Saleor, Qwen3.8-27B, December, not comparable): 4 of 4 reviews reached the runner with four settings bundled, 1 of 4 without.
->
-> Passed my runner and Saleor's tests: 2 of 4 vs 1 of 4. Merges: 0.
->
-> No live deadlock recovery seen. Too small to show cause.
-
-**5**
-
-> Limits: Django and Postgres only, with Saleor and a small Tickets example that has no second judge. Data is synthetic, and I wrote the runner checks. A pass is not a zero-downtime guarantee.
->
-> Starter issues need no GPU: REPO-URL/issues
+> Replay the failure and repair without a GPU, or pick a contributor task: https://github.com/harsha711/MigrationLab
 
 ---
 
 ## LinkedIn
 
-A database migration can succeed and still break the version of your app that is already running.
+A database migration can break the version of your app that is already running. In one recorded run, a model's first plan broke customer deletes in the old version of Saleor, an open-source shop, and our runner failed it. The revised plan removed a foreign key. It passed our project-authored runner checks, and Saleor's own account tests had no new failures. The database no longer blocks orphaned profiles.
 
-During a rolling deploy, old and new servers share one database. I renamed a single column in Saleor, an open-source shop. The migration and the 110 account tests I ran all passed, but the old app could no longer read, save or create a customer.
+Harder work remains. In trials on merging duplicate customers, our runner passed 0/25 counted reviews. Saleor tests weren't run.
 
-MigrationLab runs a staged migration with both versions live on a disposable PostgreSQL database, and records what fails. For Saleor, a person or a language model can write the plan. The runner decides whether it passes.
-
-I have run two separate experiments, both on Saleor, and their results are not comparable:
-
-1. Nemotron 3.5 Lightning, October 2026. Separate agent roles and a single agent each matched my expected outcomes in 11 of 18 reviews. Roles used 46.36% fewer tokens (1,716,848 vs 3,200,390) but more summed review time (4.8 h vs 4.1 h). These are my labels, not results from Saleor's tests.
-
-2. Qwen3.8-27B, December 2026. With four settings bundled together, 4 of 4 reviews reached the runner, against 1 of 4 without them. Passes from both my runner and Saleor's tests were 2 of 4 against 1 of 4. Merging duplicate customers never passed, and I saw no recovery from a live deadlock. The pilot is too small to say that the settings caused the difference.
-
-This is a research tool for Django and PostgreSQL. It supports Saleor and Tickets, a small example app I wrote that runs prepared plans and has no second judge. A pass covers only what was tested and does not guarantee zero downtime.
-
-You can replay the recorded runs, including the failures, without a GPU: REPO-URL
-
-Which migration has broken an older version of your app?
+MigrationLab is a research tool for PostgreSQL and two Django apps. You can replay the recorded runs without a GPU, and contributions on testing, accessibility and database support are welcome: https://github.com/harsha711/MigrationLab

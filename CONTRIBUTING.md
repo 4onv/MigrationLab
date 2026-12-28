@@ -2,9 +2,31 @@
 
 MigrationLab runs database migration plans while an old and a new version of an app share one database, and records what breaks. You can contribute without a GPU, a model or a paid service. The [contributing guide](docs/guides/contributing.md) has a first task that needs no installation and more ideas for any hardware.
 
+Browse [good first issues](https://github.com/harsha711/MigrationLab/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), [CPU tasks](docs/guides/contributing.md#pick-a-task) or the [tests](tests), or [review the client interface for your framework](https://github.com/harsha711/MigrationLab/issues/15).
+
+## Get the code
+
+**To try the project**, clone it and stay on `main`, the stable version.
+
+```bash
+git clone https://github.com/harsha711/MigrationLab.git
+cd MigrationLab
+git switch main
+```
+
+**To contribute**, fork the repository on GitHub, then start your branch from `dev`. Replace `YOUR-USERNAME` with your GitHub username.
+
+```bash
+git clone https://github.com/YOUR-USERNAME/MigrationLab.git
+cd MigrationLab
+git remote add upstream https://github.com/harsha711/MigrationLab.git
+git fetch upstream
+git switch -c my-change upstream/dev
+```
+
 ## Start on a CPU
 
-You need [`uv`](https://docs.astral.sh/uv/). On Linux, macOS or WSL2:
+You need [`uv`](https://docs.astral.sh/uv/). From the repository root on Linux, macOS or WSL2, run
 
 ```bash
 unset UV_PROJECT_ENVIRONMENT   # otherwise uv can install into the wrong environment
@@ -117,7 +139,7 @@ Agents under evaluation must never see expected answers. Do not add reference pl
 
 ## Pull requests
 
-Branch from `dev` and open your pull request against `dev`. `main` holds the stable version and is updated from `dev` by the maintainer. A pull request needs passing tests and one approval, and the form asks for everything below.
+Push your branch to your fork and open the pull request against `dev` in this repository. `main` holds the stable version and is updated from `dev` by the maintainer. A pull request needs passing tests and one approval, and the form asks for everything below.
 
 1. Keep each pull request to one change, and explain the problem it solves.
 2. Add or update tests, and update any documentation the change makes wrong.

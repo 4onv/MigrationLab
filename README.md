@@ -1,22 +1,28 @@
 # MigrationLab
 
+[![CPU checks on main](https://github.com/harsha711/MigrationLab/actions/workflows/cpu.yml/badge.svg?branch=main)](https://github.com/harsha711/MigrationLab/actions/workflows/cpu.yml?query=branch%3Amain)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **A research tool that runs a staged Django/PostgreSQL migration with the old and new versions of an app sharing one test database, and shows what breaks.**
 
 During a rolling deploy, old and new servers use the same database. In one [recorded run](examples/unsafe-rename), we renamed a column in [Saleor](https://github.com/saleor/saleor), an open-source shop. The migration succeeded, but the old app could no longer read, save or create a customer.
 
 Plans can be written by hand or by a language model. Only the runner decides pass or fail.
 
-New to database migrations? Start with the [one-page introduction](docs/about.md).
+The animated preview below summarizes a different scenario, moving two columns.
 
-[![Demo: attempt 1 of a recorded review, where the old app fails to delete a customer](docs/demo/poster.png)](docs/demo/migrationlab-demo.mp4)
+[![20-second diagrams of a recorded review. First, the old app cannot delete a customer. The fix removes a foreign key, so the database no longer prevents a profile row without a customer.](docs/images/replay-20s.gif)](docs/demo/migrationlab-demo.mp4)
 
-[Watch the 3-minute demo](docs/demo/migrationlab-demo.mp4) (captions, no sound) or [read the same review step by step](docs/guides/walkthrough.md).
+[Watch the 3-minute demo](docs/demo/migrationlab-demo.mp4) (captions, no sound) or [read the same review step by step](docs/guides/walkthrough.md). The checks behind its result were written in this project.
 
 ## Try it without a GPU
 
-**Replay recorded runs.** You need only [`uv`](https://docs.astral.sh/uv/). This runs no migration and calls no model.
+**Replay recorded runs.** You need Git and [`uv`](https://docs.astral.sh/uv/). This runs no migration and calls no model.
 
 ```bash
+git clone https://github.com/harsha711/MigrationLab.git
+cd MigrationLab
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked                       # once, may download packages
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay       # Ctrl+C stops it, --port N picks another port
 ```
@@ -42,13 +48,13 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 | Strict checks with background traffic | No | Rename, move-columns and merge-duplicates only |
 | Second judge | None | Saleor's own tests, run separately |
 
-No other application, framework or database is supported yet. **Our next goal is to work with any database and any client application, not only PostgreSQL and Django, and we want help with it.** See the [roadmap](docs/roadmap.md).
+No other application, framework or database is supported yet. See the [roadmap](docs/roadmap.md) for what comes next.
 
 ## How to contribute
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for the rules. **We most want help supporting other databases and applications:** see the [roadmap](docs/roadmap.md) and the [client interface design](docs/design/client-interface.md), and tell us what would not work for your app.
+**We most want help supporting other databases and applications.** Read the [client interface design](docs/design/client-interface.md), then [review the client interface for your framework](https://github.com/harsha711/MigrationLab/issues/15) and tell us what would not work for your app.
 
-The [contributing guide](docs/guides/contributing.md) starts with a task that needs no installation and covers [CPU and memory profiling](docs/guides/contributing.md#profile-evidence-ingest-and-queries), [concurrency tests](docs/guides/contributing.md#pick-a-task), and [optional model resources](docs/guides/contributing.md#resources-to-investigate).
+To start smaller, pick a [good first issue](https://github.com/harsha711/MigrationLab/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). The [contributing guide](docs/guides/contributing.md) begins with a task that needs no installation. It also covers [CPU tasks and concurrency tests](docs/guides/contributing.md#pick-a-task), [profiling](docs/guides/contributing.md#profile-evidence-ingest-and-queries), [research hypotheses](docs/guides/contributing.md#research-hypotheses) and [optional model resources](docs/guides/contributing.md#resources-to-investigate). You can also browse the [tests](tests). [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
 
 ## How it works
 
@@ -73,7 +79,7 @@ We study whether agents can use execution results to decide what context to ask 
 With Qwen3.8-27B on Saleor in December 2026, counting a plan as passed only if both the runner and Saleor's tests passed it:
 
 - **Two easier cases:** one agent and a six-planner swarm each passed 5 of 5 reviews per case. The swarm used about 7 times the tokens.
-- **Merging duplicate customers:** 0 of 25 counted reviews passed.
+- **Merging duplicate customers:** 0 of 25 counted reviews passed the project's own runner, so Saleor's tests did not run on them, unlike in the two easier cases.
 
 These samples are small and show no advantage for several agents. Read the [full trials](research/decisions/swarm.md) and the [latest pilot](research/decisions/phase5-solo-pilot.md). Earlier [Nemotron results](research/history/nemotron-overview.md) used different settings and are not comparable.
 
@@ -87,6 +93,7 @@ These samples are small and show no advantage for several agents. Read the [full
 
 | To | Read |
 |---|---|
+| Learn about database migrations | [One-page introduction](docs/about.md) |
 | Run plans, tests or a model | [Running guide](docs/guides/running.md) |
 | See what comes next | [Roadmap](docs/roadmap.md) |
 | Follow one review from failure to repair | [Walkthrough](docs/guides/walkthrough.md) |
