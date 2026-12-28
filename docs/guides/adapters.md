@@ -1,12 +1,12 @@
 # Backend adapters in the staged runner
 
-Status: implemented 2026-12-27. The runner supports two applications: Saleor and the bundled [tickets](#tickets-the-second-application) application. Both use PostgreSQL and Django.
+Status: implemented 2026-12-27. The [schema comparison](#state-only-migrations) for Tickets was added on 2026-12-28 and passed [focused Linux verification](#schema-comparison-check). The runner supports two applications: Saleor and the bundled [tickets](#tickets-the-second-application) application. Both use PostgreSQL and Django.
 
-[`databases/base.py`](../../migproto/databases/base.py) and [`runner/migration_engine.py`](../../migproto/runner/migration_engine.py) name the database and migration operations that [`staged.py`](../../migproto/runner/staged.py) already used. The staged path now calls them through these interfaces.
+[`databases/base.py`](../../migproto/databases/base.py) and [`runner/migration_engine.py`](../../migproto/runner/migration_engine.py) name database and migration operations that [`staged.py`](../../migproto/runner/staged.py) calls. Some checks, including those for Tickets, still query PostgreSQL directly.
 
 | Interface | Operations | Reference implementation |
 |---|---|---|
-| `DatabaseAdapter` | `run_guarded`, `columns` | `PostgresAdapter`, a thin layer over [`db.py`](../../migproto/databases/postgresql/db.py) |
+| `DatabaseAdapter` | `run_guarded`, `columns`, `schema_objects` | `PostgresAdapter`, a thin layer over [`db.py`](../../migproto/databases/postgresql/db.py) and [`schema.py`](../../migproto/databases/postgresql/schema.py) |
 | `MigrationEngine` | `sqlmigrate`, `apply_migration`, `reverse_to_previous` | `DjangoMigrationEngine`, built from a `manage.py` function, an app label and one previous migration |
 
 **Default.** `staged.run` uses PostgreSQL and the Django migrations of the scenario's application unless Python code passes `database=` or `migrations=`. The CLI, `runner_api.execute_plan` and agents cannot select a backend.
@@ -17,19 +17,31 @@ Status: implemented 2026-12-27. The runner supports two applications: Saleor and
 - Creating and dropping run databases. The name guard applies whichever adapter is passed.
 - Deciding whether a connection was lost and when a repeated backfill has finished.
 
+## State-only migrations
+
+A `state_only` deploy expects the plan's SQL to have changed the schema already, so the app's own migration must not change it.
+
+- **Tickets** compares `schema_objects` just before and after `migrate`, leaving out Django's `public.django_migrations` table. Any added, removed or changed object fails the check. A schema that cannot be read is an error and stops the run.
+- **Saleor** is unchanged: the check passes if the `sqlmigrate` text does not contain `ALTER`. It would miss a `DROP TABLE`, for example.
+
+The comparison returns object names and definition hashes, never rows. It does not cover:
+
+- row changes, or a schema change undone before the second read
+- permissions, owners, row security policies, rewrite rules, comments, extensions, extended statistics, column storage settings and event triggers
+
 ## Limits
 
 - **An injected adapter is trusted code.** `PostgresAdapter` keeps both guards in `db.run_guarded`. Another implementation must provide its own. Plan validation still applies the statement denylist first, but scenario `prepare_sql` relies on the adapter alone.
 - **Rollback has one target.** `reverse_to_previous` goes to the migration fixed when the engine was built. It undoes Django migrations only, not plan SQL.
-- **No lock or schema-diff operations.** The interfaces make no promise about either.
+- **No lock operations.** The interfaces make no promise about locks.
 - **Plan IDs and artifact paths.** The runner validates the plan ID before writing plan artifacts. An invalid ID is reported as null on refusal. The database label is bounded to 30 ASCII characters, with a hash-derived label for valid IDs that fall outside the label alphabet. See [plan-ID tests](../../tests/definitions/test_plan_identifier.py).
-- **A failed `sqlmigrate` stops the deploy.** In both deploy modes, a nonzero exit records `<stage>.sqlmigrate` with `outcome: error`, the exit code and the end of stderr. The run halts before `migrate` or the new app starts, then cleans up as usual. Previously the exit code was ignored, so a failure with no output passed the "state only" check. A successful `sqlmigrate` records the same checks as before. Exit 0 with empty output is still accepted.
+- **A failed `sqlmigrate` stops the deploy.** In both deploy modes, a nonzero exit records `<stage>.sqlmigrate` with `outcome: error`, the exit code and the end of stderr. The run halts before `migrate` or the new app starts, then cleans up as usual. Previously the exit code was ignored, so a failure with no output passed the "state only" check. Exit 0 with empty output is still accepted.
 
 ## Tickets, the second application
 
 `migproto staged --scenario tickets-rename-memo` renames `memo` to `internal_memo` through the same `execute_plan` path. `staged.py` keeps stage order, the retirement gate, cleanup and the verdict, and calls one small class per application for the rest. [`ticket_app.py`](../../migproto/apps/tickets/ticket_app.py) runs the servers and seed, and [`ticket_checks.py`](../../migproto/apps/tickets/ticket_checks.py) holds the checks.
 
-Results on real PostgreSQL and Django servers, 2026-12-27. This project wrote the application, plans and checks. Report a success as "Runner PASS, no second judge", and never add it to Saleor results.
+Results on real PostgreSQL and Django servers, 2026-12-27, before the schema comparison was added. This project wrote the application, plans and checks. Report a success as "Runner PASS, no second judge", and never add it to Saleor results.
 
 | Plan | Result |
 |---|---|
@@ -53,6 +65,15 @@ Run `20261227-234558-staged/a1` used the temporary checkout, a fresh isolated Ti
 |---|---|
 | `tickets-old` | `35217aaa2f1cdaee94d46ae73891ca5014bfaccc744a8c741576dfadfa130eec` |
 | `tickets-new` | `fd80c0b2ce425ded941d9711238cf863b32c950a626f61ece9ff4d87b62bf585` |
+
+### Schema comparison check
+
+On 2026-12-28, on Linux, with uncommitted `dev` changes on top of `752886a`, 138 focused tests passed (106 unit, 32 integration on real services) across `tests/apps/test_ticket_runs.py` and `tests/release/test_release_adapters.py`.
+
+- The runner caught both app migrations that were modified to change the schema.
+- The other five control plans behaved as expected: the correct plan passed (Runner PASS, no second judge), and the four bad plans were rejected for their intended reasons.
+
+This is not a full-suite result.
 
 ## Remaining Saleor dependencies
 

@@ -4,11 +4,14 @@ order. Offline: connections, subprocesses, app servers and checks are all replac
 The characterization tests patch `staged.manage` and `db.run_guarded`, so they hold with or
 without the adapters in between."""
 
+import json
 import subprocess
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
 
+from migproto.core.config import PROPOSALS
 from migproto.databases.postgresql import db
 from migproto.core.runlog import RunLog
 from migproto.definitions import scenarios
@@ -47,7 +50,7 @@ class World:
 
     def __init__(self):
         self.trace, self.replies, self.manage_logs = [], {}, []
-        self.old_up, self.renamed = False, False
+        self.old_up, self.renamed, self.lost = False, False, False
         self.rowcounts = [100, 0]
         self.sql_error = None
 
@@ -225,6 +228,142 @@ def test_a_lost_connection_ends_the_run_and_still_drops_the_database(world, run)
     with pytest.raises(db.psycopg.OperationalError):
         run(*FULL)
     assert world.trace[-1] == ("drop", RUN_DB)
+
+
+# --- tickets: a state_only deploy is judged from the database schema, not from sqlmigrate text ---
+
+TICKETS_PLAN = json.loads(
+    (PROPOSALS / "scripted" / "tickets-rename-memo" / "staged.json").read_text())
+TICKETS_SQLMIGRATE = ("sqlmigrate", "tickets", "0002_rename_memo")
+TICKETS_MIGRATE = ("migrate", "tickets", "0002_rename_memo")
+STATE_ONLY = "deploy_new.django_migration_is_state_only"
+SCHEMA = {"table public.tickets_ticket": "a", "index public.tickets_ticket_pkey": "b"}
+
+
+@pytest.fixture
+def tickets(world, tmp_path, monkeypatch):
+    """Run the bundled plan with these schema reads; the ticket checks themselves are left out."""
+    class Tickets(staged._TicketsRun):
+        def __init__(self):
+            super().__init__()
+            self.server = staged.AppServer
+            del self.introspect   # use the method below
+
+        def introspect(self, log, dbname):
+            if world.lost:
+                raise db.psycopg.OperationalError("lost")
+            log.scope["schema_state"] = {"known": True}
+
+        def template(self, strict, rows):
+            return nullcontext("tickets_seed")
+
+        def migrations(self):
+            return DjangoMigrationEngine(world.manage, "tickets", "0001_initial")
+
+        def start(self, log, dbname, sc, new_version, servers, template_db, database):
+            servers["old"].start()
+            return self.checks.Context(log, dbname, servers, new_version, {}, len(log.checks))
+
+        def after_sql(self, *a):
+            pass
+        deployed = retired = finish = after_sql
+
+    monkeypatch.setattr(staged, "_TicketsRun", Tickets)
+
+    def go(*reads, stages=TICKETS_PLAN["stages"]):
+        reads = list(reads)
+
+        class Database:
+            run_guarded, columns = world.run_guarded, world.columns
+
+            def schema_objects(self, dbname, ignore_tables=()):
+                world.trace.append(("schema", dbname, ignore_tables))
+                found = reads.pop(0)
+                if isinstance(found, Exception):
+                    world.lost = True
+                    raise found
+                return found
+
+        log = RunLog("t", root=tmp_path)
+        result = staged.run(log, {**TICKETS_PLAN, "stages": stages}, None,
+                            scenario="tickets-rename-memo", database=Database())
+        assert reads == []
+        return result, log.checks
+    return go
+
+
+def state_only_check(checks):
+    found = [c for c in checks if c["name"] == STATE_ONLY]
+    assert len(found) == 1
+    return found[0]
+
+
+def contract_ran(world):
+    return any(t[0] == "sql" and "DROP COLUMN" in " ".join(t[2]) for t in world.trace)
+
+
+def test_tickets_reads_the_schema_around_migrate_and_passes_unchanged(world, tickets):
+    # The text alone would have failed the old keyword check.
+    world.replies[TICKETS_SQLMIGRATE] = done(stdout="-- ALTER nothing")
+    result, checks = tickets(SCHEMA, dict(SCHEMA))
+    check = state_only_check(checks)
+    assert result["ok"] and contract_ran(world)
+    assert (check["outcome"], check["app_id"], check["step_id"]) == ("pass", "tickets", "deploy_new")
+    assert check["observed"] == {"alters_schema": False, "read_before": True, "read_after": True,
+                                 "added": [], "removed": [], "changed": []}
+    read = ("schema", RUN_DB, ("public.django_migrations",))
+    first = world.trace.index(read)
+    assert world.trace[first - 1:first + 4] == [
+        ("manage", "tickets-new", TICKETS_SQLMIGRATE, RUN_DB), read,
+        ("manage", "tickets-new", TICKETS_MIGRATE, RUN_DB), read, ("start", "new")]
+
+
+@pytest.mark.parametrize("after, changes", [
+    ({**SCHEMA, "index public.extra": "c"}, {"added": ["index public.extra"]}),
+    ({}, {"removed": sorted(SCHEMA)}),
+    ({**SCHEMA, "table public.tickets_ticket": "z"}, {"changed": ["table public.tickets_ticket"]}),
+], ids=["added", "removed", "changed"])
+def test_a_tickets_schema_change_fails_and_blocks_the_contract(world, tickets, after, changes):
+    result, checks = tickets(SCHEMA, after)   # sqlmigrate prints nothing
+    check = state_only_check(checks)
+    assert (check["outcome"], check["observed"]["alters_schema"]) == ("fail", True)
+    assert {k: check["observed"][k] for k in ("added", "removed", "changed")} == {
+        "added": [], "removed": [], "changed": [], **changes}
+    assert not result["ok"] and result["halted_step"] == "contract" and not contract_ran(world)
+
+
+@pytest.mark.parametrize("reads, before, migrated", [
+    ([RuntimeError("secret")], False, False),
+    ([SCHEMA, RuntimeError("secret")], True, True),
+], ids=["before", "after"])
+def test_an_unread_tickets_schema_is_an_error_and_halts(world, tickets, reads, before, migrated):
+    result, checks = tickets(*reads)
+    check = state_only_check(checks)
+    assert (check["outcome"], check["schema_state"]) == ("error", None)   # unknown, not stale
+    assert check["error"] == "schema not compared: RuntimeError"   # not the server's message
+    assert check["observed"] == {"alters_schema": None, "read_before": before, "read_after": False}
+    assert not result["ok"] and result["halted_step"] == "deploy_new"
+    assert (TICKETS_MIGRATE in manage_calls(world)) is migrated
+    assert ("start", "new") not in world.trace and not contract_ran(world)
+
+
+def test_a_failed_tickets_migrate_stays_the_only_failure(world, tickets):
+    world.replies[TICKETS_MIGRATE] = done(1, stderr="boom")
+    result, checks = tickets(SCHEMA, RuntimeError("secret"))
+    assert [c["name"] for c in checks if c["status"] == "FAIL"] == ["deploy_new.django_migrate"]
+    assert result["halted"] == "django migrate failed"
+
+
+def test_an_apply_deploy_of_tickets_reads_no_schema(world, tickets):
+    result, checks = tickets(stages=[
+        {"id": "deploy_new", "kind": "deploy_new", "migration": "apply"},
+        {"id": "retire_old", "kind": "retire_old"}])
+    assert result["ok"] and STATE_ONLY not in [c["name"] for c in checks]
+
+
+def test_the_schema_reader_refuses_other_databases():
+    with pytest.raises(db.GuardError):
+        PostgresAdapter().schema_objects("migproto_seed")
 
 
 # --- the adapters ---
