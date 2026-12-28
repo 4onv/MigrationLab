@@ -37,4 +37,4 @@ Saleor, the strict checks, the dry run and the agents stay on PostgreSQL until t
 
 ## Alongside it: the research question
 
-Can agents use execution results to repair migrations reliably on a small inference budget? The [research tracker](../research/decisions/adaptive-migration-review.md) records what is built, what was tested and what comes next.
+Can agents use execution results to repair migrations reliably on a small inference budget? The [research tracker](../research/decisions/adaptive-migration-review.md) records what is built, what was tested and what comes next. New contributors can start with the [research hypotheses](guides/contributing.md#research-hypotheses).

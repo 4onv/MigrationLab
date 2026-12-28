@@ -12,6 +12,25 @@ Read the [contribution rules](../../CONTRIBUTING.md) first. To help with the nex
 
 A useful note names the check and lets another reader reach the same conclusion from the file. It can grow into [starter idea 1](../release/v0.1.0/starter-issues.md#1-explain-the-five-recorded-examples).
 
+## Research hypotheses
+
+Can agents use execution feedback to repair hard migrations on a small inference budget? Start with `solo`, one agent that plans and revises in a single conversation. Compare it with the same agent bringing in a specialist for an unresolved question, with both agents' costs counted against the same budget. Other comparisons can test on-demand context, different repair scopes, several agents, or a strong single model. Small-model systems may total at most 33B parameters across all models. A comparison with a strong model remains open.
+
+Saleor's merge-duplicates task merges duplicate customers while old and new app versions share the database. In two Qwen trials, [0 of 25 counted reviews passed](../../research/decisions/swarm.md#results-of-both-merge-duplicates-trials-2026-12-26). A pass needs both our project-authored runner and [Saleor's independent tests](../../research/evaluation/saleor-judge/README.md), which were not run because no plan passed the runner. The cause is still unknown.
+
+| Hypothesis | Comparison or diagnostic | Supporting evidence |
+|---|---|---|
+| Agents lack migration rules | Compare reviews with and without a general rules sheet | Fewer rule violations and more plans that pass both judges |
+| Agents lack schema or app context | Compare fixed context with on-demand, read-only facts | More correct repairs after relevant lookups |
+| Agents plan stages poorly | Compare reviews with and without a required stage outline before SQL | Fewer ordering failures |
+| Repair scope is poorly matched | Repair the same draft by statement, stage or full plan | More repairs without new failures ([one early test](../../research/decisions/swarm.md#partial-fixes-tested-and-not-used-2026-12-26) showed no gain) |
+| The evaluator misjudges plans | Run known-good and known-bad plans through both judges | Either judge rejects a good plan, or both accept a bad plan |
+| Model capability is the limit | Change only the model | A stronger model passes where the small one fails |
+
+Match cases and budgets, and change one factor at a time. Report both verdicts, every attempt, total tokens across all agents, and negative results. Never show evaluated agents held-out cases, reference answers, judge scores or raw rows. Phase 9 is paused, so propose live comparisons in an issue and wait for approval.
+
+To start without a GPU, compare the [first move-columns plan](../../examples/agent-repair-move-columns/plan-a1-saleor-customer-profile.json) with its [revision](../../examples/agent-repair-move-columns/plan-a2-saleor-customer-profile.json). Use the [event log](../../examples/agent-repair-move-columns/events.jsonl) to cite the failed check and describe the smallest repair that addresses it. Mark anything the record cannot establish as unknown, and keep the example plans and events out of model prompts.
+
 ## Run focused CPU tests
 
 You need [`uv`](https://docs.astral.sh/uv/). On Linux, macOS or WSL2, run these from the repository root. On native Windows, use the [PowerShell steps](running.md#native-windows).

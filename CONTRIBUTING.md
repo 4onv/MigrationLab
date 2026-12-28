@@ -54,6 +54,8 @@ If you cannot run these, say so in the pull request. A maintainer will decide wh
 
 The next goal is to work with any database and any client application, not only PostgreSQL and Django. Read the [roadmap](docs/roadmap.md) and comment on the [client interface design](docs/design/client-interface.md) before writing code.
 
+For agent research, see the [research hypotheses](docs/guides/contributing.md#research-hypotheses).
+
 **Open an issue first**
 
 - a new scenario, or a change to a check
