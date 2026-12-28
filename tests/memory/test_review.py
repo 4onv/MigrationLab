@@ -1,7 +1,6 @@
 """Run Review manager: controller-only execution, one at a time, live event tail.
 
-The real controller (Owner 2) and lock (Harsha) live on other branches and need Linux plus
-Docker to run a review, so these tests inject fakes with the same interfaces.
+These tests inject fakes so the review can run without starting a database or app.
 """
 
 import json
@@ -58,17 +57,20 @@ def test_unavailable_without_controller_or_lock(env, monkeypatch):
         m.start("scripted", "roles")
 
 
-def test_fcntl_import_is_reported_as_platform_limitation(env, monkeypatch):
+def test_lock_import_failure_is_reported_with_its_cause(env, monkeypatch):
     conn, runs = env
+    real_import = review_mod.importlib.import_module
 
-    def missing_fcntl(_name):
-        raise ModuleNotFoundError("No module named 'fcntl'", name="fcntl")
+    def missing_lock(name):
+        if name == "migproto.lock":
+            raise ModuleNotFoundError("No module named 'migproto.lock'", name=name)
+        return real_import(name)
 
-    monkeypatch.setattr(review_mod.importlib, "import_module", missing_fcntl)
+    monkeypatch.setattr(review_mod.importlib, "import_module", missing_lock)
     status = ReviewManager(conn, threading.Lock(), runs_root=runs).available()
     assert status == {
         "ok": False,
-        "reason": "live review requires Linux or macOS because the execution lock uses fcntl",
+        "reason": "execution lock not available (No module named 'migproto.lock')",
     }
 
 

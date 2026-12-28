@@ -455,9 +455,9 @@ def check_batch(n: int, now: dict) -> None:
         before = shared(json.loads((RUNS / "phase9-live" / names[m] / "replay.json").read_text()))
         if changed := [k for k in SHARED if before[k] != now[k]]:
             raise Refused(f"{changed} changed since {names[m]} was launched")
-    owners = [lock.read_owner(Path(cell_env(m, {}, "")["MIGPROTO_LOCK_PATH"]))
-              for m in names if m != n]
-    running = sum(bool(o) and Path(f"/proc/{o.get('pid')}").exists() for o in owners)
+    # The lock decides, not its owner record, which outlives a crash. A probe error refuses the cell.
+    running = sum(lock.is_locked(Path(cell_env(m, {}, "")["MIGPROTO_LOCK_PATH"]))
+                  for m in names if m != n)
     if running >= now["concurrency"]:
         raise Refused(f"{running} reviews are running; the configured limit is {now['concurrency']}")
 

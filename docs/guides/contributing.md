@@ -14,7 +14,7 @@ A useful note names the check and lets another reader reach the same conclusion 
 
 ## Run focused CPU tests
 
-You need Linux and [`uv`](https://docs.astral.sh/uv/). Run these from the repository root.
+You need [`uv`](https://docs.astral.sh/uv/). On Linux, macOS or WSL2, run these from the repository root. On native Windows, use the [PowerShell steps](running.md#native-windows).
 
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked   # may download packages
@@ -22,6 +22,15 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu tests/runner
 ```
 
 This checks the execution lock and evidence replay from a synthetic run. The [running guide](running.md#tests) covers the full CPU tier.
+
+## Test your platform
+
+Linux is the verified reference. We have not yet run macOS, WSL2 or native Windows, so a report from any of them is useful, including one where everything passes.
+
+1. Check the [scope for your platform](running.md#platforms) and install with its steps.
+2. Start the [replay](running.md#replay-recorded-runs), open a recorded run, then stop it with Ctrl+C.
+3. Run the CPU tests for your platform. That is the [full CPU tier](running.md#tests) on macOS and WSL2, and the [portable subset](running.md#native-windows) on native Windows.
+4. Report the commit, OS version, processor (Apple Silicon, Intel or x64), shell, and `uv` and Python versions. Add each command with its exit code and test summary, the first full error, and whether Ctrl+C stopped the replay cleanly.
 
 ## Pick a task
 
@@ -39,7 +48,7 @@ For lock tests, point `MIGPROTO_LOCK_PATH` at one temporary file and synchronize
 
 ### Profile evidence ingest and queries
 
-This example profiles one synthetic run. Each operation gets a fresh temporary SQLite store for each pass. The query store is populated before measurement.
+This example profiles one synthetic run. Each operation gets a fresh temporary SQLite store for each pass. The query store is populated before measurement. The command needs a POSIX shell.
 
 <details>
 <summary>Run the profiling example</summary>
@@ -94,7 +103,7 @@ Changes to `migproto/**/*.py` may have to wait for the [Phase 9 hold](../release
 
 ## Optional integration work
 
-With Linux and Docker, start with [Tickets](running.md#tickets). It is the smaller setup and has no second judge. [Saleor](running.md#saleor) is a larger setup, supports model reviews and needs both judges for a pass. A useful report includes the expected failing plan as well as the passing one.
+With Linux and Docker [already running](running.md#before-you-start), start with [Tickets](running.md#tickets). It is the smaller setup and has no second judge. [Saleor](running.md#saleor) is a larger setup, supports model reviews and needs both judges for a pass. A useful report includes the expected failing plan as well as the passing one.
 
 Database developers can use disposable PostgreSQL to test a synchronized lost-update interleaving with known-good and known-bad controls, following [`test_dry_run_race.py`](../../tests/migrations/test_dry_run_race.py). This exercises concurrent data writes separately from the runner's execution lock.
 

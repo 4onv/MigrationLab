@@ -1,10 +1,56 @@
 # Running MigrationLab
 
-Run every command from the repository root. To look at recorded runs only, use the [replay in the README](../../README.md#try-it-without-a-gpu).
+Run every command from the repository root. Command blocks use a POSIX shell unless marked PowerShell.
+
+## Platforms
+
+Linux is the verified reference. The other rows are targets that have not been run yet, and the [CI draft](../release/v0.1.0/proposed/.github/workflows/cpu.yml) that covers Linux, macOS and Windows is inactive. [Reports from your machine](contributing.md#test-your-platform) are welcome.
+
+| Platform | Scope | Status |
+|---|---|---|
+| Linux | Everything in this guide | Verified reference |
+| macOS, Apple Silicon and Intel | Replay and the full CPU tier | Target, not yet run |
+| Windows with WSL2 | The Linux workflow | Target, not yet run |
+| Native Windows x64 | Replay and a portable subset of the CPU tests | Target, not yet run |
+
+### Native Windows
+
+Replay and these tests need [`uv`](https://docs.astral.sh/uv/). They use no Docker or model. In PowerShell, from the repository root:
+
+```powershell
+Remove-Item Env:UV_PROJECT_ENVIRONMENT -ErrorAction SilentlyContinue
+$env:PYTHONUTF8 = "1"
+uv sync --locked
+uv run --no-sync migproto replay
+```
+
+Press Ctrl+C to stop the replay. Then run the portable tests in the same window. In a new window, repeat the first two lines before running either command.
+
+```powershell
+uv run --no-sync pytest -q --tier cpu tests/runner/test_lock.py tests/runner/test_setup_env.py tests/runner/test_ticket_app.py tests/memory/test_owner2.py tests/memory/test_portable_replay.py tests/memory/test_review_controller.py tests/agents/test_compatible_transport.py
+```
+
+Tests of the Bash launcher and POSIX signals are outside this subset. Use WSL2 for Tickets and Saleor.
+
+### WSL2
+
+Install and run `uv` inside WSL, and clone the repository into the Linux filesystem, such as `~/`. Avoid `/mnt/c`. For Tickets or Saleor, enable Docker's WSL integration for your distribution and start Docker yourself. Then follow the Linux steps.
+
+Native Windows and WSL do not share an execution lock. Use one at a time, with a separate clone and `.venv` for each.
+
+## Replay recorded runs
+
+After `uv sync --locked`, this serves the bundled examples at http://127.0.0.1:8765/. It needs no Docker or model.
+
+```bash
+env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay   # --port N picks another port
+```
+
+Replay is read-only. It loads only the committed examples into a temporary store, and it never calls a live model, even when model settings are in your environment. The older Bash launcher, `bash scripts/replay_examples.sh`, stays as a POSIX reference. To browse your own runs or start reviews, use [`migproto ui`](#results-of-a-run).
 
 ## Before you start
 
-You need Linux, `uv` and Docker with Compose. Saleor also needs `git` and `libmagic`.
+Tickets, Saleor and model reviews need Linux, `uv` and Docker with Compose. Saleor also needs `git` and `libmagic`. Start Docker yourself and check that `docker info` succeeds. MigrationLab starts its containers and does not start Docker.
 
 | Port | Used by |
 |---|---|
@@ -103,7 +149,7 @@ Each command writes `runs/<timestamp>-<command>/`, which Git ignores. It holds `
 | 1 | `FAIL` or `INCOMPLETE` |
 | 2 | `ERROR`, or another run holds the lock |
 
-`uv run migproto ui` shows your own runs next to the examples at http://127.0.0.1:8765/. Unlike the replay script, it can start reviews. See the [UI guide](ui.md).
+`uv run migproto ui` shows your own runs next to the examples at http://127.0.0.1:8765/. It can start reviews and keeps its evidence store in `data/`. See the [UI guide](ui.md).
 
 ## Tests
 
@@ -112,7 +158,7 @@ uv run --no-sync pytest -q --tier cpu   # no Docker, database or Saleor
 uv run pytest                           # everything; needs all services and saved local runs
 ```
 
-A missing prerequisite stops the run and is named. See [test tiers](../release/v0.1.0/tiers.md).
+The full CPU tier is for Linux, macOS and WSL2. Native Windows has a [portable subset](#native-windows). A missing prerequisite stops the run and is named. See [test tiers](../release/v0.1.0/tiers.md).
 
 ## Host a read-only copy
 

@@ -116,6 +116,23 @@ def cmd_ui(args) -> int:
     return 0
 
 
+def _replay_port(value: str) -> int:
+    if (not value.isascii() or not value.isdecimal() or value.startswith("0")
+            or len(value) > 5 or int(value) > 65535):
+        raise argparse.ArgumentTypeError("port must be a decimal integer from 1 to 65535")
+    return int(value)
+
+
+def cmd_replay(args) -> int:
+    from .ui.replay import serve_replay
+    try:
+        serve_replay(args.port[0] if args.port else 8765)
+    except OSError as exc:
+        print(f"Replay could not start ({exc})", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="migproto", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -162,10 +179,16 @@ def main(argv=None) -> int:
                    help="replay only: starting reviews and recording decisions are disabled")
     u.add_argument("--db", default=None, help="evidence store path (default data/memory.sqlite)")
     u.add_argument("--runs", default=None, help="run directories to ingest (default runs/)")
+    r = sub.add_parser("replay", allow_abbrev=False,
+                       help="serve only recorded examples on loopback with facts-only chat")
+    r.add_argument("--port", type=_replay_port, action="append",
+                   help="loopback port from 1 to 65535 (default 8765)")
     args = p.parse_args(argv)
+    if args.cmd == "replay" and args.port and len(args.port) > 1:
+        r.error("--port can only be specified once")
     handlers = {"setup": cmd_setup, "baseline": cmd_baseline, "unsafe": cmd_unsafe,
                 "staged": cmd_staged, "agent-loop": cmd_agent_loop, "all": cmd_all,
-                "ui": cmd_ui}
+                "ui": cmd_ui, "replay": cmd_replay}
     return handlers[args.cmd](args)
 
 

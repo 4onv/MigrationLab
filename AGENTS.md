@@ -6,6 +6,10 @@ This project generates staged database migration plans, runs them against old an
 
 Where an older doc disagrees, this section wins.
 
+- **Next standing goal: work with databases other than PostgreSQL.** This is the main reason for open sourcing the project and where outside help is most wanted. Only PostgreSQL works today. MySQL on the Tickets app is the proposed first proof. Follow the [ordered to-do list](docs/decisions/adaptive-migration-review.md#to-do-support-other-databases).
+  - Put new database-specific code behind the database interface. Do not add PostgreSQL assumptions to shared runner code.
+  - Report anything a database cannot support or that was not checked as "not checked", never as a pass.
+  - Saleor, the strict checks and the agents stay on PostgreSQL for now. The research question below continues alongside this goal.
 - **Question.** Can execution-guided agents with adaptive context acquisition and repair strategies perform reliable database migrations under constrained inference budgets? Start with the [adaptive migration review decision](docs/decisions/adaptive-migration-review.md).
 - **Open hypothesis.** Several small-model agents (33B total parameters or less) may beat one small-model agent and a single strong LLM. This is untested against a strong reference. `solo` stays the default and the small-model baseline. Never assume that more agents are better.
 - **Proposed design, not current behavior.**
@@ -56,7 +60,7 @@ Never expose these through prompts, tools, feedback or file access:
 
 ## Commands
 
-Needs Linux, Docker, `git`, `uv` and `libmagic`. Uses ports 55432 (Postgres), 56379 (Valkey), 8001 (old app) and 8002 (new app).
+The full workflow needs Linux, `git`, `uv`, `libmagic` and Docker already running. It uses ports 55432 (Postgres), 56379 (Valkey), 8001 (old app) and 8002 (new app). CPU tests and `uv run --no-sync migproto replay` need only the synced `uv` environment. Other platforms are unverified targets, listed with their setup in the [running guide](docs/guides/running.md#platforms).
 
 ```bash
 uv sync

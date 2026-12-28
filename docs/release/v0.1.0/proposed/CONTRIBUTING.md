@@ -12,18 +12,21 @@ MigrationLab runs database migration plans while an old and a new version of an 
 
 ## Start on a CPU
 
-You need Linux and [`uv`](https://docs.astral.sh/uv/).
+You need [`uv`](https://docs.astral.sh/uv/). On Linux, macOS or WSL2:
 
 ```bash
+unset UV_PROJECT_ENVIRONMENT   # otherwise uv can install into the wrong environment
 uv sync --locked
-uv run pytest tests --tier=cpu
+uv run --no-sync pytest tests --tier=cpu
 ```
 
-This runs the unit and replay tests, without Docker or a database. Do not export `UV_PROJECT_ENVIRONMENT`, because it can make uv install into the wrong environment.
+This runs the unit and replay tests, without Docker or a database. Native Windows has [PowerShell steps and a smaller test set](docs/guides/running.md#native-windows).
+
+Linux is the verified reference. macOS, WSL2 and native Windows are [targets](docs/guides/running.md#platforms) that have not been run yet. You can help by [testing your platform](docs/guides/contributing.md#test-your-platform).
 
 ### Tickets, without Saleor
 
-Tickets is a small Django and PostgreSQL example written in this project. The [README](README.md#try-it-without-a-gpu) shows how to install its locked environment, start PostgreSQL and run a plan. With both in place, run its end-to-end tests:
+Tickets is a small Django and PostgreSQL example written in this project. It needs Linux and a running Docker. The [running guide](docs/guides/running.md#tickets) shows how to install its locked environment, start PostgreSQL and run a plan. With both in place, run its end-to-end tests:
 
 ```bash
 uv run --no-sync pytest -q tests/runner/test_ticket_runs.py
@@ -31,7 +34,7 @@ uv run --no-sync pytest -q tests/runner/test_ticket_runs.py
 
 ### Full integration tests
 
-Changes to the runner, checks, SQL or migrations also need the integration tier, which uses Docker, Saleor **and** the Tickets environment:
+Changes to the runner, checks, SQL or migrations also need the integration tier, which uses Docker, Saleor **and** the Tickets environment. Start Docker first, then run these on Linux:
 
 ```bash
 uv run migproto setup

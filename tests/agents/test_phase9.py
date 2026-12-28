@@ -1,6 +1,7 @@
 """scripts/arc/phase9.py: the saved opening is served once, and any mismatch sends no generation.
 The last tests run the driver end to end into the scorer, with every service replaced."""
 
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from dataclasses import replace
 import json
@@ -10,6 +11,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -17,7 +19,7 @@ import psycopg
 import pytest
 import requests
 
-from migproto import runner_api, staged
+from migproto import lock, runner_api, staged
 from migproto.agents import llm as llm_module, loop, roles
 from migproto.agents.budget import ReviewBudget
 from migproto.runlog import RunLog
@@ -286,6 +288,57 @@ def _used(ready, n, **launch):
         "launch": now | launch, "fingerprint": {"code_sha256": phase9.code_sha256()}}))
 
 
+HOLDER = """import os
+import sys
+from pathlib import Path
+from migproto import lock
+with lock.execution_lock("test holder"):
+    Path(sys.argv[1]).touch()
+    sys.stdin.readline()
+    os._exit(0)
+"""
+
+
+def _lock_path(n):
+    return Path(phase9.cell_env(n, {}, "")["MIGPROTO_LOCK_PATH"])
+
+
+@contextmanager
+def _held(path):
+    """Simulate a process exiting without releasing its lock or cleaning up its owner record."""
+    marker = path.with_name(path.name + ".ready")
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(marker)], cwd=ROOT,
+                              env={**os.environ, "MIGPROTO_LOCK_PATH": str(path)},
+                              stdin=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 10
+        while not marker.exists() and holder.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert marker.exists() and holder.poll() is None, "the lock holder did not start"
+        yield
+    finally:
+        holder.stdin.close()
+        try:
+            assert holder.wait(timeout=10) == 0, "the lock holder did not exit cleanly"
+        except subprocess.TimeoutExpired:
+            holder.kill()
+            holder.wait(timeout=5)
+            raise
+        finally:
+            marker.unlink(missing_ok=True)
+
+
+def test_a_stale_owner_record_does_not_count_as_running(ready):
+    ready.concurrency = "1"
+    path = _lock_path(5)
+    with _held(path):
+        assert ready.precheck() == 2
+    assert lock.read_owner(path)   # left behind by the abrupt exit
+    assert ready.precheck() == 0
+    path.write_text(json.dumps({"pid": os.getpid()}))   # its PID now belongs to a live process
+    assert ready.precheck() == 0
+
+
 @pytest.mark.parametrize("case, expected", [
     ("port", "MIGPROTO_SERVING_FLAGS"), ("hardware", "MIGPROTO_SERVING_HARDWARE"),
     ("key", "not a plain token"), ("allocation", "Slurm job ID"), ("approval", "approved offline"),
@@ -293,9 +346,9 @@ def _used(ready, n, **launch):
     ("model", "does not list"), ("count", "counts 8 opening tokens"), ("app port", "in use"),
     ("cache", "cache did not answer"), ("database", "database is not ready"),
     ("seed", "seed database"), ("lock", "execution is active"), ("busy", "are running"),
-    ("again", "already used"), ("order", "start in order"), ("mixed", "allocation_id")])
+    ("probe", "cannot probe"), ("again", "already used"), ("order", "start in order"), ("mixed", "allocation_id")])
 def test_precheck_refuses_before_the_cell_is_used(monkeypatch, ready, capsys, case, expected):
-    n = 1
+    n, holder = 1, nullcontext()
     if case == "port":
         ready.env["MIGPROTO_SERVING_FLAGS"] = f"--port 8001 --api-key {KEY}"
     elif case == "hardware":
@@ -323,15 +376,14 @@ def test_precheck_refuses_before_the_cell_is_used(monkeypatch, ready, capsys, ca
     elif case == "seed":
         ready.seed = None
     elif case in ("lock", "busy"):
-        path = Path(phase9.cell_env(1 if case == "lock" else 5, {}, "")["MIGPROTO_LOCK_PATH"])
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(json.dumps({"pid": os.getpid()}))
+        holder = _held(_lock_path(1 if case == "lock" else 5))
         ready.concurrency = "1"
-        if case == "lock":
-            holder = subprocess.Popen(["flock", str(path), "sleep", "60"])
-            monkeypatch.setattr(phase9, "check_machine", lambda _: pytest.fail("lock not checked"))
-            while subprocess.run(["flock", "-n", str(path), "true"]).returncode == 0:
-                pass
+        monkeypatch.setattr(phase9, "check_machine", lambda _: pytest.fail("lock not checked"))
+    elif case == "probe":
+        def fail(_path):
+            raise PermissionError("cannot probe")
+        monkeypatch.setattr(lock, "is_locked", fail)
+        monkeypatch.setattr(phase9, "check_machine", lambda _: pytest.fail("probe error ignored"))
     elif case == "again":
         _used(ready, 1)
     elif case == "order":
@@ -340,12 +392,8 @@ def test_precheck_refuses_before_the_cell_is_used(monkeypatch, ready, capsys, ca
         n = 2
         _used(ready, 1, allocation_id="8")
     before = sorted(ready.live.glob("*")) if ready.live.exists() else []
-    try:
+    with holder:
         assert ready.precheck(n) == 2
-    finally:
-        if case == "lock":
-            holder.kill()
-            holder.wait()
     err = capsys.readouterr().err
     assert expected in err and "nothing was started" in err and KEY not in err
     assert (sorted(ready.live.glob("*")) if ready.live.exists() else []) == before

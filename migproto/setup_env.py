@@ -22,19 +22,21 @@ def sh(log: RunLog, cmd: list[str], cwd=None, env=None, check=True) -> subproces
     return proc
 
 
-def docker_ready() -> bool:
-    return subprocess.run(["docker", "info"], capture_output=True).returncode == 0
-
-
 def ensure_services(log: RunLog) -> None:
-    if not docker_ready():
-        sh(log, ["systemctl", "--user", "start", "docker-desktop"], check=False)
-        for _ in range(60):
-            if docker_ready():
-                break
-            time.sleep(3)
-        else:
-            raise RuntimeError("BLOCKER: docker daemon not reachable after starting docker-desktop")
+    try:
+        info = sh(log, ["docker", "info"], check=False)
+    except FileNotFoundError as exc:
+        raise RuntimeError("BLOCKER: Docker CLI not found. Install Docker Desktop or Docker Engine "
+                           "and put docker on PATH.") from exc
+    if info.returncode:
+        raise RuntimeError("BLOCKER: Docker daemon is unavailable. Start Docker Desktop or "
+                           "Docker Engine and check that docker info succeeds.\n"
+                           f"{info.stderr[-2000:]}")
+    compose = sh(log, ["docker", "compose", "version"], check=False)
+    if compose.returncode:
+        raise RuntimeError("BLOCKER: Docker Compose is unavailable. Install the Docker Compose "
+                           "plugin or update Docker Desktop, then run docker compose version.\n"
+                           f"{compose.stderr[-2000:]}")
     sh(log, ["docker", "compose", "up", "-d", "--wait"], cwd=ROOT)
     for _ in range(30):
         try:
