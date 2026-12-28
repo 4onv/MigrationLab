@@ -1,221 +1,94 @@
 # AGENTS.md: migration reviewer (migproto)
 
-Instructions for humans and coding agents working in this repository. Saleor's own `AGENTS.md` lives in `vendor/saleor/AGENTS.md` and applies to any code under `vendor/`.
+This project generates staged database migration plans, runs them against old and new Saleor versions side by side, and revises them from the recorded evidence. Harsha is the sole maintainer. Owner names and hand-offs in older docs are history.
 
-## Project
+## Current direction
 
-A migration reviewer that generates and revises staged migration plans, executes them against old and new Saleor application versions running side by side, and records evidence scoped to each application version and database state. Saleor already tests migration compatibility upstream (`.github/workflows/test-migrations-compatibility.yml` applies a PR's migrations, then runs the base branch's tests). Our contribution is generating and revising staged plans from execution evidence gathered while old and new versions coexist.
+Where an older doc disagrees, this section wins.
 
-## Current direction (2026-12-26)
-
-Read this first. Where an older section disagrees, this one wins.
-
-- **Question:** can several small-model agents (33B total parameters or less) beat a single strong LLM on database migrations? A single small-model agent stays in the comparison as a baseline. Never assume that more agents are better.
-- **Model:** Qwen3.8-27B-FP8 on vLLM 0.27.1. Nemotron 3.5 Lightning is no longer used; its results below are history.
+- **Question.** Can execution-guided agents with adaptive context acquisition and repair strategies perform reliable database migrations under constrained inference budgets? Start with the [adaptive migration review decision](docs/decisions/adaptive-migration-review.md).
+- **Open hypothesis.** Several small-model agents (33B total parameters or less) may beat one small-model agent and a single strong LLM. This is untested against a strong reference. `solo` stays the default and the small-model baseline. Never assume that more agents are better.
+- **Proposed design, not current behavior.**
+  - Agents reason broadly about the migration and ask for context when a question arises. The runner owns the typed, read-only tools and returns bounded evidence with its scope, marking gaps as unknown. Tools return facts without inferred answers and never expose raw rows, reference plans, held-out cases or judge results.
+  - The planner picks the smallest adequate repair scope, from one statement to the whole design, and widens it when evidence requires. The controller keeps everything outside that scope frozen and revalidates the full plan.
+  - A specialist is called only for a specific unresolved question. It shares the lead's allowed state and the same review budget.
+- **What exists now.** The Phase 8.1 diagnosis fixes are [documented](docs/decisions/phase8-dry-run-diagnosis.md#phase-81-follow-up). `MIGPROTO_SOLO_FAILURE_CONTEXT=1` is an experimental prototype, off by default. It has been tested only locally, with mocked model replies and a real disposable PostgreSQL, and is still unbenchmarked. It offers `solo` one fixed lookup of key and index metadata per eligible dry-run repair. General context tools, adaptive repair scope and selective specialists are not built.
+- **Keep the tracker current.** When you change behavior, experiments or verification, update the matching rows, settings and defaults, evidence links and review date in the [implementation tracker](docs/decisions/adaptive-migration-review.md#implementation-tracker) in the same change. Include negative and inconclusive findings.
+- **Next experiments.** Phase 9 compares the fixed one-statement SQL retry with full-plan retry only, with `MIGPROTO_SOLO_FAILURE_CONTEXT` off in both arms. Test on-demand context and adaptive repair separately before combining them, then use held-out cases after the development gates. Consider fine-tuning only if the evidence warrants it. Start no new GPU run without approval.
+- **Parameter limit:** count every model in the system, including inactive MoE experts and any draft, embedding, critic or judge model. Check `docs/model-inventory.md` before adding one. Larger models are for development or reference only, reported separately.
+- **Model:** Qwen3.8-27B-FP8 on vLLM 0.27.1. Nemotron results are history.
 - **Compute:** NC State ARC, following `docs/serving-arc.md`. Request GPUs with `sbatch`, check the time limit you were given, run nothing heavy on the login node, never work around cluster limits, and release the node when done.
-- **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. The Brev sections are kept as a record only. Keep the files in `scripts/brev/`: `scripts/arc/run_batch.py` reuses the batch logic in `supervise.py` (local mode, which never contacts Brev), and the scoring and export scripts import `score_scenarios.py`.
-- **Ask first** before using meaningful compute, storage or credits. Commit locally at good checkpoints; do not push unless asked.
-- **Do not overwrite** earlier results, or delete environments, caches or model weights to free space.
-- **Results so far:** on rename and move-columns, `solo` and `swarm` both pass 5 of 5 and `solo` uses far fewer tokens. On merge-duplicates none of 25 reviews passed. Rules (written before the runs) and results are in `docs/decisions/swarm.md`; `solo` stays the default. The first 20 pilots are in `docs/results-qwen-pilots.md`. No large reference model has been run.
-- **The judge is ours.** The checks that decide PASS or FAIL, and the scenarios, were written in this project. They are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`docs/saleor-judge.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner. Never show their results to agents.
-
-## Current verified scope
-
-`REPORT.md` and the fixtures in `examples/` back the rename, scripted and `gpt-oss` results. Other bullets name their own source. Nothing beyond this section and the Qwen pilots above is verified.
-
-- **Scenario:** Saleor `User.note` renamed to `customer_note` (`account_user.note`), intentionally introduced. It is not an upstream bug. Saleor is pinned at `0c0e2697cc72aa999f7786ae8aeda7665bd4285f`.
-- **Existing upstream tests:** 4 account test files, 110 of 110 passed on both `old` and `new-unsafe`. They were not run on `new-staged`, which is only correct together with plan SQL.
-- **Immediate rename:** migration exit 0, new app works, but old-app read, write and create all fail with `column account_user.note does not exist`. Runner checks: 7 of 7 expected outcomes observed (`examples/unsafe-rename`).
-- **Scripted one-way sync (plan v1, manually authored and deliberately flawed):** 9 of 29 checks failed (old writes never reached `customer_note`, 7 rows disagreed), and the runner refused the contract stage (`examples/scripted-sync-failure`).
-- **Scripted staged alternative (plan v2, manually authored):** 33 of 33 documented checks passed (`examples/scripted-staged-success`). The pass covers only those checks: sequential interleaving, 245 rows, one machine.
-- **Live run:** one `gpt-oss:120b-cloud` run (via Ollama, cloud-backed) generated its own SQL. Attempt 1 had 30 checks, of which 1 failed: `retirement_gate`, because the contract stage was placed before `retire_old`. After that feedback, attempt 2 reordered the stages and passed 41 of 41. The run made 8 model calls, used 30,036 total tokens, and took 88.2 s (`examples/live-ordering-revision`).
-- **Status of the 120B run:** it is a development smoke test, outside the 33B parameter budget.
-- **Nemotron runs (history):** Nemotron 3.5 Lightning has been served on vLLM 0.27.1 on a Brev H100 (2026-10-17) and measured in small batches (configurations A-K and M, `docs/results.md`; some were cancelled). On the rename scenario, 3 `roles` reviews passed across A-E (`190133`, `204305`, `214321`, each a few reviews per configuration, not a rate); no `single` review passed. In the scenario sweeps, 10 of the 13 catalogue scenarios matched the expected outcome in at least one review. A NeMo Gym resources server exists in `gym/` (implemented, not run against a NeMo Gym trainer; only scripted-plan smoke runs, see `gym/README.md`).
-- **Multi-agent claim:** no superiority over a single agent has been established. In the pre-registered equal-budget comparisons on Lightning (H's 9 scenarios, two-sided Fisher exact test), there is no significant difference in any batch:
-  - H: `parallel` 21/36 vs `single` 19/36, p = 0.81.
-  - K: `roles` 11/18 vs `single` 11/18, p = 1.0. K includes the schema/data profile, the repeated-failure notice and the pre-execution dry run.
-
-  Descriptively, in K `roles` used about half the tokens per matched review (156k vs 291k). A comparison with one big model has not been measured (KB was not run). See `docs/results.md`. Local 4B stand-in runs are separate and measure nothing about Lightning (`docs/local-standin-runs.md`).
-- **Tests:** `uv run pytest` collects 755 tests (2026-12-26): 251 in `tests/agents`, 124 in `tests/memory`, 68 in `tests/gym`, and 312 runner and script tests directly in `tests/`.
-- **Evidence store and review UI (Avritti, merged through `integrate/memory-ui`):**
-  - **Fixtures:** ingesting the four `examples/` fixtures reproduces their `summary.json` facts. For `scripted-sync-failure` at `deploy_new`, every old-writer/new-reader case fails and every new-writer/old-reader case passes.
-  - **v1 records and Mahek's controller output** (structured claims, plan lineage, review request, budgets): unit tests use synthetic fixtures in `tests/memory/fixtures/`. Real local runs were also ingested by hand: in scripted run `20261017-165715` all 64 checks carry v1 scope across attempts `a1` and `a2`, and the tester claim's 9 evidence IDs all resolve.
-  - **Run Review** has been started from the UI once end-to-end: `#/review`, `--proposals scripted` (no model), topology `roles`, through `agents.loop.run_review` under a real lock file. Run `20261017-213756-agent-loop-scripted` was PASS (65.2 s, 64 checks; attempt 1 failed 9 checks, attempt 2 failed 0). LLM mode from the UI has not been exercised. See `docs/ui.md`.
-  - **`memory.retrieval.prior_evidence`** exists, but the controller on this branch does not call it. Configuration M used it from a separate branch (`docs/results.md`). It takes a required `model` and selects only runs whose provenance is exactly `agent:<model>`, plus an optional exact `scenario` filter (unit-tested on synthetic run directories only).
-
-## Architecture
-
-| Path | Responsibility | Owner |
-|---|---|---|
-| `migproto/cli.py`, `migproto/__main__.py` | argparse CLI: `setup`, `baseline`, `unsafe`, `staged`, `agent-loop`, `all`, `ui`. Wraps every command except `ui` in a `RunLog`, under the execution lock | Harsha |
-| `migproto/config.py` | pinned commit, worktree paths, ports, DB settings, seed size | Harsha |
-| `migproto/runlog.py` | `RunLog`: `runs/<run_id>/events.jsonl`, `check()`, `write()`, `summary.json`, provenance constants | Harsha |
-| `migproto/db.py` | disposable DB lifecycle (template clone and drop), `guard_target`, `guard_sql` denylist, `run_guarded`, schema introspection | Harsha |
-| `migproto/setup_env.py` | Docker services, pinned shallow clone, worktrees plus `git am patches/<version>`, Saleor venv sync | Harsha |
-| `migproto/saleor_app.py` | `manage()` for `manage.py` calls, `AppServer` (uvicorn per version, GraphQL token, `read_note` / `write_note` / `create_customer`) | Harsha |
-| `migproto/seed.py` | deterministic synthetic notes, seed script, row snapshots and checksums | Harsha |
-| `migproto/baseline.py` | seed template build, old-app smoke checks, upstream pytest subset | Harsha |
-| `migproto/unsafe.py` | immediate-rename reproduction and evidence | Harsha |
-| `migproto/plans.py` | plan and tester-proposal schema validation | Harsha |
-| `migproto/checks.py` | manual check catalogue, expected-value map, `run_case`, preservation, column agreement | Harsha |
-| `migproto/runner_api.py` | `execute_plan`: the one entry point that the CLI, the agent loop and Gym use to run a plan | Harsha |
-| `migproto/lock.py` | one execution at a time per lock file. Parallel workers each need their own ports, Redis database and `MIGPROTO_LOCK_PATH` (the batch scripts set these) | Harsha |
-| `migproto/strict.py`, `migproto/strict_move.py`, `migproto/strict_merge.py`, `migproto/traffic.py` | opt-in checks (`staged --strict`) for the rename, move-columns and merge-duplicates cases: the approved answers in `docs/cases/`, leftovers, and scripted requests on 100,000 synthetic customers. Large runs take turns, because the local Postgres lives in a small memory disk. Never show the answers to agents | Harsha |
-| `migproto/scope.py`, `migproto/profile.py`, `migproto/olist.py` | scope facts for observations; read-only profile of the starting database; optional Olist seed | Harsha |
-| `migproto/staged.py` | executes plan stages, retirement gate, per-stage checks, contract-skip on earlier failures | Harsha |
-| `migproto/agents/` | controller (`loop.py`), topologies, prompts, model client, budget, tracing. Read `migproto/agents/AGENTS.md` before working here | Mahek, Harsha, Avritti |
-| `migproto/scenarios.py` | registry of the 16 scenarios: the change, app versions and checks for each case | Mahek |
-| `migproto/preflight.py` | dry run of a plan before the real run. It informs agents and ranking and never decides a verdict | Harsha |
-| `scripts/arc/` | serve Qwen on ARC (`serve_qwen.sh`), run review batches, compare thinking limits | Harsha |
-| `migproto/saleor_tests.py`, `scripts/saleor_judge.py` | second judge: Saleor's own tests on the database a plan leaves (`docs/saleor-judge.md`). Never changes a runner verdict | Harsha |
-| `migproto/merge_data.py`, `migproto/merge_state.py` | merge-duplicates case: synthetic duplicate customers, and what a merge must leave behind (used by the strict checks and the dry run) | Harsha |
-| `scripts/prove_checks.py`, `proposals/strict/` | proves the strict checks of a case (`--case rename-note`, `move-columns` or `merge-duplicates`) on its bad plans and 2 good plans. Never show these plans or results to agents | Harsha |
-| `scripts/rescore_runs.py`, `scripts/replay_candidates.py`, `scripts/dry_run_accuracy.py` | re-score saved runs; run saved swarm plans through the runner; count what the dry run misses or wrongly flags against those verdicts | Harsha |
-| `proposals/scripted/` | scripted proposals that run the loop without a model | Mahek |
-| `proposals/manual/`, `proposals/negative/`, `patches/` | answer labels, negative fixtures, reference app patches | Harsha |
-| `tests/` | runner tests | Harsha (new agent and memory tests go in `tests/agents/`, `tests/memory/`) |
-| `scripts/export_example.py`, `examples/` | sanitized fixture export and frozen fixtures | Harsha |
-| `docs/contracts.md` | shared data contracts and gap register | Harsha (coordinator) |
-| `migproto/memory/adapter.py`, `store.py`, `query.py` | run directory to scoped records (v0 derivation rules, v1 pass-through, Mahek claims), append-only SQLite store `data/memory.sqlite`, exact-scope queries and compatibility matrix | Avritti |
-| `migproto/memory/retrieval.py` | `prior_evidence(change, model=, scenario=)` for the controller: earlier agent runs of the same model and change only, never `examples/` or scripted runs | Avritti (Mahek wires the call) |
-| `migproto/ui/server.py`, `review.py`, `chat.py`, `tools.py`, `static/` | `migproto ui`: read-only Replay pages, evidence chat, and Run Review jobs through `agents.controller.run_review` under `migproto.lock`. The Batches page lists `runs/brev-batch-*` only, not `runs/arc-batch-*`. See `docs/ui.md` | Avritti |
-| `gym/` | NeMo Gym resources server wrapping the runner (`gym/resources_server/`, nemo-gym 0.7.0), frozen tasks (`gym/tasks/`), runner-backed verify (`gym/migration_review/`). Implemented, not run against a NeMo Gym trainer; see `gym/README.md` | Harsha |
-| `migproto/evals.py`, `scripts/export_traces.py`, `scripts/run_evals.py`, `docs/evals/` | scores and eval cases from saved reviews, a local traces page, and the upload to Langfuse. Never show the scores or cases to agents | Harsha |
-| `docs/serving-arc.md`, `docs/results-qwen-pilots.md`, `docs/rescored-2/` | current: serving Qwen on ARC, pilot results, scores on separate axes | Harsha |
-| `docs/serving.md`, `docs/results.md`, `docs/model-inventory.md` | Nemotron serving record, its measured results, model and parameter inventory (no Qwen entry yet) | Mahek |
-| `dataset/`, `demo/`, `render.yaml` | published Lightning reviews and scenarios (`scripts/export_dataset.py`), and the hosted read-only UI with its bundled runs (`scripts/export_demo_runs.py`) | Harsha |
-| `docs/bounties.md` | bounty requirements (verified versus unverified), owners, status, open questions | Harsha (coordinator) |
-
-Data flow: `migproto/agents/loop.py` asks roles for proposals. It passes the plan, and tester cases if there are any, to `runner_api.execute_plan`. That calls `staged.run`, which starts the scenario's old and new app versions (`old` and `new-staged` for the rename) on a fresh `migproto_run_*` clone of the `migproto_seed` template. The runner executes SQL stages through `db.run_guarded` and records every observation through `RunLog`. The memory adapter then reads finished run directories, meaning those with `summary.json`, into the SQLite store. The UI and `memory.retrieval` only read from that store. They never write observations.
-
-### Agent-layer execution model (Mahek)
-
-The served LLM (now Qwen) is the reasoning model, vLLM is the inference-serving layer, and `migproto/agents/loop.py` is the orchestrator. Do not describe the model or vLLM as the orchestrator, and do not move runner authority into the agent layer.
-
-`agent-loop --topology` selects the design:
-
-| Topology | What runs |
-|---|---|
-| `roles` | investigator, planner and tester in sequence |
-| `single` | the same sequence in one agent, with compacted history |
-| `parallel` | three planners per round, each with its own context; valid plans are executed one after another until one passes |
-| `solo` | one agent, one continuing conversation; the baseline to beat |
-| `swarm` | several planners at once, dry-run every plan, execute one per round, share a trail between rounds |
-
-`solo` and `swarm` need a live model and always use the dry run. `parallel` never does. How often a review may revise comes from the request's budget: by default 1 revision, 10 model calls, 40,000 tokens and 600 s. `scripts/arc/run_batch.py` sets larger limits.
-
-Role isolation, the `roles` sequence, review settings, tracing, design records and integration points are in `migproto/agents/AGENTS.md`. Read it before changing or running agent code.
-
-## Commands
-
-Prerequisites: Linux with Docker (Docker Desktop is started automatically through `systemctl --user start docker-desktop` if it is down), `git`, and `uv` (it provides Python 3.12). `libmagic` is needed by Saleor. Ports used: 55432 (Postgres), 56379 (Valkey), 8001 (old app), 8002 (new app).
-
-```bash
-uv sync                                         # runner venv in ./.venv (runner deps only)
-uv run migproto setup                           # services, pinned Saleor clone, worktrees from patches/, Saleor venv in vendor/venv
-uv run migproto baseline [--rebuild-seed] [--skip-pytest]   # first run about 7 min (seed 142 s, first pytest DBs about 250 s), later runs about 50 s
-uv run migproto unsafe                          # about 22 s
-uv run migproto staged --plan proposals/scripted/plan_v2.json   # about 31 s, any plan file works
-uv run migproto agent-loop --proposals scripted # no model needed, about 55 s
-uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]   # live model, see configuration
-uv run migproto all [--skip-pytest]             # setup + baseline + unsafe + scripted loop
-uv run pytest                                   # 755 tests, needs local Postgres for trigger tests
-uv run pytest -q tests/memory                   # 124 memory/UI tests, no Docker or Postgres needed
-uv run migproto ui [--port 8765] [--db PATH] [--host H --read-only]   # Replay UI at http://127.0.0.1:8765/ (reads examples/ and runs/); render.yaml hosts it read-only
-```
-
-Live model configuration through environment variables (see `.env.example`; the code reads the process environment and does **not** auto-load `.env`):
-
-- `MIGPROTO_LLM_BASE_URL` (default `http://localhost:8000/v1`)
-- `MIGPROTO_LLM_MODEL` (required for live runs; no development-model fallback)
-- `MIGPROTO_LLM_API_KEY` (default `unused`)
-
-Review settings (dry run, swarm version, thinking limit and so on) are listed in `migproto/agents/AGENTS.md`. Give every arm of a comparison the same ones.
-
-Do **not** export `UV_PROJECT_ENVIRONMENT` in your shell. `setup` sets it only for the Saleor sync. If it leaks into `uv run migproto`, uv syncs the runner's lockfile into Saleor's venv.
-
-Exit codes: 0 on `PASS` or `REPRODUCED`, 1 on `FAIL` or `INCOMPLETE` (budget used up), 2 on `ERROR` or when another execution holds the lock. Every command except `ui` writes `runs/<YYYYMMDD-HHMMSS-command>/`. That directory is git-ignored. Promote a run to a fixture with `scripts/export_example.py`.
+- **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. Keep `scripts/brev/`: the ARC batches reuse `supervise.py` in local mode, and the scoring and export scripts import `score_scenarios.py`.
+- **Ask first** before using meaningful compute, storage or credits. Commit locally at good checkpoints; push only when asked.
+- **Keep** earlier results, environments, caches and model weights. Do not overwrite them or delete them to free space.
+- **Results so far:** on rename and move-columns, `solo` and `swarm` both pass 5 of 5 and `solo` uses far fewer tokens. On merge-duplicates none of 25 reviews passed. `solo` stays the default. No advantage for several agents has been established, and no large reference model has been run.
 
 ## Evidence rules
 
-1. Only the runner creates executed test observations (`kind: check`). Agents propose, the runner disposes.
-2. Agent hypotheses and recommendations are claims. They must cite observation IDs separately and never carry their own pass/fail (`docs/contracts.md`, section 5).
-3. Every result identifies its run, attempt, step, application version, and database/schema state where available. The runner now writes v1 scope fields. For older records without them, use the v0 derivation rules in `docs/contracts.md`.
-4. Missing scope means unknown. Never fill it in by assumption.
-5. A pass applies only to the conditions tested (data set, versions, sequential interleaving, this machine).
-6. Preserve provenance: `manual`, `scripted`, `runner`, `agent:<model>`. A `manual` check definition executed by the runner is still a runner observation.
-7. Distinguish failed checks from refusals and execution errors. v1 records say which in `outcome` (`fail`, `refused`, `error`), but `status` is `FAIL` for all three. In v0 records, read `name` and `error` (see contracts G2).
-8. When showing a successful final attempt, show the failed attempts too. `summary.json` already keeps all attempts. Never drop them.
+1. Only the runner creates executed observations (`kind: check`) and verdicts. Agents propose, the runner decides.
+2. Agent hypotheses and recommendations are claims. They cite observation IDs and never carry their own pass or fail (`docs/contracts.md`, section 5).
+3. Every result identifies its run, attempt, step, application version and database state where available. Missing scope means unknown; never fill it in by assumption. For older records, use the v0 derivation rules in `docs/contracts.md`.
+4. A pass applies only to the conditions tested (data, versions, sequential interleaving, this machine). Do not claim zero downtime, concurrency safety or general migration support beyond that.
+5. Preserve provenance: `manual`, `scripted`, `runner`, `agent:<model>`. A `manual` check run by the runner is still a runner observation.
+6. Tell failed checks from refusals and errors: read `outcome` (`fail`, `refused`, `error`), because `status` is `FAIL` for all three. In v0 records, read `name` and `error`.
+7. When showing a successful final attempt, show the failed attempts too.
+8. **The judge is ours.** The checks and scenarios were written in this project; they are not Saleor's regression tests. State this next to any result. Saleor's own tests are a second judge (`docs/saleor-judge.md`): a plan counts as passed only if both pass, and both results are reported. They miss data loss, so they cannot replace the runner.
+9. Record the exact model, quantization, endpoint, serving configuration, sampling parameters and budgets of every model run. Keep results from different models and setups apart.
+
+## Hidden from evaluated agents
+
+Never expose these through prompts, tools, feedback or file access:
+
+- `proposals/scripted/`, `proposals/manual/`, `proposals/strict/`, `patches/`, and held-out scenarios
+- answers in `docs/cases/`, and `examples/` outcomes
+- results of the second judge and `scripts/prove_checks.py`, and the scores and cases in `docs/evals/`
 
 ## Development rules
 
-- Preserve the working CLI and the reproduction path (`setup` → `baseline` → `unsafe` → `agent-loop`). Run `uv run pytest` and at least `uv run migproto agent-loop --proposals scripted` before merging runner or loop changes.
-- Extend `staged.py`, `checks.py` and `migproto/agents/loop.py`. Do not create competing runners or loops.
-- Inside `vendor/saleor` and its worktrees, follow Saleor's `AGENTS.md`. Change Saleor code only through `patches/` (regenerate with `git format-patch pinned..<branch>`). Never commit `vendor/`.
-- No production database access. SQL runs only on `127.0.0.1` databases named `migproto_run_*`.
-- The SQL guard (`db.guard_target`, `db.guard_sql`) is a denylist on disposable local databases. Do not describe it as a security sandbox.
-- Do not expose scripted solutions (`proposals/scripted/plan_v2.json`), reference patches (`patches/`), answer labels (`proposals/manual/`), held-out scenarios, or `examples/` outcomes to evaluated agents through prompts, tools or file access.
-- Mandatory verification (`checks.MANDATORY_AFTER_DEPLOY`, preservation, column agreement, retirement gate, schema validation) stays in runner code, outside agent control. Agents may add tests, never remove or weaken them.
-- Record model identity, endpoint, parameters and budgets for every model run.
-- Do not claim zero downtime, concurrency safety, or general migration support beyond what was tested.
-- `PG_PASSWORD = "saleor"` and `admin@example.com` / `admin` are Saleor's local development defaults for disposable containers, not credentials. Never commit real keys. `.env` is git-ignored.
+- Extend `migproto/staged.py`, `checks.py` and `agents/loop.py`. Do not create competing runners or loops. Every plan runs through `runner_api.execute_plan`.
+- Mandatory verification (`checks.MANDATORY_AFTER_DEPLOY`, preservation, column agreement, retirement gate, schema validation) stays in runner code. Agents may add tests, never remove or weaken them.
+- The dry run (`preflight.py`) informs agents and ranking. It never decides a verdict.
+- SQL runs only on `127.0.0.1` databases named `migproto_run_*`, never on a production database. The SQL guard in `db.py` is a denylist, not a security sandbox.
+- Change Saleor only through `patches/` (regenerate with `git format-patch pinned..<branch>`), following `vendor/saleor/AGENTS.md`. Never commit `vendor/`.
+- Never commit real keys. `saleor` and `admin@example.com` / `admin` are Saleor's local defaults, not credentials.
+- Before merging runner or loop changes, run `uv run pytest` and `uv run migproto agent-loop --proposals scripted`. Keep the path `setup` → `baseline` → `unsafe` → `agent-loop` working.
 
-## Bounties, models and compute (October event; history)
+## Commands
 
-Still in force: the 33B limit and parameter counting, recording the exact model and settings of every run, keeping results from different models and setups apart, and never using a teammate's personal account or credits. The rest is history. For the model and compute, see Current direction.
+Needs Linux, Docker, `git`, `uv` and `libmagic`. Uses ports 55432 (Postgres), 56379 (Valkey), 8001 (old app) and 8002 (new app).
 
-- Bounties targeted: NVIDIA Nemotron 3.5 Lightning, Red Hat vLLM (Mahek), and NVIDIA NeMo Gym (Harsha). Avritti presents the evidence. See `docs/bounties.md`. Track-specific requirements are **not verified**, so never claim qualification. Keep unimplemented integrations marked planned.
-- Parameter budget: the submitted system stays within **33B total parameters** (event rule, verified). Count inactive MoE experts and every draft, embedding, critic or judge model. Keep `docs/model-inventory.md` current with exact checkpoints and counts, and check the remaining budget before adding any model.
-- One shared Nemotron 3.5 Lightning vLLM deployment serves all agent roles. Draft models (DSpark, DFlash) stay excluded until organizers confirm accounting.
-- `gpt-oss:120b-cloud` is development-only and stays outside the submitted workflow.
-- Local development and evaluation with smaller models are allowed. Record the exact model (checkpoint or tag, quantization), endpoint, serving configuration and sampling parameters for every run.
-- Compute: the final Nemotron 3.5 Lightning vLLM deployment, and every measurement reported for it, runs only on GPU instances paid for with the **event-provided NVIDIA Brev credits**. Never use a teammate's personal cloud account or personal credits for it. Scripted mode needs no GPU.
-- Local development models stay outside the submitted workflow. Report their results separately from the Brev Lightning/vLLM results and never mix them in the same table or claim.
-- Priority: (1) small-model loop on vLLM, (2) integrated evidence and UI, (3) NeMo Gym adapter and evaluation, (4) optional serving experiments.
+```bash
+uv sync
+uv run migproto setup                           # services, Saleor clone and worktrees, Saleor venv
+uv run migproto baseline [--skip-pytest]        # seeds the template database; first run about 7 min
+uv run migproto unsafe                          # reproduces the immediate-rename breakage
+uv run migproto staged --plan FILE [--strict]   # runs one plan
+uv run migproto agent-loop --proposals scripted # no model needed, about 1 min
+uv run migproto agent-loop --proposals llm [--topology T] [--scenario ID] [--request FILE]
+uv run migproto ui                              # http://127.0.0.1:8765/
+uv run pytest                                   # full suite; prerequisites, including the tickets environment, are in docs/release/v0.1.0/tiers.md
+uv run pytest -q --tier=cpu tests/agents tests/memory # no Docker or Postgres needed
+```
 
-### Brev Lightning quick start (prohibited, record only)
+- **Live model:** set `MIGPROTO_LLM_MODEL` (required), `MIGPROTO_LLM_BASE_URL` and `MIGPROTO_LLM_API_KEY` in the process environment. `.env` is not loaded automatically.
+- **Do not export `UV_PROJECT_ENVIRONMENT`.** If it leaks into `uv run migproto`, uv syncs the runner's packages into Saleor's venv.
+- **Exit codes:** 0 `PASS` or `REPRODUCED`; 1 `FAIL` or `INCOMPLETE`; 2 `ERROR` or another execution holds the lock.
+- **Parallel workers** each need their own app ports, Redis database and `MIGPROTO_LOCK_PATH`; the batch scripts set these. Large strict runs take turns, because Postgres lives in a small memory disk.
+- **Run records** go to `runs/`, which git ignores. Promote one to a fixture with `scripts/export_example.py`.
 
-**Do not run any of this.** See Current direction.
+## Where to look
 
-Everything needed to serve Lightning and run reviews is in `scripts/brev/`; the full procedure and the recorded deployment are in `docs/serving.md`. vLLM runs on the Brev GPU and listens on `127.0.0.1` only; the runner, Saleor and Postgres stay on the Linux runner machine and reach vLLM through an SSH tunnel.
-
-1. Create a 1x H100 instance in the event's Brev organization (credits only; the Scaleway H100 at $3.96/h has **no stop/start**, so delete it when done). `brev login`, then check `ssh <name> nvidia-smi`.
-2. On the runner machine (Postgres seeded, `uv run migproto baseline --skip-pytest` after any reboot):
-   ```bash
-   MIGPROTO_LLM_THINKING_BUDGET=4096 CUDA_COMPAT=13-0 \
-     uv run python scripts/brev/supervise.py --instance <name> --instance-type "<type>" \
-       --started-at <creation time, ISO> --runs 1 --max-tokens 120000
-   ```
-   It keeps the machine awake, starts `serve_lightning.sh` on the instance (about 3 min from a fresh instance: install, 18 GB download, JIT kernels), holds the tunnel, runs `check_endpoint.sh`, alternates `roles` and `single` reviews, and stops starting runs at `--stop-usd` (default $18, estimated from `--started-at`). Output: `runs/brev-batch-<ts>/` (`supervisor.log`, `runs.jsonl`, serving record). `touch runs/brev-batch-<ts>/STOP` stops after the current run. `--delete-when-done` deletes the instance afterwards. `scripts/brev/summarize.py <batch dir>` prints `docs/results.md` rows.
-3. Run it inside tmux (`tmux new -s brev '<command>'`, detach with `Ctrl-b d`, reattach with `tmux attach -t brev`) and watch `supervisor.log`. Add `--workers 4` to run four reviews at once (each worker gets its own app ports 8001+10w, lock and Redis DB); a second supervisor beside a running one needs `--first-worker` past the other's workers and its own `--port`.
-
-Known problems already handled in `serve_lightning.sh` (do not rediscover them):
-- **Driver too old:** the Scaleway image has driver 570 (CUDA 12.8); the PyPI vLLM 0.27.1 wheel uses CUDA 13 PyTorch. `CUDA_COMPAT=13-0` installs `cuda-compat-13-0`.
-- **JIT toolchain:** Humming (the Hopper NVFP4 fallback) and FlashInfer compile kernels at startup with the pip CUDA toolkit. The script pins `nvidia-cuda-nvcc`, `-crt` and `nvidia-nvvm` to 13.0.88 (the resolver installs 13.4, which FlashInfer rejects against 13.0 headers), puts the venv and `nvidia/cu13/lib` on `PATH` / `LD_LIBRARY_PATH`, sets `CUDA_HOME`, and adds the `lib64`, `libcudart.so` and `libcuda` stub links.
-- **SSH:** Brev's `ssh_config` uses `ControlMaster auto`, so the tunnel opens its own connection.
-- The model is not gated on Hugging Face; no `HF_TOKEN` is needed. All recipe flags from `docs/bounties.md` are accepted by vLLM 0.27.1.
-
-Findings from the 2026-10-17 smoke tests (runs `20261017-1815*` to `-1832*`, none passed; not results):
-- **Uncapped reasoning does not fit a review budget:** single calls generated 18-24k completion tokens (about 250 tokens/s, 75-95 s each); both runs hit a 40k-token budget after 2 and 4 calls. Use `MIGPROTO_LLM_THINKING_BUDGET` (vLLM `thinking_token_budget`; 4096 gave about 2.6k completion tokens per call).
-- **Reasoning off:** both runs ended in ERROR before reaching the runner (invalid plans).
-- **Capped at 4096 with 120k tokens:** both runs reached the runner; the runner refused the plans (retirement gate; 19-22 failed cross-version checks, no bidirectional sync).
-- **Fixed:** the plan response schema let deploy/retire stages carry `"sql": []`, which `plans.validate_plan` rejects; the schema now has separate stage shapes (thinking budget `86e9b34`, schema `7d77778`).
-- **Fixed later:** an invalid revision used to turn a run with a real attempt-1 runner FAIL into `ERROR`; it is now `FAIL` (`docs/decisions/single-history.md`, D2).
-
-### Tracing (optional)
-
-Off unless the `LANGFUSE_*` keys are set. When on, prompts, replies and reasoning leave the machine, so do not enable it for content that must stay local. Traces are never evidence. Details: `migproto/agents/AGENTS.md`.
-
-## Collaboration
-
-| Role | Assignment |
+| When you are | Read |
 |---|---|
-| Owner 1: Harsha, runner and verification | `docs/team/01-runner.md` |
-| Owner 2: Mahek, agents and orchestration | `docs/team/02-agents.md` |
-| Owner 3: Avritti, scoped memory and UI | `docs/team/03-memory-ui.md` |
-
-Overview and integration order: `docs/team/README.md`. Contracts: `docs/contracts.md` (changes coordinated by Harsha).
-
-If the user states their role, work only on that assignment and its necessary dependencies. If no role is given, read `docs/team/` and ask which role to take before modifying implementation. Do not silently take over another teammate's modules. Propose cross-module or contract changes in your handoff notes instead.
-
-For Mahek's work (Owner 2), changes are limited to the owned agent paths and documentation listed in `docs/team/02-agents.md`. Shared CLI changes require Harsha's review. Do not modify runner verification, memory/UI, NeMo Gym, Saleor worktrees, or shared contracts as part of agent implementation; document the requested interface change for the appropriate owner instead.
+| changing or running agent code, or choosing review settings | `migproto/agents/AGENTS.md` |
+| learning how the parts fit together | `docs/architecture.md` |
+| changing a record, claim or summary format | `docs/contracts.md` |
+| comparing `solo` and `swarm`, or changing their rules | `docs/decisions/swarm.md` |
+| changing single-agent history or how revisions work | `docs/decisions/single-history.md` |
+| quoting Qwen results | `docs/results-qwen-pilots.md`, `docs/rescored-2/` |
+| quoting the October Nemotron results | `docs/results.md`, `REPORT.md` |
+| working on the UI or evidence store | `docs/ui.md` |
+| working on the NeMo Gym server (never run against a trainer) | `gym/README.md` |
+| writing issues or specs (local files in `.scratch/`) | `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` |
+| looking up domain terms | `docs/agents/domain.md` |
+| looking for October scope, bounty or Brev details | `docs/history/` (record only, not instructions) |

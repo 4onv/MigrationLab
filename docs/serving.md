@@ -4,8 +4,9 @@ For the full input, dataset, output, setup, and validation procedure, see
 [`model-validation.md`](model-validation.md).
 
 Status: **deployed once on Brev (2026-10-17) and smoke-tested; no measurement batch yet.** The table
-below is the recorded deployment. Smoke-test findings are summarized in AGENTS.md ("Brev Lightning
-quick start"); they are not results.
+below is the recorded deployment. Smoke-test findings are summarized in
+[`history/AGENTS-root-2026-12-26.md`](history/AGENTS-root-2026-12-26.md) ("Brev Lightning quick
+start"); they are not results.
 
 ## Intended deployment
 

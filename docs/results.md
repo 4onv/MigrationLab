@@ -49,7 +49,7 @@ Every number below comes from saved run directories (`runs/<run_id>/summary.json
 | Reasoning off | both runs ERROR: invalid plans | the response schema allowed `"sql": []` on deploy/retire stages, which the runner's validator rejects; schema fixed to separate stage shapes |
 | Cap 4,096, 120k tokens, 1 revision | `roles` FAIL, `single` FAIL (reached the runner) | prompt now states two runner facts (SQL is sent verbatim; repeated statements must stop matching rows). Revision limit made configurable |
 
-These runs are listed in the AGENTS.md quick start. They are not part of the counts below.
+These runs are listed in the Brev quick start in `docs/history/AGENTS-root-2026-12-26.md`. They are not part of the counts below.
 
 ## Configuration A: rename scenario (`rename-note`)
 

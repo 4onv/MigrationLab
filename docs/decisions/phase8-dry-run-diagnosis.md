@@ -51,3 +51,17 @@ saved merge drafts still fail in the dry run after such a repair, so a trial on 
 show better validity or lower token use but is unlikely to show more passes. Preregister validity
 and tokens as the outcome, hold `MIGPROTO_DRY_RUN_DIAGNOSE` at the same value in both arms, and
 measure it separately. Any trial needs GPU approval first.
+
+## Phase 8.1 follow-up
+
+The comparison above records the original implementation. The follow-up bounds
+each optional count query to one second on a read-only connection with a two-second
+connection timeout. It reports unavailable snapshots at their actual stage. It preserves the original SQL error when a count cannot run.
+
+Email counts now require PostgreSQL diagnostics identifying `public.account_user`
+and a key on `email` or a recognized `lower(email)` expression. The text reports
+groups sharing `lower(email)`, which can include equal emails. Relation hints
+preserve qualifiers and quoted case and report matching CREATE text as a mention.
+They can include CREATE literals from a DO block. Comments and ordinary SQL
+string values are skipped. A mention leaves execution and dependency unverified,
+and search-path equivalence and dynamically assembled names remain unresolved.
