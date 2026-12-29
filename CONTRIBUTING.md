@@ -139,12 +139,15 @@ Agents under evaluation must never see expected answers. Do not add reference pl
 
 ## Pull requests
 
-Push your branch to your fork and open the pull request against `dev` in this repository. `main` holds the stable version and is updated from `dev` by the maintainer. A pull request needs passing tests and one approval, and the form asks for everything below.
+Push your branch to your fork and open the pull request against `dev` in this repository. `main` holds the stable version and is updated from `dev` by the maintainer. A pull request needs passing tests and one approval.
 
-1. Keep each pull request to one change, and explain the problem it solves.
-2. Add or update tests, and update any documentation the change makes wrong.
-3. List the commands you ran, their results, and what you did not run.
-4. Stage files by name, so local files do not slip in. Never commit `vendor/`, `runs/` or `.env`.
+Fill in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). If your PR description starts blank, paste the template into it.
+
+1. Keep each pull request to one change and explain the problem it solves. Link the related issue if there is one. Otherwise, omit the `Closes #` line.
+2. Add or update tests and revise any documentation affected by the change.
+3. Give your test commands and results, and explain why you skipped any tests.
+4. If you include migration results, follow [Reporting results](#reporting-results).
+5. Stage files by name, so local files do not slip in. Never commit `vendor/`, `runs/` or `.env`.
 
 Changes to Saleor go through `research/scenarios/patches/`, not `vendor/`. [AGENTS.md](AGENTS.md) has the full development rules, which also apply to work done with coding agents. You are responsible for anything you submit, however it was written.
 
