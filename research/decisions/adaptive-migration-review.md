@@ -4,7 +4,7 @@ Status: accepted research direction. Experiments are proposed.
 
 ## Implementation tracker
 
-Last reviewed 2026-12-28 at `0bf6b39`. See the [development verification](#development-verification-2026-12-28) for current results, and the [portability verification](#portability-verification-2026-12-28), [reorganization check](#reorganization-verification-2026-12-28) and [release preparation note](#release-preparation-note-2026-12-27) for earlier runs.
+Last reviewed 2026-12-28 at `f060c3d`. See the [development verification](#development-verification-2026-12-28) for current results, and the [portability verification](#portability-verification-2026-12-28), [reorganization check](#reorganization-verification-2026-12-28) and [release preparation note](#release-preparation-note-2026-12-27) for earlier runs.
 
 "Mocked" means scripted model replies. "Local DB" means a real disposable PostgreSQL. "Live" means recorded reviews with a served model. The experiment flags named in the table are off by default. Other `MIGPROTO_` settings have their own defaults.
 
@@ -101,6 +101,7 @@ On Linux, for `dev` at `fdb7526`. This is not release verification.
 - **Later clone check at `90fc95d`.** The CPU tier, recorded replay and Tickets path passed within a [limited scope](../../docs/guides/tiers.md#second-development-clone-check-2026-12-28). Runner PASS, no second judge.
 - **Saleor quickstart at `90fc95d`.** The scripted retry passed after an offline attempt failed on a missing cached package. [Runs and limits](../../docs/release/v0.1.0/quickstart.md#development-run-2026-12-28)
 - **Later CPU check at `0bf6b39`.** A new clean local clone passed 1,422 tests with zero skips. [Commands and scope](../../docs/guides/tiers.md#third-development-clone-check-2026-12-28)
+- **Test layout check at `f060c3d`.** Linux CPU, local artifact and tier checks passed. Integration was not checked. Phase 9 remains paused. [Counts and scope](../../docs/guides/tiers.md#test-layout-check-2026-12-28)
 
 ### Limits of the failure metadata lookup
 

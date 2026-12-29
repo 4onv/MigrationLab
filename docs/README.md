@@ -18,7 +18,7 @@
 | Quote a result | [Design trials](../research/decisions/swarm.md), [latest pilot](../research/decisions/phase5-solo-pilot.md), [first Qwen pilots](../research/results/results-qwen-pilots.md) |
 | See the research question and what is built | [Adaptive review decision and tracker](../research/decisions/adaptive-migration-review.md) |
 | Serve the model on a Slurm cluster | [Cluster guide](guides/serving-arc.md) |
-| Prepare a release | [v0.1.0 drafts](release/v0.1.0/README.md), [open publication decisions](release/publication.md) |
+| Prepare a release | [v0.1.0 checklist](release/v0.1.0/README.md), [open publication decisions](release/publication.md) |
 | Look up the October 2026 work | [Nemotron overview](../research/history/nemotron-overview.md) |
 
 ## Repository map

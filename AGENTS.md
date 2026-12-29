@@ -11,7 +11,7 @@ Where an older doc disagrees, this section wins.
   - Report anything a database or client cannot support or that was not checked as "not checked", never as a pass.
   - Saleor, the strict checks and the agents stay on PostgreSQL for now. The research question below continues alongside this goal.
 - **Question.** Can execution-guided agents with adaptive context acquisition and repair strategies perform reliable database migrations under constrained inference budgets? Start with the [adaptive migration review decision](research/decisions/adaptive-migration-review.md).
-- **Open hypothesis.** Several small-model agents (33B total parameters or less) may beat one small-model agent and a single strong LLM. This is untested against a strong reference. `solo` stays the default and the small-model baseline. Never assume that more agents are better.
+- **Open hypothesis.** Several small-model agents (33B total parameters or less) may beat one small-model agent and a single strong LLM. This is untested against a strong reference. `solo` stays the default small-model research baseline. The CLI defaults to `roles`, so pass `--topology solo` explicitly for this baseline. See [running with a model](docs/guides/running.md#with-a-model). Never assume that more agents are better.
 - **Proposed design, not current behavior.**
   - Agents reason broadly about the migration and ask for context when a question arises. The runner owns the typed, read-only tools and returns bounded evidence with its scope, marking gaps as unknown. Tools return facts without inferred answers and never expose raw rows, reference plans, held-out cases or judge results.
   - The planner picks the smallest adequate repair scope, from one statement to the whole design, and widens it when evidence requires. The controller keeps everything outside that scope frozen and revalidates the full plan.
@@ -26,7 +26,7 @@ Where an older doc disagrees, this section wins.
 - **NVIDIA Brev is prohibited.** Do not provision, start, resume or connect to an instance, spend credits, or treat it as a fallback. Keep `scripts/brev/`: the cluster batches reuse `supervise.py` in local mode, and the scoring and export scripts import `score_scenarios.py`.
 - **Ask first** before using meaningful compute, storage or credits. Commit locally at good checkpoints; push only when asked.
 - **Keep** earlier results, environments, caches and model weights. Do not overwrite them or delete them to free space.
-- **Results so far:** on rename and move-columns, `solo` and `swarm` both pass 5 of 5 and `solo` uses far fewer tokens. On merge-duplicates none of 25 reviews passed. `solo` stays the default. No advantage for several agents has been established, and no large reference model has been run.
+- **Results so far:** on rename and move-columns, `solo` and `swarm` both pass 5 of 5 and `solo` uses far fewer tokens. On merge-duplicates none of 25 reviews passed. `solo` stays the research baseline. No advantage for several agents has been established, and no large reference model has been run.
 
 ## Evidence rules
 

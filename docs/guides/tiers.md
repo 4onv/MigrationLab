@@ -51,6 +51,12 @@ uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/
 
 ## Evidence
 
+### Test layout check, 2026-12-28
+
+- A clean Linux archive of `f060c3d` passed 1,422 CPU tests (1,351 unit and 71 replay), with 212 deselected and zero skips in 36.40 s.
+- The existing Linux checkout passed all 5 local artifact tests, with 1,629 deselected and zero skips in 9.23 s. The tier checker passed all 18 cases with simulated prerequisites.
+- Docker was unavailable, so the 207 integration tests were not run for this revision.
+
 ### Development clone check, 2026-12-28
 
 Development verification only. `fdb7526` is not a nominated release candidate.
