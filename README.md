@@ -6,7 +6,7 @@
 
 **A research tool that runs a staged Django/PostgreSQL migration with the old and new versions of an app sharing one test database, and shows what breaks.**
 
-During a rolling deploy, old and new servers use the same database. In one [recorded run](examples/unsafe-rename), we renamed a column in [Saleor](https://github.com/saleor/saleor), an open-source shop. The migration succeeded, but the old app could no longer read, save or create a customer.
+During a rolling deploy, an app's old and new versions use the same database. A migration can succeed and still break the version that is running. In one [recorded run](examples/unsafe-rename), we renamed a column, and the old version could no longer read, save or create a user. The recording uses [Saleor](https://github.com/saleor/saleor), an open-source Django app.
 
 Plans can be written by hand or by a language model. Only the runner decides pass or fail.
 
@@ -41,7 +41,7 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 
 | | Tickets | Saleor |
 |---|---|---|
-| What it is | Small Django app written for this project | Open-source shop, the main research target |
+| What it is | Small Django app written for this project | Large open-source Django app, the main research target |
 | Start here | [Tickets steps](docs/guides/running.md#tickets) | `bash scripts/quickstart.sh`, after reading [what it changes](docs/release/v0.1.0/quickstart.md#what-it-changes) |
 | Prepared plans | One scenario | 16 scenarios |
 | Model-written plans and dry run | No | Yes |
@@ -79,7 +79,7 @@ We study whether agents can use execution results to decide what context to ask 
 With Qwen3.8-27B on Saleor in December 2026, counting a plan as passed only if both the runner and Saleor's tests passed it:
 
 - **Two easier cases:** one agent and a six-planner swarm each passed 5 of 5 reviews per case. The swarm used about 7 times the tokens.
-- **Merging duplicate customers:** 0 of 25 counted reviews passed the project's own runner, so Saleor's tests did not run on them, unlike in the two easier cases.
+- **Merging duplicate users:** 0 of 25 counted reviews passed the project's own runner, so Saleor's tests did not run on them, unlike in the two easier cases.
 
 These samples are small and show no advantage for several agents. Read the [full trials](research/decisions/swarm.md) and the [latest pilot](research/decisions/phase5-solo-pilot.md). Earlier [Nemotron results](research/history/nemotron-overview.md) used different settings and are not comparable.
 
