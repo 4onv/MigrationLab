@@ -137,7 +137,7 @@ uv run migproto agent-loop --proposals llm --topology solo --scenario rename-not
 - **`.env` is not loaded for you.** [`.env.example`](../../.env.example) lists every setting. Replace or delete each `<placeholder>` before sourcing a copy. Its reasoning parser value is from the Nemotron setup.
 - **Langfuse tracing is off unless its keys are set.** When on, it sends prompts and replies to that service.
 
-See [review settings](../../migproto/agents/AGENTS.md), and [serving Qwen on NC State ARC](serving-arc.md) for the maintainer's GPU setup.
+See [review settings](../../migproto/agents/AGENTS.md), and [serving Qwen on a Slurm cluster](serving-arc.md) for the maintainer's GPU setup.
 
 ## Results of a run
 

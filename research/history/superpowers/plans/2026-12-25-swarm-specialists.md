@@ -18,7 +18,7 @@
 - `solo` and `swarm` get the same dry run. Task 1 must be finished before any comparison review starts.
 - New agent behaviour is off by default. Results go to new files; never overwrite old ones.
 - Total model parameters stay at or below 33B. NVIDIA Brev is prohibited.
-- Task 5 uses an ARC GPU: ask the user first, use `salloc`, check the time limit, release the node when done.
+- Task 5 uses a GPU on the Slurm cluster: ask the user first, use `salloc`, check the time limit, release the node when done.
 - Commit locally; never push. Never stage `migproto/ui/static/` or `.claude/`.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 

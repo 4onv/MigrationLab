@@ -20,6 +20,6 @@ Loose files here are the two launchers and two one-off tools: [count model param
 | Evaluate or compare runs | [Evaluation driver](evaluation/run_evals.py), [dry-run accuracy](evaluation/dry_run_accuracy.py) and [Phase 9 scorer](evaluation/score_phase9.py). Follow the [Phase 9 protocol](../research/decisions/phase9-fixed-draft-pairs.md) for the offline gate and live approval requirements. |
 | Export evidence | [Example](export/export_example.py), [dataset](export/export_dataset.py), [demo runs](export/export_demo_runs.py) and [traces](export/export_traces.py). Use a fresh destination and review the data before sharing. |
 | Check release readiness | [Tier checks](release/check_tiers.py), [publication checks](release/check_publication.py) and [inventory](release/inventory.py) support local review of the [release package](../docs/release/v0.1.0/). |
-| Run approved ARC experiments | [ARC scripts](arc/) serve the model, run batches and implement the Phase 9 driver. Verify the allocation and follow the [ARC guide](../docs/guides/serving-arc.md) before starting a job. |
+| Run approved cluster experiments | [Cluster scripts](arc/) serve the model, run batches and implement the Phase 9 driver. Verify the allocation and follow the [cluster guide](../docs/guides/serving-arc.md) before starting a job. |
 
-[NVIDIA Brev scripts](brev/) are historical. ARC batches reuse `supervise.py` in local mode, and scoring and export scripts import `score_scenarios.py`. Keep these dependencies and leave the Brev infrastructure unused.
+[NVIDIA Brev scripts](brev/) are historical. Cluster batches reuse `supervise.py` in local mode, and scoring and export scripts import `score_scenarios.py`. Keep these dependencies and leave the Brev infrastructure unused.

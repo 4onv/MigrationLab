@@ -28,6 +28,8 @@ Last reviewed 2026-12-28 at `0bf6b39`. See the [development verification](#devel
 | Strong reference model | Unrun. An October comparison was [planned and not run](../results/results.md#configuration-kb-not-run-0820) | None | Fix the model, cases and budget, then get approval |
 | Fine-tuning | Deferred | None | Revisit if held-out results justify it |
 
+**Cluster label scope.** The [approved omission](../../docs/release/publication.md#partial-decisions) of institution and site-specific connection labels covers current research prose, the recorded move-columns replay hardware label and future serving metadata. It changes labels only. Run IDs, job IDs, GPU model and experiment outcomes stay. No new experiment or cluster run is part of this change, and Phase 9 remains paused.
+
 ### Phase 9 local input check, 2026-12-27
 
 No model, cluster or live mode was used. The script and its hash-only result are in `runs/phase9-local-20261227/` (local, not in git).

@@ -10,7 +10,7 @@ MigrationLab should be a CPU-first, open-source framework that runs and evaluate
 
 A result covers only the conditions tested. The project does not claim novelty, production safety or support for every application.
 
-The [research direction](../../research/decisions/adaptive-migration-review.md) continues separately under its own rules, including the 33B total parameter limit for small-model systems. No package needs a GPU, NC State ARC or a paid service. NVIDIA Brev stays prohibited, and contributors get no cluster access.
+The [research direction](../../research/decisions/adaptive-migration-review.md) continues separately under its own rules, including the 33B total parameter limit for small-model systems. No package needs a GPU, a Slurm cluster or a paid service. NVIDIA Brev stays prohibited, and contributors get no cluster access.
 
 ## Read first
 
@@ -180,7 +180,7 @@ including fixtures, private sentinel, existing and missing store, and recorder.
 
 Network: only `env -u UV_PROJECT_ENVIRONMENT uv sync --locked`, in the worktree and
 the clean clone, plus loopback traffic for the UI and recorder tests. No Docker,
-database server, model, real endpoint, ARC, Brev or paid service.
+database server, model, real endpoint, Slurm cluster, Brev or paid service.
 
 Run tests/memory/test_replay_examples.py, tests/memory/test_adapter.py and
 tests/ui/test_ui.py in the worktree. Then do the plan's clean-clone check in a

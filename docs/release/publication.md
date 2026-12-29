@@ -23,6 +23,7 @@ Harsha approved these on 2026-12-28. They do not complete a row or permit a rele
 - Retain `examples/`, `research/snapshots/dataset/` and `research/snapshots/demo/runs.tar.xz` for planned v0.1.0 with their original provenance, subject to privacy and redistribution review.
 - Redact personal home-directory prefixes in [three public research files](v0.1.0/audit.md#redacted-public-copies). The originals are kept privately, and Git history is unchanged.
 - Keep all 245 sample email addresses in `research/snapshots/dataset/seed/account_user.jsonl` unchanged. Of these, 200 are under `.test` and 45 are at `example.com`.
+- Omit the hosting institution's name and site-specific example connection labels from current copies, including historical research prose, the recorded move-columns replay hardware label and future serving metadata. Use generic Slurm wording. `scripts/arc/` paths, run IDs, job IDs, GPU model and experiment outcomes stay. Git history is unchanged, so earlier commits remain public. Other cluster details are still undecided.
 
 The Third-party material row stays pending, including recorded data, outputs and media. The Privacy row also stays pending.
 
