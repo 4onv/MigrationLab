@@ -14,7 +14,7 @@ from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
 from ..memory import query, store
-from . import tools
+from . import labels, tools
 
 STATIC = Path(__file__).resolve().parent / "static"
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -42,9 +42,15 @@ def make_handler(conn, lock, runs_root=None):
             if path == "/api/runs":
                 return {"runs": query.list_runs(conn)}
             if path == "/api/run":
-                return query.run_detail(conn, p("id"))
+                run = query.run_detail(conn, p("id"))
+                for attempt in run["attempts"] if run else ():
+                    attempt["rollout"] = labels.rollout(attempt)
+                return run
             if path == "/api/matrix":
-                return query.matrix(conn, p("run"), p("attempt"))
+                matrix = query.matrix(conn, p("run"), p("attempt"))
+                for row in matrix["rows"]:
+                    row["label"] = labels.path_label(row["path"], row["ops"])
+                return matrix
             if path == "/api/observation":
                 return query.get_observation(conn, p("id"))
             if path == "/api/history":

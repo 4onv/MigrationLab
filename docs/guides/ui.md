@@ -57,9 +57,10 @@ Tokens, model calls and serving settings are not shown. Read them in the run's `
 | File | Role |
 |---|---|
 | `migproto/ui/server.py` | Web server: static files plus JSON at `/api/*`, GET only |
+| `migproto/ui/labels.py` | The words for each check and the timeline |
 | `migproto/ui/tools.py` | Reads dry-run reports and the table profile of one run |
 | `migproto/ui/static/` | The pages (`index.html`, `app.js`, `style.css`); no build step |
 | `migproto/memory/adapter.py`, `store.py` | Load run folders into the evidence database |
 | `migproto/memory/query.py` | Queries behind each page |
 
-Tests: `uv run pytest -q --tier cpu tests/memory tests/ui`. These need no Docker or Postgres. A few of them run parts of `app.js` when Node.js is installed.
+Tests: `uv run pytest -q --tier cpu tests/memory tests/ui`. These need no Docker or Postgres. One of them also runs part of `app.js` when Node.js is installed.

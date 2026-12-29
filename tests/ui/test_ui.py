@@ -2,8 +2,6 @@
 
 import json
 import re
-import shutil
-import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -13,7 +11,7 @@ from urllib.parse import quote
 import pytest
 
 from migproto.memory import store
-from migproto.ui import server
+from migproto.ui import labels, server
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "migproto" / "ui" / "static"
@@ -126,26 +124,8 @@ def test_checks_page_separates_app_paths_from_the_attempt_outcome():
     assert "Other runner checks" in page
 
 
-def run_page_code(start, end, call, values):
-    """`call` applied to each value, using the page's own code between two markers."""
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("needs a JavaScript engine")
-    js = (STATIC / "app.js").read_text(encoding="utf-8")
-    code = js[js.index(start):js.index(end)]
-    out = subprocess.run([node, "-e", f"{code}\nconsole.log(JSON.stringify("
-                          f"{json.dumps(values)}.map({call})))"],
-                         capture_output=True, text=True, encoding="utf-8", check=True)
-    return json.loads(out.stdout)
-
-
-def path_labels(rows):
-    return run_page_code("const APP_VERSIONS", "// end of path labels", "pathLabel", rows)
-
-
 def rollouts(base_url, run):
-    attempts = get_json(f"{base_url}/api/run?id={run}")["attempts"]
-    return run_page_code("const STEP_NAMES", "// end of rollout", "rollout", attempts)
+    return [a["rollout"] for a in get_json(f"{base_url}/api/run?id={run}")["attempts"]]
 
 
 def test_the_rollout_shows_where_a_plan_broke_and_its_repair(base_url):
@@ -155,13 +135,13 @@ def test_the_rollout_shows_where_a_plan_broke_and_its_repair(base_url):
         "Test rollback", "Stop old app", "Remove old structure"]
     assert [s["result"] for s in failed["steps"]] == [
         "No failures", "No failures", "No failures", "1 failed", "No failures", "No failures", "Refused"]
-    assert (failed["newStarts"], failed["oldStops"], failed["elsewhere"]) == (3, 5, 2)
+    assert (failed["new_starts"], failed["old_stops"], failed["elsewhere"]) == (3, 5, 2)
     assert {s["result"] for s in passed["steps"]} == {"No failures"} and passed["elsewhere"] == 0
 
 
 def test_the_rollout_keeps_the_old_app_running_when_it_was_never_stopped(base_url):
     failed, _ = rollouts(base_url, "live-ordering-revision")
-    assert failed["oldStops"] == len(failed["steps"])
+    assert failed["old_stops"] == len(failed["steps"])
     assert failed["steps"][-1]["label"] == "Stop old app"
     assert [s["result"] for s in failed["steps"]][-2:] == ["1 failed", "Not reached"]
 
@@ -176,12 +156,12 @@ def test_each_check_is_described_by_the_steps_that_ran(base_url):
              "case.old_create_new_read", "case.clear_from_old", "case.alternating_same_user"]
     # The failed delete stopped after its first step. It never wrote or read a value.
     assert rows[names[0]]["status"] == "FAIL" and rows[names[0]]["ops"] == ["delete"]
-    assert path_labels([rows[name] for name in names]) == [
+    assert [rows[name]["label"] for name in names] == [
         "Old app deletes", "New app deletes → Old app confirms it is gone",
         "Old app writes → New app reads", "Old app creates → New app reads",
         "Old app clears → New app reads", "Old and new app take turns (7 steps)"]
 
 
 def test_unknown_steps_are_not_given_a_made_up_action():
-    assert path_labels([{"path": [None], "ops": [None]}, {"path": ["old"], "ops": ["swap_rows"]}]) == [
-        "Unknown app: action not recorded", "Old app: swap rows"]
+    assert labels.path_label([None], [None]) == "Unknown app: action not recorded"
+    assert labels.path_label(["old"], ["swap_rows"]) == "Old app: swap rows"

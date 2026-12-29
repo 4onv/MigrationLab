@@ -159,62 +159,26 @@ const stageTitle = (stage) => {
   return id.replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
-// What each compatibility check did, from the steps that actually ran.
 const APP_VERSIONS = {"old": "Old app", "new-staged": "New app", "new-unsafe": "New app (unsafe)"};
-const STEP_VERBS = {write: "writes", read: "reads", create: "creates", create_plain: "creates", clear: "clears", delete: "deletes",
-  gone: "confirms it is gone", write_language: "writes the language", read_language: "reads the language"};
 const appLabel = (version) => APP_VERSIONS[version] || "Unknown app";
-function pathLabel(row) {
-  const steps = row.path.map((version, i) => {
-    const op = row.ops[i];
-    if (!op) return `${appLabel(version)}: action not recorded`;
-    return STEP_VERBS[op] ? `${appLabel(version)} ${STEP_VERBS[op]}` : `${appLabel(version)}: ${op.replace(/_/g, " ")}`;
-  });
-  return steps.length > 3 ? `${new Set(row.path).size > 1 ? "Old and new app take turns" : appLabel(row.path[0])} (${steps.length} steps)` : steps.join(" → ");
-}
 function columnLabel(column) {
   if (column === "mixed") return "Both apps, taking turns";
   const [first, last] = column.split(" -> ");
   return first === last ? `${appLabel(first)} only` : `${appLabel(first)} → ${appLabel(last)}`;
 }
-// end of path labels
 
 // ---------- rollout timeline ----------
 
-const STEP_NAMES = {expand: "Add new structure", backfill: "Copy old rows", contract: "Remove old structure",
-  deploy_new: "Start new app", rollback_check: "Test rollback", retire_old: "Stop old app"};
-// Planned stages in order, what the runner recorded at each, and when each app was running.
-function rollout(attempt) {
-  const ran = new Set(attempt.stages.map((s) => s.stage_id));
-  const planned = attempt.plans[0]?.body?.stages?.map((s) => ({stage_id: s.id, stage_kind: s.kind, phase: s.phase})) || attempt.stages;
-  if (!planned.length) return null;
-  const failures = attempt.failures || [];
-  const steps = planned.map((s) => {
-    const here = failures.filter((f) => f.stage_id === s.stage_id);
-    const failed = here.filter((f) => f.outcome !== "refused").length;
-    const result = failed ? `${failed} failed` : here.length ? "Refused" : ran.has(s.stage_id) ? "No failures" : "Not reached";
-    return {id: s.stage_id, label: STEP_NAMES[s.stage_kind] || STEP_NAMES[s.phase] || s.stage_id, result,
-            tone: here.length ? "bad" : ran.has(s.stage_id) ? "ok" : "none"};
-  });
-  const firstRun = (kind) => {
-    const i = planned.findIndex((s) => s.stage_kind === kind && ran.has(s.stage_id));
-    return i < 0 ? planned.length : i;
-  };
-  const ids = new Set(planned.map((s) => s.stage_id));
-  return {steps, newStarts: firstRun("deploy_new"), oldStops: firstRun("retire_old"),
-          elsewhere: failures.filter((f) => !ids.has(f.stage_id)).length};
-}
-// end of rollout
-
+// Built by labels.py: the planned stages, what the runner recorded, and when each app ran.
 function rolloutTable(attempt) {
-  const r = rollout(attempt);
+  const r = attempt.rollout;
   if (!r) return "";
   const n = r.steps.length;
   const lane = (label, parts) => `<tr><th scope="row">${label}</th>${parts.filter(([span]) => span > 0).map(([span, text, cls]) => `<td colspan="${span}" class="lane ${cls}">${text}</td>`).join("")}</tr>`;
   return `<div class="table-wrap"><table class="rollout">
     <tr><th scope="row">Step</th>${r.steps.map((s, i) => `<th scope="col" title="${esc(s.id)}">${i + 1}. ${esc(s.label)}</th>`).join("")}</tr>
-    ${lane("Old app", [[r.oldStops, "Running", "old"], [n - r.oldStops, "Stopped", "off"]])}
-    ${lane("New app", [[r.newStarts, "Not started", "off"], [n - r.newStarts, "Running", "new"]])}
+    ${lane("Old app", [[r.old_stops, "Running", "old"], [n - r.old_stops, "Stopped", "off"]])}
+    ${lane("New app", [[r.new_starts, "Not started", "off"], [n - r.new_starts, "Running", "new"]])}
     <tr><th scope="row">Runner found</th>${r.steps.map((s) => `<td class="step ${s.tone}">${esc(s.result)}</td>`).join("")}</tr>
   </table></div>${r.elsewhere ? `<p class="muted">${r.elsewhere} more failed check${r.elsewhere === 1 ? "" : "s"} did not belong to one step.</p>` : ""}`;
 }
@@ -364,7 +328,7 @@ async function pageMatrix(id, s) {
         body += `<tr class="stage-row"><td colspan="${m.columns.length + 1}">${val(r.stage_id)}</td></tr>`;
         last = r.stage_id;
       }
-      body += `<tr><td title="${esc(pathLabel(r))}"><strong>${esc(readableCheck(r.check_name))}</strong><small>${esc(pathLabel(r))}</small></td>${
+      body += `<tr><td title="${esc(r.label)}"><strong>${esc(readableCheck(r.check_name))}</strong><small>${esc(r.label)}</small></td>${
         m.columns.map((c) => `<td class="cell">${c === r.column
           ? `<button class="mark ${esc(kindOf(r))}" data-obs="${esc(r.observation_id)}" aria-label="${esc(r.outcome || r.status)}: open evidence" title="${esc(r.outcome || r.status)}">${MARKS[kindOf(r)] || "?"}</button>`
           : `<span class="dot">·</span>`}</td>`).join("")}</tr>`;
@@ -374,7 +338,7 @@ async function pageMatrix(id, s) {
       ${body}</table>
       </div><p class="legend">✓ passed, ✗ failed, · not tested on that path. A check that stopped early lists only the steps that ran. Open a result to see its evidence.</p></section>`;
   };
-  const failureCards = failures.slice(0, 6).map((row) => `<button class="compat-failure" data-obs="${esc(row.observation_id)}"><strong>${esc(pathLabel(row))}</strong><small>${esc(readableCheck(row.check_name))} · ${esc(stageTitle({stage_id: row.stage_id}))}</small><b>Open evidence</b></button>`).join("");
+  const failureCards = failures.slice(0, 6).map((row) => `<button class="compat-failure" data-obs="${esc(row.observation_id)}"><strong>${esc(row.label)}</strong><small>${esc(readableCheck(row.check_name))} · ${esc(stageTitle({stage_id: row.stage_id}))}</small><b>Open evidence</b></button>`).join("");
   const dbBad = m.db_checks.filter(isBad);
   const dbPass = m.db_checks.filter((d) => kindOf(d) === "PASS").length;
   const dbSkip = m.db_checks.filter((d) => kindOf(d) === "SKIP").length;
