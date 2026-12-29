@@ -1,6 +1,6 @@
 # v0.1.0 repository metadata
 
-Status: draft, updated 2026-12-28. The repository is public at https://github.com/harsha711/MigrationLab. This draft changes no GitHub setting, and the current settings have not been checked for it.
+Status: draft, updated 2026-12-28. The repository is public at https://github.com/harsha711/MigrationLab. This draft changes no GitHub setting. On 2026-12-28 GitHub had a different, more general description and no topics.
 
 ## About
 
@@ -12,7 +12,7 @@ Status: draft, updated 2026-12-28. The repository is public at https://github.co
 
 **Topics**
 
-`postgresql` `database-migrations` `schema-migrations` `django` `saleor` `expand-contract` `rolling-deployment` `compatibility-testing` `llm-agents` `llm-evaluation` `python`
+`postgresql` `database-migrations` `schema-migrations` `django` `expand-contract` `rolling-deployment` `compatibility-testing` `llm-agents` `llm-evaluation` `python`
 
 Leave out `zero-downtime`, `production-ready`, `mysql` and `multi-database`. The project does not support those claims.
 

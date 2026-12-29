@@ -4,15 +4,15 @@ Status: draft, 2026-12-27, with GitHub observations added 2026-12-28. This file 
 
 ## Observed on GitHub, 2026-12-28
 
-These notes record settings, not approval. The states in the tables below are unchanged until Harsha updates them.
+These notes record settings. The states in the tables below change only when Harsha decides.
 
 | Area | Observed | Still open |
 |---|---|---|
-| Branches (section 3) | `main` is the default. Rulesets protect `main` and `dev`, with one approval and five required checks. Administrators can bypass the review and test rule | Whether to accept that bypass. No recorded test that a failing check blocks a merge |
+| Branches (section 3) | `main` is the default. Rulesets protect `main` and `dev`, with one approval and five required checks. Administrators can bypass the review and test rule | Harsha accepted the bypass on 2026-12-28. No recorded test that a failing check blocks a merge |
 | CI (section 4) | All five jobs passed on `dev` and `main` at `1959374` ([baseline runs](ci.md)). No hosted result for later changes | Actions settings not recorded here |
 | Secret scanning (section 5) | Secret scanning and push protection are enabled. The GitHub API showed zero open alerts at review time | Alert delivery not confirmed |
 | Private reporting (section 6) | Enabled, checked through the GitHub API | Not tested end to end |
-| Dependabot | Vulnerability alerts and automatic security updates are disabled (GitHub API). Version updates target `main`, the default branch | Whether to enable alerts and security updates |
+| Dependabot | Vulnerability alerts and automatic security updates were turned on on 2026-12-28 with Harsha's approval, then confirmed through the GitHub API. No open alerts at that time. Version updates target `main` | Nothing |
 
 ## How to use it
 
@@ -54,7 +54,7 @@ See [about protected branches](https://docs.github.com/en/repositories/configuri
 | Require an approving review. **Authors cannot approve their own pull request**, so a sole maintainer needs a second reviewer or a documented bypass. Choose one; do not describe a bypassed review as reviewed | Pending | |
 | Require status checks from the [CPU workflow](ci.md). Select a check only after it has run successfully | Pending | |
 | Block force pushes and branch deletion | Pending | |
-| Decide whether administrators can bypass the rules, and record the choice | Pending | |
+| Decide whether administrators can bypass the rules, and record the choice | Done | 2026-12-28. Harsha keeps the bypass while being the only maintainer |
 | Test with a throwaway pull request that a failing check blocks the merge | Pending | |
 
 ## 4. GitHub Actions

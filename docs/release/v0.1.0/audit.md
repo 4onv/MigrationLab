@@ -29,7 +29,7 @@ Harsha approved this redaction on 2026-12-28 for the three other files. The publ
 
 | Redacted public copy | Replacements |
 |---|---|
-| [`04-gym.md`](../../../research/history/team/04-gym.md) | 1 |
+| `04-gym.md`, [removed on 2026-12-28](hygiene.md#removed-planning-documents) | 1 |
 | [`dry-run-accuracy-20261225.jsonl`](../../../research/results/dry-run-accuracy-20261225.jsonl) | 11, in 7 of 108 rows (`first_error`) |
 | [`dry-run-accuracy-20261225-2.jsonl`](../../../research/results/dry-run-accuracy-20261225-2.jsonl) | 11, in 7 of 108 rows (`first_error`) |
 
@@ -55,21 +55,36 @@ These scans cannot prove that secrets or private data are absent.
 
 - A local, redacted Gitleaks scan of `dev` over `origin/dev..90fc95d` covered 5 commits with no matches. It excludes later edits, including uncommitted files.
 - [`social.png`](../../images/social.png) is original SVG diagram artwork, rendered with Chrome and ffmpeg. It references [`examples/agent-repair-move-columns`](../../../examples/agent-repair-move-columns) and the [walkthrough](../../guides/walkthrough.md), uses Lato and Fira Mono typography and contains no third-party logos. [`migrationlab-demo.gif`](../../demo/migrationlab-demo.gif) is a conversion of the demo video.
-- Rights and privacy decisions remain open.
+- Rights and privacy decisions were open when this note was written. See the current [decisions](#decisions-for-harsha).
+
+### Final privacy and secret scan, 2026-12-28
+
+This covers the tracked files at `1123382`, plus the origin branches and the four local commits after `1959374`. Harsha approved keeping the remaining material the same day.
+
+| Check | Result |
+|---|---|
+| Gitleaks 8.30.1, origin branches | 334 commits. One match, the known false positive: the `prompt_token_count` label |
+| Gitleaks 8.30.1, `1959374..1123382` | 4 commits, no matches |
+| `safe_export.py` on `examples/`, the dataset and the unpacked demo archive | 5,611 files, zero findings, zero unscanned |
+| Institution name | None in tracked files |
+| Home paths | No personal path. The only matches are placeholders in `tests/release/test_safe_exports.py` |
+| Email addresses | Outside example and test domains, only `cursoragent@cursor.com`, a tool's trailer in 9 patch files, and generated `saleor.local` addresses |
+
+Images, video and private local branches were not covered by these scans. A clean scan does not prove that secrets or private data are absent.
 
 **Changed since the original audit:** Apache-2.0 and the notices file were adopted, [CI is active](ci.md), the contributor files were added, and Phase 9 is paused.
 
 ### Decisions for Harsha
 
 1. **Saleor-derived material:** decided on 2026-12-28. Keep the patches, search excerpts and Gym prompts with their existing [attribution](../../../THIRD_PARTY_NOTICES.md).
-2. **Recorded data:** decided on 2026-12-28. Retain `examples/`, the dataset and the demo archive for planned v0.1.0 with their original provenance, subject to privacy and redistribution review. Still choose their terms and confirm which Nemotron terms apply to the published output.
-3. **Patch author headers:** all 35 already use a single neutral `migproto` local identity. No regeneration has been decided.
+2. **Recorded data:** decided on 2026-12-28. Keep `examples/`, the dataset and the demo archive with their original provenance, under [Apache-2.0](../../../THIRD_PARTY_NOTICES.md#recorded-data). The Nemotron model used is under OpenMDW-1.1, which places no conditions on output.
+3. **Patch author headers:** decided on 2026-12-28. Keep all 35 as they are, with the single neutral `migproto` identity.
 4. **Home paths:** decided on 2026-12-28 for the team note and the two evidence files. Publish [redacted copies](#redacted-public-copies) and keep the originals privately. The Gym config uses a placeholder.
-5. **Addresses:** partly decided on 2026-12-28. Keep all 245 sample addresses in `research/snapshots/dataset/seed/account_user.jsonl` unchanged, 200 under `.test` and 45 at `example.com`. Privacy approval is still pending. The two email-like strings in the demo archive are traced and need no decision.
-6. **Images and video:** confirm the origin and permission for the footage, names and logos. On 2026-12-28 Harsha reported creating the older architecture diagrams, UI screenshots and historical performance visualizations using Claude Skills. This records provenance only and does not cover the demo video or the newer GIF and card.
+5. **Addresses and run records:** decided on 2026-12-28. Keep all 245 sample addresses in `research/snapshots/dataset/seed/account_user.jsonl` unchanged, 200 under `.test` and 45 at `example.com`. Also keep generic hardware details, Slurm job IDs, timestamps and sanitized run records.
+6. **Images and video:** answered on 2026-12-28. Harsha is the sole creator of the demo video, GIF, social preview and diagrams, and reported no third-party assets. Claude Skills helped make the older diagrams, screenshots and charts.
 7. **Dependencies:** partly decided on 2026-12-28. Plan a source-only v0.1.0 with dependencies, including `pglast`, installed separately. [Bundled builds](licensing-options.md) are deferred. Notices for dependencies marked for review still need acceptance.
 8. **Git history:** nothing to choose. The repository is already public and its history stays as it is. The choices above affect later commits and release files only; earlier commits keep the originals.
-9. **Release:** approve the file list and the exact commit.
+9. **Release:** launch first as a research preview without a version tag. Still approve the exact commit, and any tag or announcement.
 
 Record each outcome in the [publication decisions](../publication.md).
 

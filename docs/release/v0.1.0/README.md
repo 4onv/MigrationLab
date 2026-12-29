@@ -1,6 +1,6 @@
 # MigrationLab v0.1.0 release preparation
 
-**Not cleared for release.** The repository is already public, but no release commit has been nominated or verified. Harsha decides what is released. The [publication record](../publication.md) is the authority on approvals.
+**Not cleared for release.** The repository is already public, and Harsha chose to launch it first as a research preview without a version tag. v0.1.0 comes later. No release commit has been approved. The [publication record](../publication.md) is the authority on approvals.
 
 Root files are authoritative: [README](../../../README.md), [CHANGELOG](../../../CHANGELOG.md), [`pyproject.toml`](../../../pyproject.toml), [`.gitignore`](../../../.gitignore), [LICENSE](../../../LICENSE) (Apache-2.0, adopted 2026-12-28) and [third-party notices](../../../THIRD_PARTY_NOTICES.md). Pull requests target `main` until the next release, then [`dev`](../../roadmap.md#branches-and-releases).
 
@@ -17,10 +17,10 @@ Root files are authoritative: [README](../../../README.md), [CHANGELOG](../../..
 
 | Area | Read | Pending decisions and checks |
 |---|---|---|
-| Data, rights and privacy | [Audit decisions](audit.md#decisions-for-harsha), [hygiene](hygiene.md), [licensing options](licensing-options.md), [safe exporters](#exports) | Choose data terms, accept dependency notices, confirm image and video rights, finish the privacy review |
-| Release files | [Proposed exclusions](hygiene.md#proposed-exclusions), [ignore rules](hygiene.md#what-changes-in-gitignore) | Decide exclusions. Key ignore rules are adopted locally; broader anchoring is undecided. Approve the file list, inspect source and wheel manifests in a clean checkout |
-| Contributor files | [Contributing](../../../CONTRIBUTING.md), [security](../../../SECURITY.md), [code of conduct](../../../CODE_OF_CONDUCT.md), [starter issues](starter-issues.md), issue forms for [bugs](../../../.github/ISSUE_TEMPLATE/bug.yml), [scenarios](../../../.github/ISSUE_TEMPLATE/scenario.yml) and [adapters](../../../.github/ISSUE_TEMPLATE/adapter.yml) | Review the text, test private vulnerability reporting end to end |
-| CI and settings | [CI](ci.md), [hardening checklist](hardening.md), [test tiers](../../guides/tiers.md) | Decide on administrator bypass and Dependabot alerts, record that a failing check blocks a merge. Exact [dependency pins](ci.md#adopting-the-exact-pins) are optional |
+| Data, rights and privacy | [Audit decisions](audit.md#decisions-for-harsha), [hygiene](hygiene.md), [licensing options](licensing-options.md), [safe exporters](#exports) | Accept the dependency notices. Data terms, media origin and privacy are decided |
+| Release files | [Proposed exclusions](hygiene.md#proposed-exclusions), [ignore rules](hygiene.md#what-changes-in-gitignore) | Exclusions are done. Approve the file list, inspect source and wheel manifests in a clean checkout |
+| Contributor files | [Contributing](../../../CONTRIBUTING.md), [security](../../../SECURITY.md), [code of conduct](../../../CODE_OF_CONDUCT.md), [starter issues](starter-issues.md), issue forms for [bugs](../../../.github/ISSUE_TEMPLATE/bug.yml), [scenarios](../../../.github/ISSUE_TEMPLATE/scenario.yml) and [adapters](../../../.github/ISSUE_TEMPLATE/adapter.yml) | Text approved. Test private vulnerability reporting end to end |
+| CI and settings | [CI](ci.md), [hardening checklist](hardening.md), [test tiers](../../guides/tiers.md) | Bypass and Dependabot are decided. Record that a failing check blocks a merge. Exact [dependency pins](ci.md#adopting-the-exact-pins) are optional |
 | Onboarding | [Replay](../../guides/replay.md), [quickstart](quickstart.md), [Compose smoke](proposed/compose.quickstart.yaml), [SQL smoke](proposed/quickstart.sql), [architecture](../../architecture.md), [adapters](../../guides/adapters.md), [providers](../../guides/providers.md) | Complete and time a clean-machine Saleor quickstart |
 | Launch | [Metadata and artwork](metadata.md), [release and post drafts](launch.md) | Resolve placeholders, review claims, get approval before uploading the social preview, tagging or posting |
 | Release | [Required approval form](../publication.md#approving-the-release-row) | Nominate the commit, test a fresh clone of it, approve it |

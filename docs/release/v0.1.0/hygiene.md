@@ -1,6 +1,6 @@
 # v0.1.0 repository hygiene
 
-Status: proposal from 2026-12-27, updated 2026-12-28 for `dev` at `752886a`. The license and notices are now at the root. The exclusions below still await Harsha's decision. Home-path redaction in three research files was approved on 2026-12-28. Counts and scan scope are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28), and its [decision list](audit.md#decisions-for-harsha) is the current one. See also the [hardening checklist](hardening.md).
+Status: proposal from 2026-12-27, updated 2026-12-28 for `dev` at `752886a`. The license and notices are now at the root. Harsha decided the exclusions on 2026-12-28, and the obsolete planning documents are [removed](#removed-planning-documents). Home-path redaction in three research files was approved on 2026-12-28. Counts and scan scope are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28), and its [decision list](audit.md#decisions-for-harsha) is the current one. See also the [hardening checklist](hardening.md).
 
 ## Root files
 
@@ -18,20 +18,28 @@ The root `/data/`, `/build/` and `/dist/` directories are ignored, along with `*
 
 Ignore rules do not untrack files, clean Git history or filter every kind of archive. They are not a substitute for reviewing the release file list.
 
+## Removed planning documents
+
+Harsha asked on 2026-12-28 to remove the obsolete hackathon and planning documents, because they could confuse readers. These 19 files left the current tree:
+
+- `research/history/team/` (13 files)
+- `research/history/bounties.md`, `demo-script.md` and `submission.md`
+- `research/history/superpowers/plans/` (2 files)
+- `research/evaluation/gym/HANDOFF.md`
+
+Exact copies are kept privately, and the files remain in [Git history at `1959374`](https://github.com/harsha711/MigrationLab/tree/1959374/research/history). Pages that cite them as evidence link there. The [report](../../../research/history/REPORT.md) and one frozen test fixture still name an old path, because they are records.
+
 ## Proposed exclusions
 
 "Exclude" means leave out of the public snapshot and keep the local copy.
 
 | Files | Proposal | Before excluding |
 |---|---|---|
-| `research/history/team/`, `research/history/bounties.md`, `research/history/submission.md`, `research/evaluation/gym/HANDOFF.md` | Exclude: internal hackathon notes | Fix the links listed below |
-| `research/history/superpowers/plans/` | Exclude: agent working plans | Fix `research/decisions/swarm-specialists.md:53` |
-| `research/history/` | Harsha decides. If published, keep the "record only" label | `AGENTS.md` points to it, and it contains old bounty and Brev details |
-| `research/history/demo-script.md`, `research/results/local-standin-runs.md` | Harsha decides | Linked from `README.md:324` and `research/results/results.md:29` |
+| Obsolete hackathon and planning documents | Done on 2026-12-28 | See [removed planning documents](#removed-planning-documents) |
+| `research/history/`, other files | Kept, with the "record only" label | `AGENTS.md` points to it |
+| `research/results/local-standin-runs.md` | Kept | Linked from `research/results/results.md` |
 | `.env`, `.claude/`, `.agent-logs/`, `.superpowers/`, `.scratch/`, `.github/modernize/` | Exclude | None. `.env` was not opened. `.claude/settings.json` only enables two plugins |
 | `runs/`, `research/snapshots/demo/runs/`, `vendor/`, `data/`, caches | Exclude | None |
-
-Current references to the team notes remain in [the scenario results](../../../research/results/results-scenarios.md), `migproto/memory/adapter.py`, `migproto/memory/query.py` and `tests/memory/test_v1.py`. Review those references if the notes are excluded.
 
 Phase 9 is paused, so `migproto/**/*.py` can be edited. Check whether a test depends on the fixture text before changing it.
 
@@ -39,14 +47,14 @@ Phase 9 is paused, so `migproto/**/*.py` can be edited. Check whether a test dep
 
 | Item | Finding | Proposal |
 |---|---|---|
-| Home paths in configuration and notes | `research/evaluation/gym/resources_server/migproto_review/configs/migproto_review.yaml`, `research/history/team/04-gym.md` | The YAML uses a placeholder. The note is a [redacted public copy](audit.md#redacted-public-copies), and its exclusion is still only proposed |
+| Home paths in configuration and notes | `research/evaluation/gym/resources_server/migproto_review/configs/migproto_review.yaml`, `research/history/team/04-gym.md` | The YAML uses a placeholder. The note is [removed](#removed-planning-documents) |
 | Home paths in evidence | Seven rows each in `research/results/dry-run-accuracy-20261225.jsonl` and `research/results/dry-run-accuracy-20261225-2.jsonl` | Approved on 2026-12-28. [Redacted public copies](audit.md#redacted-public-copies), originals kept privately |
-| Author details | All 35 patch headers use a single neutral `migproto` local identity | No regeneration has been decided |
-| Email-like text | Outside `research/scenarios/patches/` and `research/snapshots/dataset/`: `research/evaluation/saleor-judge/known-plans.jsonl` (2 lines), `research/evaluation/gym/tasks/migration_review.jsonl` (3), and single lines in `AGENTS.md`, `research/history/superpowers/plans/2026-12-25-swarm-specialists.md` and `migproto/core/config.py` | Confirm each is a test value. They were counted, not classified |
-| Sample users | `research/snapshots/dataset/`, including `seed/account_user.jsonl`: 245 sample addresses, 200 under `.test` and 45 at `example.com` | Partly decided on 2026-12-28. Keep all 245 addresses unchanged. Privacy, rights and publication are still pending |
-| Cluster details | `docs/guides/serving-arc.md`, `scripts/arc/`, `research/decisions/` | [Partly decided](../publication.md#partial-decisions). Omit the hosting institution's name and site-specific example connection labels from current copies. Earlier commits remain public. Still check for account names, hostnames and private endpoints. Not reviewed line by line |
-| Recorded runs | `examples/`, `research/snapshots/dataset/`, `research/snapshots/demo/runs.tar.xz` | Scanned on 2026-12-28 with zero findings. Saleor references are present and counted. Harsha decides on notices and data terms. Keep failed attempts and historical labels |
-| Images and video | `docs/images/`, `docs/demo/`. The [demo README](../../demo/README.md) records the video workflow, with rights clearance pending | Look for names, paths, browser details and logos, and confirm the origin |
+| Author details | All 35 patch headers use a single neutral `migproto` local identity | Decided on 2026-12-28: keep them |
+| Email-like text | Classified in the [final scan](audit.md#final-privacy-and-secret-scan-2026-12-28) | Done. No private address found |
+| Sample users | `research/snapshots/dataset/`, including `seed/account_user.jsonl`: 245 sample addresses, 200 under `.test` and 45 at `example.com` | Decided on 2026-12-28. Keep all 245 addresses unchanged |
+| Cluster details | `docs/guides/serving-arc.md`, `scripts/arc/`, `research/decisions/` | [Partly decided](../publication.md#partial-decisions). Omit the hosting institution's name and site-specific example connection labels from current copies. Earlier commits remain public. Generic hardware details, job IDs and timestamps stay. Not reviewed line by line |
+| Recorded runs | `examples/`, `research/snapshots/dataset/`, `research/snapshots/demo/runs.tar.xz` | Scanned on 2026-12-28 with zero findings. Saleor references are present and counted. Kept under [Apache-2.0](../../../THIRD_PARTY_NOTICES.md#recorded-data), with failed attempts and historical labels |
+| Images and video | `docs/images/`, `docs/demo/`. The [demo README](../../demo/README.md) records the video workflow, | Origin confirmed on 2026-12-28: Harsha made them all |
 
 Results, scores and decision records stay as they are, including negative findings.
 

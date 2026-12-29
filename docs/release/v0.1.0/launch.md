@@ -1,6 +1,6 @@
 # v0.1.0 launch drafts
 
-Status: **unreleased and unapproved**, updated 2026-12-28. None of these posts has been sent. v0.1.0 is planned as source only.
+Status: **unreleased and unapproved**, updated 2026-12-28. None of these posts has been sent. The first launch is a research preview without a version tag, so skip the [release notes](#release-notes) until v0.1.0. v0.1.0 is planned as source only.
 
 ## Required checks before posting
 
