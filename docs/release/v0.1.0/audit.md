@@ -52,7 +52,7 @@ These scans cannot prove that secrets or private data are absent.
 3. **Patch author headers:** keep, or regenerate with a neutral identity that still works with `git am`.
 4. **Home paths:** the Gym config now uses a placeholder. For the team note and the two evidence files, keep, leave out or publish a labeled redacted copy. Never edit the original evidence.
 5. **Addresses:** accept the dataset's sample addresses, or leave them out. The two email-like strings in the demo archive are traced and need no decision.
-6. **Images and video:** confirm the origin and permission for the footage, names and logos.
+6. **Images and video:** confirm the origin and permission for the footage, names and logos. On 2026-12-28 Harsha reported creating the older architecture diagrams, UI screenshots and historical performance visualizations using Claude Skills. This records provenance only and does not cover the demo video or the newer GIF and card.
 7. **Dependencies:** partly decided on 2026-12-28. Plan a source-only v0.1.0 with dependencies, including `pglast`, installed separately. [Bundled builds](licensing-options.md) are deferred. Notices for dependencies marked for review still need acceptance.
 8. **Git history:** nothing to choose. The repository is already public and its history stays as it is. The choices above affect later commits and release files only; earlier commits keep the originals.
 9. **Release:** approve the file list and the exact commit.

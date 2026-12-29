@@ -74,7 +74,7 @@ MigrationLab imports `pglast`, which declares GPL-3.0-or-later. This repository 
 | Artifact | Question | Status |
 |---|---|---|
 | `research/snapshots/dataset/`, `examples/`, `research/snapshots/demo/runs.tar.xz` | Which license covers the data, and which model terms apply to published output? The dataset and demo reviews record Nemotron models | Open |
-| `docs/images/`, `docs/demo/` | Where did the images, video, names and logos come from? The [demo README](docs/demo/README.md) records the video workflow | Open: rights clearance pending |
+| `docs/images/`, `docs/demo/` | Where did the images, video, names and logos come from? Harsha reported on 2026-12-28 creating the older architecture diagrams, UI screenshots and historical performance visualizations using Claude Skills. This is provenance only. The [demo README](docs/demo/README.md) separately records the video workflow | Open: rights clearance pending |
 
 ## Used but not distributed
 
