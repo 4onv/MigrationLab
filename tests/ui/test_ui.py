@@ -126,17 +126,48 @@ def test_checks_page_separates_app_paths_from_the_attempt_outcome():
     assert "Other runner checks" in page
 
 
-def path_labels(rows):
-    """What the checks page prints for each row, from the page's own code."""
+def run_page_code(start, end, call, values):
+    """`call` applied to each value, using the page's own code between two markers."""
     node = shutil.which("node")
     if not node:
         pytest.skip("needs a JavaScript engine")
     js = (STATIC / "app.js").read_text(encoding="utf-8")
-    code = js[js.index("const APP_VERSIONS"):js.index("// end of path labels")]
+    code = js[js.index(start):js.index(end)]
     out = subprocess.run([node, "-e", f"{code}\nconsole.log(JSON.stringify("
-                          f"{json.dumps(rows)}.map(pathLabel)))"],
+                          f"{json.dumps(values)}.map({call})))"],
                          capture_output=True, text=True, encoding="utf-8", check=True)
     return json.loads(out.stdout)
+
+
+def path_labels(rows):
+    return run_page_code("const APP_VERSIONS", "// end of path labels", "pathLabel", rows)
+
+
+def rollouts(base_url, run):
+    attempts = get_json(f"{base_url}/api/run?id={run}")["attempts"]
+    return run_page_code("const STEP_NAMES", "// end of rollout", "rollout", attempts)
+
+
+def test_the_rollout_shows_where_a_plan_broke_and_its_repair(base_url):
+    failed, passed = rollouts(base_url, "agent-repair-move-columns")
+    assert [s["label"] for s in failed["steps"]] == [
+        "Add new structure", "Copy old rows", "Add new structure", "Start new app",
+        "Test rollback", "Stop old app", "Remove old structure"]
+    assert [s["result"] for s in failed["steps"]] == [
+        "No failures", "No failures", "No failures", "1 failed", "No failures", "No failures", "Refused"]
+    assert (failed["newStarts"], failed["oldStops"], failed["elsewhere"]) == (3, 5, 2)
+    assert {s["result"] for s in passed["steps"]} == {"No failures"} and passed["elsewhere"] == 0
+
+
+def test_the_rollout_keeps_the_old_app_running_when_it_was_never_stopped(base_url):
+    failed, _ = rollouts(base_url, "live-ordering-revision")
+    assert failed["oldStops"] == len(failed["steps"])
+    assert failed["steps"][-1]["label"] == "Stop old app"
+    assert [s["result"] for s in failed["steps"]][-2:] == ["1 failed", "Not reached"]
+
+
+def test_a_run_without_a_staged_plan_has_no_rollout(base_url):
+    assert all(r is None for r in rollouts(base_url, "unsafe-rename"))
 
 
 def test_each_check_is_described_by_the_steps_that_ran(base_url):

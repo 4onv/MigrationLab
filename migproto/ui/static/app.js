@@ -179,6 +179,60 @@ function columnLabel(column) {
 }
 // end of path labels
 
+// ---------- rollout timeline ----------
+
+const STEP_NAMES = {expand: "Add new structure", backfill: "Copy old rows", contract: "Remove old structure",
+  deploy_new: "Start new app", rollback_check: "Test rollback", retire_old: "Stop old app"};
+// Planned stages in order, what the runner recorded at each, and when each app was running.
+function rollout(attempt) {
+  const ran = new Set(attempt.stages.map((s) => s.stage_id));
+  const planned = attempt.plans[0]?.body?.stages?.map((s) => ({stage_id: s.id, stage_kind: s.kind, phase: s.phase})) || attempt.stages;
+  if (!planned.length) return null;
+  const failures = attempt.failures || [];
+  const steps = planned.map((s) => {
+    const here = failures.filter((f) => f.stage_id === s.stage_id);
+    const failed = here.filter((f) => f.outcome !== "refused").length;
+    const result = failed ? `${failed} failed` : here.length ? "Refused" : ran.has(s.stage_id) ? "No failures" : "Not reached";
+    return {id: s.stage_id, label: STEP_NAMES[s.stage_kind] || STEP_NAMES[s.phase] || s.stage_id, result,
+            tone: here.length ? "bad" : ran.has(s.stage_id) ? "ok" : "none"};
+  });
+  const firstRun = (kind) => {
+    const i = planned.findIndex((s) => s.stage_kind === kind && ran.has(s.stage_id));
+    return i < 0 ? planned.length : i;
+  };
+  const ids = new Set(planned.map((s) => s.stage_id));
+  return {steps, newStarts: firstRun("deploy_new"), oldStops: firstRun("retire_old"),
+          elsewhere: failures.filter((f) => !ids.has(f.stage_id)).length};
+}
+// end of rollout
+
+function rolloutTable(attempt) {
+  const r = rollout(attempt);
+  if (!r) return "";
+  const n = r.steps.length;
+  const lane = (label, parts) => `<tr><th scope="row">${label}</th>${parts.filter(([span]) => span > 0).map(([span, text, cls]) => `<td colspan="${span}" class="lane ${cls}">${text}</td>`).join("")}</tr>`;
+  return `<div class="table-wrap"><table class="rollout">
+    <tr><th scope="row">Step</th>${r.steps.map((s, i) => `<th scope="col" title="${esc(s.id)}">${i + 1}. ${esc(s.label)}</th>`).join("")}</tr>
+    ${lane("Old app", [[r.oldStops, "Running", "old"], [n - r.oldStops, "Stopped", "off"]])}
+    ${lane("New app", [[r.newStarts, "Not started", "off"], [n - r.newStarts, "Running", "new"]])}
+    <tr><th scope="row">Runner found</th>${r.steps.map((s) => `<td class="step ${s.tone}">${esc(s.result)}</td>`).join("")}</tr>
+  </table></div>${r.elsewhere ? `<p class="muted">${r.elsewhere} more failed check${r.elsewhere === 1 ? "" : "s"} did not belong to one step.</p>` : ""}`;
+}
+
+// The home page opens with one recorded failure and its repair, when that example is loaded.
+const EXAMPLE_RUN = "agent-repair-move-columns";
+async function exampleSection() {
+  const run = await getRun(EXAMPLE_RUN).catch(() => null);
+  const intro = `<header class="page-head"><h1>Test a database change while the old and new app are both running</h1><p>In a rolling deploy, two versions of an app share one database. MigrationLab runs a migration plan step by step on a throwaway database, checks both versions at each step, and shows what breaks.</p></header>`;
+  if (!run) return intro;
+  return `${intro}<section class="card example"><h2>A recorded example</h2>
+    <p>The change moves two columns to a new table. A model wrote the plan, and the runner tested it.</p>
+    ${run.attempts.map((a, i) => `<h3>${i ? "Repaired plan" : "First plan"} ${verdictBadge(a.status)}</h3>
+      ${a.failures?.length ? `<p>${esc(a.failures[0].title || a.failures[0].check_name)}.</p>` : ""}${rolloutTable(a)}`).join("")}
+    <p><a class="button" href="#/run/${enc(EXAMPLE_RUN)}">See what broke and how it was fixed</a></p>
+    <p class="muted">A pass covers only the recorded data, versions and checks.</p></section>`;
+}
+
 // ---------- pages ----------
 
 async function pageRuns() {
@@ -192,7 +246,7 @@ async function pageRuns() {
       <td>${verdictBadge(d.verdict)}</td><td>${typeBadges({source_kind: d.source_kind, meta: {model: d.model, app_id: d.app_id, verdict: d.verdict}})}</td>
       <td>${d.elapsed_s == null ? "—" : `${nr(d.elapsed_s)} s`}</td><td>${d.checks_total ?? "—"}</td><td>${d.checks_failed ?? "—"}</td><td><a class="open-run-link" href="#/run/${enc(d.run_id)}">Open <b aria-hidden="true">→</b></a></td></tr>`;
   }).join("");
-  return `<header class="page-head"><h1>Recorded runs</h1><p>Open a run to see its plan, its compatibility checks and every attempt. The outcome comes from the runner, not from a model.</p></header>
+  return `<header class="page-head"><h2>Recorded runs</h2><p>Open a run to see its plan, its compatibility checks and every attempt. The outcome comes from the runner, not from a model.</p></header>
     <div class="filterbar"><input id="run-search" type="search" placeholder="Search by run ID, model, source, or verdict" aria-label="Search runs">
       <select id="verdict-filter" aria-label="Filter by verdict"><option value="">All outcomes</option><option>PASS</option><option>FAIL</option><option>INCOMPLETE</option><option>REPRODUCED</option><option>ERROR</option></select>
       <select id="kind-filter" aria-label="Filter by source"><option value="">All sources</option><option value="fixture">Recorded fixtures</option><option value="local_run">Local runs</option></select></div>
@@ -258,7 +312,7 @@ async function pageOverview(id) {
     const compare = assessment(a, run.attempts[index - 1]);
     const failures = a.failures || [];
     const failureRow = (f) => `<li><a href="#/obs/${enc(f.observation_id)}">${esc(f.title || f.check_name)}</a>${f.outcome === "refused" ? ` <span class="badge">refused</span>` : ""}${f.why ? `<p>${esc(f.why)}</p>` : ""}<code>${esc(f.check_name)}</code></li>`;
-    return `<article class="card attempt ${compare.tone}"><header><div><h3>Attempt ${esc(s)} ${verdictBadge(a.status)}</h3><p>${esc(compare.title)}</p></div><div class="story-links"><a href="#/run/${enc(id)}/plan/${s}">Open plan</a><a href="#/run/${enc(id)}/matrix/${s}">Compatibility checks</a></div></header><div class="dry-run-slot" data-attempt="${esc(String(s).replace(/^a/, ""))}"></div><div class="story-grid"><section><h4>Proposed plan</h4><p>${esc(intent(a))}</p><small>A proposal, not evidence.</small></section><section><h4>What changed</h4><ul>${planDelta(a, run.attempts[index - 1]).map((change) => `<li>${esc(change)}</li>`).join("")}</ul></section><section class="runner-observed"><h4>Runner result</h4><strong>${a.outcome_counts ? esc(countsText(a.outcome_counts)) : `${a.checks_total} checks · ${a.checks_failed} failed`}</strong><p>${esc(compare.detail)}</p>${a.halted ? `<small>Stopped: ${esc(a.halted)}</small>` : ""}</section></div>${failures.length ? `<section class="failure-diagnosis"><h4>What broke, as the runner recorded it</h4><ol>${failures.slice(0, 5).map(failureRow).join("")}</ol>${failures.length > 5 ? `<details><summary>${failures.length - 5} more failed checks</summary><ol start="6">${failures.slice(5).map(failureRow).join("")}</ol></details>` : ""}</section>` : ""}${cause ? `<details class="story-diagnosis"><summary>The agent’s own diagnosis (a claim, not evidence)</summary><p>${esc(cause.text)}</p></details>` : ""}</article>`;
+    return `<article class="card attempt ${compare.tone}"><header><div><h3>Attempt ${esc(s)} ${verdictBadge(a.status)}</h3><p>${esc(compare.title)}</p></div><div class="story-links"><a href="#/run/${enc(id)}/plan/${s}">Open plan</a><a href="#/run/${enc(id)}/matrix/${s}">Compatibility checks</a></div></header>${rolloutTable(a)}<div class="dry-run-slot" data-attempt="${esc(String(s).replace(/^a/, ""))}"></div><div class="story-grid"><section><h4>Proposed plan</h4><p>${esc(intent(a))}</p><small>A proposal, not evidence.</small></section><section><h4>What changed</h4><ul>${planDelta(a, run.attempts[index - 1]).map((change) => `<li>${esc(change)}</li>`).join("")}</ul></section><section class="runner-observed"><h4>Runner result</h4><strong>${a.outcome_counts ? esc(countsText(a.outcome_counts)) : `${a.checks_total} checks · ${a.checks_failed} failed`}</strong><p>${esc(compare.detail)}</p>${a.halted ? `<small>Stopped: ${esc(a.halted)}</small>` : ""}</section></div>${failures.length ? `<section class="failure-diagnosis"><h4>What broke, as the runner recorded it</h4><ol>${failures.slice(0, 5).map(failureRow).join("")}</ol>${failures.length > 5 ? `<details><summary>${failures.length - 5} more failed checks</summary><ol start="6">${failures.slice(5).map(failureRow).join("")}</ol></details>` : ""}</section>` : ""}${cause ? `<details class="story-diagnosis"><summary>The agent’s own diagnosis (a claim, not evidence)</summary><p>${esc(cause.text)}</p></details>` : ""}</article>`;
   }).join("");
   const man = run.manifest;
   const requested = m.scenario || run.runner_notes?.find((note) => note.kind === "scenario")?.title;
@@ -454,7 +508,7 @@ async function route() {
   closeDrawer();
   try {
     let html;
-    if (!parts.length) html = await pageRuns();
+    if (!parts.length) html = (await Promise.all([exampleSection(), pageRuns()])).join("");
     else if (parts[0] === "run" && parts.length === 2) html = await pageOverview(parts[1]);
     else if (parts[0] === "run" && parts[2] === "plan") html = await pagePlan(parts[1], parts[3] || "a1");
     else if (parts[0] === "run" && parts[2] === "matrix") html = await pageMatrix(parts[1], parts[3] || "a1");

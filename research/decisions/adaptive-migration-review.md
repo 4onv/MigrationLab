@@ -46,7 +46,7 @@ Between 2026-12-27 and 2026-12-28 the code was reorganized, and the Tickets app,
 
 A later review found that the CPU tests, and so CI, did not notice when the runner ignored failed checks. [Offline tests](../../tests/runner/test_check_failures.py) now cover the verdict and the data checks. They do not replace the integration tier, which uses a real database.
 
-On 2026-12-29 the UI became a read-only viewer of recorded runs. Its review form, chat, batch and approach pages were removed with their tests. The runner, agents and scoring scripts did not change, and all 1,300 CPU tests passed. The integration tier was not rerun.
+On 2026-12-29 the UI became a read-only viewer of recorded runs. Its review form, chat, batch and approach pages were removed with their tests. The runner, agents and scoring scripts did not change, and all 1,300 CPU tests at that point passed. The integration tier was not rerun.
 
 The Phase 9 offline check reached the expected first retry in all eight cells several times, each time for older code. Repeat it before Phase 9 resumes. The [full record at `c90c245`](https://github.com/harsha711/MigrationLab/blob/c90c245/research/decisions/adaptive-migration-review.md#release-preparation-note-2026-12-27) has each run and code digest.
 

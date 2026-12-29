@@ -39,7 +39,9 @@ env -u UV_PROJECT_ENVIRONMENT uv sync --locked                       # once, may
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay       # Ctrl+C stops it, --port N picks another port
 ```
 
-Open http://127.0.0.1:8765/#/run/agent-repair-move-columns to see a failed attempt and its repair.
+Open http://127.0.0.1:8765/. The first page shows a plan that broke the old app, and its repair:
+
+![The first page: a timeline of when the old and new app were running at each step, where the first plan failed, and the repaired plan passing](docs/images/ui-home.png)
 
 These commands are for Linux, macOS and WSL2. On native Windows, use the [PowerShell steps](docs/guides/running.md#native-windows). Linux is the verified reference. CI also passes the CPU tests on macOS and a smaller set on Windows, but nobody has checked those by hand, and WSL2 has not been run. [Test reports](docs/guides/contributing.md#test-your-platform) are welcome. See [platform scope](docs/guides/running.md#platforms).
 
