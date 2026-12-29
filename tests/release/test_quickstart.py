@@ -21,7 +21,7 @@ line="${0##*/} $*"
 line="${line//$'\n'/ }"
 printf '%%s\n' "$line" >> "$here/calls"
 { for n in $(compgen -e); do printf '%%s=%%s\n' "$n" "${!n}"; done; printf 'CWD=%%s\n' "$PWD"; } >> "$here/env"
-if [[ -f "$here/fail-on" ]] && [[ "$line" == *"$(<"$here/fail-on")"* ]]; then exit 7; fi
+if [[ -f "$here/fail-on" ]] && [[ "$line" == *"$(<"$here/fail-on")"* ]]; then echo "reason from the tool" >&2; exit 7; fi
 """ % BASH
 
 RUN = "uv run --no-sync --no-env-file "
@@ -95,6 +95,7 @@ def test_a_different_seed_is_never_replaced(box):
 def test_unavailable_docker_stops_before_any_install(box, fail_on):
     p = box.run(fail_on=fail_on)
     assert p.returncode == 1 and "Docker" in p.stderr
+    assert "reason from the tool" in p.stderr   # such as a permission error, not only "start it"
     assert box.calls("uv") == []
 
 

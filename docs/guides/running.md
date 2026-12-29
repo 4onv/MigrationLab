@@ -11,7 +11,7 @@ Linux is the verified reference. [CI](../../.github/workflows/cpu.yml) covers on
 | Linux | Everything in this guide | Full CPU tier (Ubuntu) | Yes, the verified reference |
 | macOS, Apple Silicon and Intel | Replay and the full CPU tier | Full CPU tier on both | Not yet |
 | Windows with WSL2 | The Linux workflow | No | Not yet |
-| Native Windows x64 | Replay and a portable subset of the CPU tests | Portable subset | Not yet |
+| Native Windows x64 | Replay and a portable subset of the CPU tests | Portable subset | Once, on Windows 11 at `34549c6` ([report](https://github.com/harsha711/MigrationLab/issues/14)) |
 
 ### Native Windows
 
@@ -50,7 +50,7 @@ Replay is read-only. It loads only the committed examples into a temporary store
 
 ## Before you start
 
-Tickets, Saleor and model reviews need Linux, `uv` and Docker with Compose. Saleor also needs `git` and `libmagic`. Start Docker yourself and check that `docker info` succeeds. MigrationLab starts its containers and does not start Docker.
+Tickets, Saleor and model reviews need Linux, `uv` and Docker with Compose. Saleor also needs `git`, `libmagic` and a C compiler (on Debian or Ubuntu: `sudo apt install build-essential libmagic1`). Start Docker yourself and check that `docker info` succeeds. MigrationLab starts its containers and does not start Docker.
 
 | Port | Used by |
 |---|---|
@@ -93,7 +93,7 @@ Report a success as **"Runner PASS, no second judge"**, because this project wro
 
 ## Saleor
 
-`bash scripts/quickstart.sh` does the whole setup and runs two prepared plans: the first should fail and the revised one should pass. It has not yet been tested on a clean machine. Read [what it changes](quickstart.md#what-it-changes) first.
+`bash scripts/quickstart.sh` does the whole setup and runs two prepared plans: the first should fail and the revised one should pass. Read [what it changes](quickstart.md#what-it-changes) first.
 
 To run the steps yourself:
 

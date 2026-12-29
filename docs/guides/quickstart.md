@@ -1,10 +1,10 @@
 # Quickstart with prepared Saleor plans
 
-One script sets everything up and runs two prepared plans on real Saleor servers and Postgres. No model is used. It has not been tested on a clean machine yet. To look at recorded runs without installing Docker, use the [replay](../../README.md#try-it-without-a-gpu).
+One script sets everything up and runs two prepared plans on real Saleor servers and Postgres. No model is used. It downloads about 350 MB and uses about 3 GB of disk. To look at recorded runs without installing Docker, use the [replay](../../README.md#try-it-without-a-gpu).
 
 ## Run it
 
-You need Linux, Docker with Compose, `git`, `uv`, `libmagic`, and free ports 55432, 56379, 8001 and 8002. From the repository root:
+You need Linux, Docker with Compose, `git`, `uv`, `libmagic`, a C compiler, and free ports 55432, 56379, 8001 and 8002. On Debian or Ubuntu, `sudo apt install build-essential libmagic1` covers the last two. From the repository root:
 
 ```bash
 bash scripts/quickstart.sh
