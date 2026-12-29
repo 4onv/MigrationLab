@@ -1,6 +1,8 @@
 # v0.1.0 model-free quickstart
 
-Status: draft, 2026-12-27. The full quickstart script was tested with fake `docker`, `git` and `uv` commands. The replay launcher passed its local checks and the SQL smoke passed all five checks in Docker. The full Saleor quickstart still needs a clean-machine run, and its first-run time is unknown.
+Status: draft, updated 2026-12-28. The full Saleor script completed in a [development run](#development-run-2026-12-28). It still needs a clean-machine run, and its first-run time is unknown.
+
+Earlier, on 2026-12-27, the script was tested with fake `docker`, `git` and `uv` commands. The replay launcher passed its local checks and the SQL smoke passed all five checks in Docker.
 
 | Path | What it executes | Is it a review? |
 |---|---|---|
@@ -43,6 +45,20 @@ Do not run it during an experiment. The services, seed and app ports are shared 
 ## What a pass means
 
 The scripted plans passed this project's own checks for this data, these versions and this sequence of requests. The checks were written here and are not Saleor's tests, which this script does not run. A pass says nothing about model quality, production safety, concurrency or other migrations.
+
+## Development run, 2026-12-28
+
+`bash scripts/quickstart.sh` ran in a dedicated fresh Linux clone of `90fc95d`. It reused the local pinned Saleor mirror, existing Docker services and the standard synthetic seed (200 customers).
+
+The first attempt ran offline (`20261228-155829-setup`) and exited 2 after 13.15 s because `botocore` 1.43.52 was not cached. No baseline or review ran. The retry allowed normal locked package downloads, kept the first attempt's worktrees and exited 0 in 85.546 s.
+
+| Run | Result |
+|---|---|
+| `20261228-155919-setup` | PASS, 8.4 s |
+| `20261228-155929-baseline` (`--skip-pytest`) | PASS 4/4, 11.2 s |
+| `20261228-155940-agent-loop-scripted` (`rename-note`) | 64.5 s. Attempt 1 FAIL (21 passed, 8 failed, 1 contract refusal). Attempt 2 runner PASS (34 passed) |
+
+These are project-authored checks. Saleor's own tests were not run and no model was used. Cold install time, remote Git fetch, image downloads and seed creation were not tested.
 
 ## Proposed SQL smoke
 

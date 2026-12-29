@@ -28,7 +28,7 @@ No service, secret, Docker or Saleor checkout is needed. Leave `UV_PROJECT_ENVIR
 | `local` | Tests marked `local_artifacts` | Saved Phase 5 runs that are not in git. One test also needs Saleor | 5 |
 | `all` (default) | Everything | Everything above | 1,634 |
 
-Counts are from the [development clone check](#development-clone-check-2026-12-28) of `fdb7526`. Every run prints its own counts and deselected tiers.
+Counts are from the [latest development clone check](#third-development-clone-check-2026-12-28) of `0bf6b39`. Every run prints its own counts and deselected tiers.
 
 ## Rules
 
@@ -60,6 +60,25 @@ Development verification only. `fdb7526` is not a nominated release candidate.
 - **Result:** 1,422 passed (1,351 unit, 71 replay), 212 deselected (207 integration, 5 local), zero skips in 38.56 s.
 - **Not covered:** the integration and local tiers in the clone, a new machine, a network install or hosted CI.
 
+### Second development clone check, 2026-12-28
+
+Development verification only, on the existing Linux machine. The clone was a new local one of `dev` at `90fc95d8ae722b054fbc9fc8cf424653caa2887f` (`git clone --no-local --single-branch --branch dev --no-tags`), with an offline locked sync from the uv cache.
+
+- **CPU tier.** 1,422 passed (1,351 unit, 71 replay) with 212 deselected and zero skips in 34.83 s.
+- **Replay.** The README's `migproto replay` returned HTTP 200 for the root and a detail page and served 5 recorded examples. Among them, `agent-repair-move-columns` shows attempt 1 FAIL and attempt 2 PASS on recorded project checks. No new review or Saleor test ran, and no browser rendering was checked.
+- **Tickets.** The [Tickets guide](running.md#tickets) was followed in the same clone, with a fresh Tickets environment, requirements installed offline and the existing healthy local Docker PostgreSQL. Scripted staged run `20261228-155431-staged` passed 43 project checks on 1 attempt (Runner PASS, no second judge). `tests/apps/test_ticket_runs.py` passed all 32 integration tests in 41.73 s with no skips.
+- **Replay launcher.** At `90fc95d`, `scripts/replay_examples.sh` served 5 fixtures with HTTP 200 and stopped cleanly.
+- **Saleor.** A separate clone of `90fc95d` ran the [scripted quickstart](../release/v0.1.0/quickstart.md#development-run-2026-12-28).
+- **Not covered.** The complete integration tier, the local tier or a new machine.
+
+### Third development clone check, 2026-12-28
+
+Development verification only, on the existing Linux machine. A new clean local clone of `dev` at `0bf6b39b26db187a3375aa0921dc1065108b8737` (`git clone --no-local --single-branch --branch dev --no-tags`) was synced with `uv sync --locked --offline`.
+
+- **Package metadata.** The `importlib.metadata` Summary for `migproto` matched the new two-app description.
+- **CPU tier.** `uv run --offline --no-sync --no-env-file pytest -q -p no:cacheprovider tests --tier=cpu` gave 1,422 passed (1,351 unit, 71 replay), 212 deselected and zero skips in 38.55 s.
+- **Not covered.** Tickets, Saleor, replay, the integration and local tiers or a new machine.
+
 ### Other results
 
 | Check | Result |
@@ -85,7 +104,7 @@ The simulation replaces `psycopg.connect` and the Saleor paths in child processe
 
 ## Not verified
 
-- **No release commit has been nominated or approved.** The clone result covers `fdb7526` only, so repeat it on the approved commit.
-- The integration and local tiers have not been run from a fresh clone.
+- **No release commit has been nominated or approved.** The clone results cover `fdb7526`, `90fc95d` and `0bf6b39` within the limits above, so test the approved commit.
+- The complete integration tier and the local tier have not been run from a fresh clone. At `90fc95d`, only the Tickets integration tests in `test_ticket_runs.py` were.
 - WSL2, and real database runs on anything but Linux.
 - Two tests in `test_strict_runs.py` inherit `seed` from their file and may need less: `test_clients_share_one_login` needs no database, and `test_the_number_of_large_runs_at_once_can_be_raised` needs only Postgres.

@@ -1,11 +1,12 @@
 # MigrationLab v0.1.0 release preparation
 
-**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `d4c8c9d` with unstaged changes. Apache-2.0 was adopted later on 2026-12-28. Harsha's approval is pending for the public file list, root-facing configuration and publication. The [publication decision](../publication.md) is drafted and awaits approval. The original audit and reorganization performed no history rewrite, tag, push, publication or external post.
+**Not cleared for release.** This record includes the original audit at `b1747e9` and the 2026-12-28 reorganization at `d4c8c9d` with unstaged changes. Apache-2.0 was adopted later on 2026-12-28. Harsha's approval is pending for the v0.1.0 public file list, root-facing configuration and [publication decision](../publication.md). The original audit and reorganization performed no history rewrite, tag, push, publication or external post.
 
 **Update, 2026-12-28.** This records facts, not approval.
 
-- **Repository:** already public. The approvals pending above are for the v0.1.0 release.
-- **Development verification:** a fresh local Linux clone of `dev` at `fdb7526` passed the [CPU tier](../../guides/tiers.md#development-clone-check-2026-12-28). The full suite and a scripted Saleor run passed in the existing checkout, by [project checks only](../../../research/decisions/adaptive-migration-review.md#development-verification-2026-12-28). No release commit has been nominated or verified.
+- **Repository:** already public.
+- **Development checks:** see the [test evidence](../../guides/tiers.md#evidence). No release commit has been nominated or verified.
+- **Launch drafts:** the [changelog](../../../CHANGELOG.md), [metadata and artwork](metadata.md) and [release and post text](launch.md) are still drafts. Uploading the social preview, activating settings, tagging and posting are pending.
 - **CI:** passed on [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817). Both runs predate the Ubuntu tier checker step. [Coverage](ci.md)
 - **GitHub settings:** see the [dated observations](hardening.md#observed-on-github-2026-12-28).
 - **Unverified:** WSL2, and real database runs outside Linux.
@@ -17,7 +18,7 @@
 | Git hygiene and legal | [Audit](audit.md), [hygiene proposal](hygiene.md), [licensing options](licensing-options.md), [local review order](review-order.md), [hardening checklist](hardening.md), [ignore rules](proposed/gitignore.txt), [license](../../../LICENSE), [third-party notices](../../../THIRD_PARTY_NOTICES.md), [safe exporters](#exports) | Decide each data and third-party redistribution question, approve the file list and history approach, then inspect the source and wheel manifests in a clean release checkout. |
 | Architecture and CPU verification | [Architecture](../../architecture.md), [test tiers](../../guides/tiers.md), [tier checker](../../../scripts/release/check_tiers.py), [CI status](ci.md), [CPU workflow](../../../.github/workflows/cpu.yml), [Dependabot](../../../.github/dependabot.yml), [pins](proposed/pyproject.toml.txt), [adapters](../../guides/adapters.md), [provider settings](../../guides/providers.md) | CI is active. Verify the approved clean checkout, and get approval for the remaining GitHub settings and configs. |
 | Onboarding | [Proposed README](proposed/README.md), [replay](../../guides/replay.md), [quickstart](quickstart.md), [Compose smoke](proposed/compose.quickstart.yaml), [SQL smoke](proposed/quickstart.sql), [contributing](../../../CONTRIBUTING.md), [security](../../../SECURITY.md), [code of conduct](../../../CODE_OF_CONDUCT.md) | Complete and time a clean-machine Saleor quickstart. Resolve and test the private contact routes. |
-| Launch | [Changelog](proposed/CHANGELOG.md), [metadata and GIF storyboard](metadata.md), [starter issues](starter-issues.md), issue forms for [bugs](../../../.github/ISSUE_TEMPLATE/bug.yml), [scenarios](../../../.github/ISSUE_TEMPLATE/scenario.yml) and [adapters](../../../.github/ISSUE_TEMPLATE/adapter.yml), [release and post drafts](launch.md) | Resolve placeholders and review final claims. Get explicit approval before activating settings, tagging or posting. |
+| Launch | [Changelog](../../../CHANGELOG.md), [metadata and artwork](metadata.md), [starter issues](starter-issues.md), issue forms for [bugs](../../../.github/ISSUE_TEMPLATE/bug.yml), [scenarios](../../../.github/ISSUE_TEMPLATE/scenario.yml) and [adapters](../../../.github/ISSUE_TEMPLATE/adapter.yml), [release and post drafts](launch.md) | Resolve placeholders and review final claims. Get explicit approval before activating settings, tagging or posting. |
 
 ## Audit trail
 

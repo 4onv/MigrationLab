@@ -4,7 +4,7 @@ Status: accepted research direction. Experiments are proposed.
 
 ## Implementation tracker
 
-Last reviewed 2026-12-28 at `fdb7526`. See the [development verification](#development-verification-2026-12-28) for current results, and the [portability verification](#portability-verification-2026-12-28), [reorganization check](#reorganization-verification-2026-12-28) and [release preparation note](#release-preparation-note-2026-12-27) for earlier runs.
+Last reviewed 2026-12-28 at `0bf6b39`. See the [development verification](#development-verification-2026-12-28) for current results, and the [portability verification](#portability-verification-2026-12-28), [reorganization check](#reorganization-verification-2026-12-28) and [release preparation note](#release-preparation-note-2026-12-27) for earlier runs.
 
 "Mocked" means scripted model replies. "Local DB" means a real disposable PostgreSQL. "Live" means recorded reviews with a served model. The experiment flags named in the table are off by default. Other `MIGPROTO_` settings have their own defaults.
 
@@ -96,6 +96,9 @@ On Linux, for `dev` at `fdb7526`. This is not release verification.
 - **Local checks.** The tier checker passed 18 of 18 cases, and the Ruff CI rules passed.
 - **Scripted Saleor run.** `rename-note` run `20261228-140856-agent-loop-scripted` took 55.2 s. Attempt 1 failed with 21 passes, 8 failures and 1 contract refusal. Attempt 2 passed all 34 checks. These are this project's own checks. Saleor's tests, the second judge, were not run, and no live model was used.
 - **Phase 9** remains paused.
+- **Later clone check at `90fc95d`.** The CPU tier, recorded replay and Tickets path passed within a [limited scope](../../docs/guides/tiers.md#second-development-clone-check-2026-12-28). Runner PASS, no second judge.
+- **Saleor quickstart at `90fc95d`.** The scripted retry passed after an offline attempt failed on a missing cached package. [Runs and limits](../../docs/release/v0.1.0/quickstart.md#development-run-2026-12-28)
+- **Later CPU check at `0bf6b39`.** A new clean local clone passed 1,422 tests with zero skips. [Commands and scope](../../docs/guides/tiers.md#third-development-clone-check-2026-12-28)
 
 ### Limits of the failure metadata lookup
 
