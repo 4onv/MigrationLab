@@ -4,13 +4,25 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](pyproject.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**A research tool that runs a staged Django/PostgreSQL migration with the old and new versions of an app sharing one test database, and shows what breaks.**
+**MigrationLab tests whether a database change keeps both versions of an application working during a rolling deploy.**
 
-During a rolling deploy, an app's old and new versions use the same database. A migration can succeed and still break the version that is running. In one [recorded run](examples/unsafe-rename), we renamed a column, and the old version could no longer read, save or create a user. The recording uses [Saleor](https://github.com/saleor/saleor), an open-source Django app.
+During a rolling deploy, old and new application versions share a database. A migration can succeed while the old version starts failing because a column it still reads is gone. MigrationLab runs a staged plan on a disposable database with both versions active during the overlap, and records which compatibility and data checks pass or fail. People or models can write the plan. The runner decides the result.
 
-Plans can be written by hand or by a language model. Only the runner decides pass or fail.
+We're building toward support for **any database and any application**, regardless of language, framework or migration tool. We're also studying whether small language models can use the runner's feedback to repair difficult migrations within a limited inference budget.
 
-The demo below shows that rename, then a harder change: moving two columns to a new table. The same problem can affect any app that updates its database while it is running.
+## How to contribute
+
+- **Database and migration engineers.** Help design adapters and compatibility checks for databases and migration tools you know. Turn tricky backfills, lock behavior or stage ordering into tests with a plan that should pass and one that should fail. Review the [database roadmap](docs/roadmap.md#databases) or [tell us where the proposed client interface falls short for your stack](https://github.com/harsha711/MigrationLab/issues/15).
+- **Backend and systems engineers.** Profile memory use in evidence ingest and queries. Reproduce race conditions, lock contention or deadlocks with controlled concurrent requests, and test that the runner cleans up when work is interrupted. Start with the [CPU tasks](docs/guides/contributing.md#pick-a-task), the [profiling example](docs/guides/contributing.md#profile-evidence-ingest-and-queries) or the [database race tests](docs/guides/contributing.md#optional-integration-work).
+- **AI engineers and researchers.** Evaluate small language models with different prompts, on-demand schema context or fine-tuning methods such as LoRA. Compare each change with a baseline on migrations held out from development and training. Match inference budgets and measure how many plans pass the execution checks alongside total token use. Start with the [research hypotheses](docs/guides/contributing.md#research-hypotheses) and [optional model resources](docs/guides/contributing.md#resources-to-investigate).
+
+You can start without a GPU. Pick a [good first issue](https://github.com/harsha711/MigrationLab/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or follow the [first task with no installation](docs/guides/contributing.md#start-without-installing-anything). See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## Current implementation
+
+Today the runner supports PostgreSQL with two Django applications. Tickets is a small example for running plans you supply. [Saleor](https://github.com/saleor/saleor) is the larger reference app and the only one that currently supports model reviews. The [roadmap](docs/roadmap.md) proposes MySQL support and an application outside Django as separate milestones.
+
+In the demo, an immediate column rename breaks reads and writes in the old version. A second review moves two columns to a new table and shows how the agent uses a failed check to revise its plan.
 
 [![Three-minute captioned demo. A renamed column breaks the old app. In a second scenario, the old app cannot delete a user, so attempt 1 fails. The agent removes a foreign key, and attempt 2 passes.](docs/demo/migrationlab-demo.gif)](docs/demo/migrationlab-demo.mp4)
 
@@ -47,14 +59,6 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 | Model-written plans and dry run | No | Yes |
 | Strict checks with background traffic | No | Rename, move-columns and merge-duplicates only |
 | Second judge | None | Saleor's own tests, run separately |
-
-No other application, framework or database is supported yet. See the [roadmap](docs/roadmap.md) for what comes next.
-
-## How to contribute
-
-**We most want help supporting other databases and applications.** Read the [client interface design](docs/design/client-interface.md), then [review the client interface for your framework](https://github.com/harsha711/MigrationLab/issues/15) and tell us what would not work for your app.
-
-To start smaller, pick a [good first issue](https://github.com/harsha711/MigrationLab/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). The [contributing guide](docs/guides/contributing.md) begins with a task that needs no installation. It also covers [CPU tasks and concurrency tests](docs/guides/contributing.md#pick-a-task), [profiling](docs/guides/contributing.md#profile-evidence-ingest-and-queries), [research hypotheses](docs/guides/contributing.md#research-hypotheses) and [optional model resources](docs/guides/contributing.md#resources-to-investigate). You can also browse the [tests](tests). [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
 
 ## How it works
 
