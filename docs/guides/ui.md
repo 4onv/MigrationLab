@@ -10,28 +10,45 @@ The visual layout draws on CodePen examples for a [compact dashboard sidebar and
 ```bash
 uv run migproto ui                      # http://127.0.0.1:8765/
 uv run migproto ui --port 8766 --db /tmp/scratch.sqlite
+uv run migproto ui --read-only          # no new reviews or decisions
+uv run --no-sync migproto replay        # committed examples only
 ```
 
 - `--port`: the port to serve on. Use another one if 8765 is busy.
 - `--db`: where the evidence database lives. The default is `data/memory.sqlite`. Use a
   scratch file if you don't want to touch the shared one.
+- `--runs`: the run directory to read and write. The default is `runs/`.
+- `--host`: the bind address, `127.0.0.1` by default. The UI is meant for local use, so
+  keep the default.
+- `--read-only`: starting reviews and recording decisions are disabled. The server still
+  loads runs into the evidence database. Read-only does not prevent chat calls: chat can
+  still call a configured model.
 
 No Docker, Postgres or model is needed to look at recorded runs.
 
+`migproto replay` is a separate, stricter mode. It takes only `--port`, listens on
+`127.0.0.1`, loads the committed `examples/` into a temporary database, is read-only and
+never calls a model.
+
 ## Ask evidence
 
-Open **Ask evidence** from the first sidebar item (`#/ask`). This is the recommended starting
-point for someone who does not yet know a run ID or the evidence schema. It presents one plain-
-language question box and a library of editable example questions. It reads only the evidence
-store and batch records under the configured runs root. Questions may name a run, batch,
-scenario, check, observation, or topology; without an ID, retrieval uses the latest batch.
+Open **Ask evidence** in the sidebar (`#/ask`). This is the recommended starting point for
+someone who does not yet know a run ID or the evidence schema. It presents one plain-language
+question box and a library of editable example questions. It reads the evidence store, batch
+records under the runs root and, for a named run that is not in the store yet, that run's
+`request.json` and `events.jsonl`. Questions may name a run, batch, scenario, check,
+observation, or topology; with no run, batch, observation or check named, it usually falls
+back to the latest batch. A review job's page has the same chat, scoped to that job.
 
-When both `MIGPROTO_LLM_BASE_URL` and `MIGPROTO_LLM_MODEL` are set, one budgeted request
-(plus one retry) asks the shared model to phrase an answer from a compact facts block. With no
-endpoint, an unavailable endpoint, or any invalid model response, the panel returns a
-deterministic facts-only summary. Every response identifies its mode, exposes the facts used,
-and links cited run and observation IDs. The UI never holds the evidence-store lock during a
-model call and never writes the store or run directories.
+When both `MIGPROTO_LLM_BASE_URL` and `MIGPROTO_LLM_MODEL` are set (and outside
+`migproto replay`), one budgeted request (plus one retry) asks that model to phrase an answer
+from a compact facts block. With no endpoint, an unavailable endpoint, or any invalid model
+response, the panel returns a deterministic facts-only summary. Every response identifies its
+mode, exposes the facts used, and links cited run and observation IDs. Chat never holds the
+evidence-store lock during a model call and never writes the store or run directories.
+
+Batch facts include whether each run matched the manual expected verdicts, so these go to the
+configured model. Do not reuse chat output as input to an evaluated agent.
 
 Chat answers are claims grounded in recorded facts, not evidence or new runner verdicts, and
 can still be wrong. Missing facts are reported as not recorded. A successful check covers only
@@ -41,13 +58,26 @@ the recorded conditions; the chat cannot establish zero downtime or concurrency 
 
 When the UI starts, it loads every finished run from `examples/` and `runs/` into the
 evidence database. A run counts as finished once it has a `summary.json`. Runs that are
-still in progress are skipped; restart the UI to pick them up later.
+still in progress are skipped; restart the UI to pick them up later. A review started from
+the UI is loaded when it finishes, without a restart.
 
 Loading is add-only. A run that is already in the database is never changed or overwritten.
 
 The Batches page is the exception: it reads `runs/brev-batch-*` straight from disk each time
 you open it (and every 20 s while you stay on the page), so a still-running batch's
-progress shows without a restart. The UI never writes under `runs/`.
+progress shows without a restart.
+
+The UI writes under `runs/` in two cases, neither possible in read-only mode:
+
+- Starting a review creates a run directory with `request.json` and the run's records.
+- Approving or rejecting a finished review writes `review-decision.json` in its directory,
+  with the decision, note, author and time. It is a human decision, not evidence, and never
+  changes the verdict. A later decision overwrites the file. The UI does not read it back
+  or load it into the evidence database.
+
+The evidence-store retrieval in `migproto/memory/retrieval.py` is not used by the review
+controller. Recorded runs shown in the UI are not fed back into new reviews, except that a
+revision with feedback reads the one parent run it names.
 
 ## Pages
 
@@ -55,6 +85,7 @@ Every page is read-only unless it says otherwise.
 
 | Page | Address | What it shows |
 |---|---|---|
+| Migration story | `#/story` | A walkthrough. The page that opens when the address has no `#` part. |
 | Ask evidence | `#/ask` | Recommended starting point: ask a plain-language question and follow its supporting run links. |
 | Migration activities | `#/activities` | Scenario-first overview of recorded migration changes, with model/topology outcomes and resource use kept scoped to each activity. |
 | Browse runs | `#/` | A summary of one selected run and a table of all runs. Tick two runs to compare them. |
@@ -69,19 +100,22 @@ Every page is read-only unless it says otherwise.
 | Guided demo | `#/demo/<run>` | Step-by-step replay of a recorded run. |
 | Batches | `#/batches` | Brev test batches, explained below. |
 | Roles vs single | `#/topologies` | Rename-only, within-configuration observations for the two agent topologies. |
-| Run Review | `#/review` | Starts a new review. This is the only page that runs anything. |
+| Run Review | `#/review` | Starts a new review. |
+| Reviews | `#/jobs`, `#/jobs/<run>` | Review jobs and their live events. A job's page records a human decision and can start a revision with feedback. |
 
 ## Batches
 
-A batch is a group of agent runs launched together on Brev by `scripts/brev/supervise.py`.
-Each batch has a folder `runs/brev-batch-<time>/`.
+A batch is a group of agent runs launched together by `scripts/brev/supervise.py`. The page
+reads folders named `runs/brev-batch-<time>/`. The name is historical: Brev use is now
+prohibited, and cluster batches reuse the script in local mode.
 
 A batch is **finished** only when `supervisor.log` has a `DONE` line. Until then it is
-**running**. Without a `supervisor.log` its status is unknown.
+**running**, or **stopped** if the log has not changed for 45 minutes. Without a
+`supervisor.log` its status is unknown.
 
 The list page shows, for each batch:
 
-- running or finished, plus how many runs are in progress;
+- its status, plus how many runs are in progress;
 - its configuration note (`CONFIG-NOTE`);
 - how many runs passed, failed, didn't finish (INCOMPLETE) or errored, for each scenario and
   agent setup ("roles" or "single");
@@ -107,8 +141,8 @@ Open a batch to see:
     one was recorded. The trace is for viewing only; the run's own files are the evidence.
 
 **Scoring.** The column is labelled "scored against manual expected verdicts (never shown to
-agents)". The rule is the same as `scripts/brev/score_scenarios.py`'s `target()` (copied into
-`query.expected_target` until that script is on this branch): PASS with any listed PASS
+agents)". The rule follows `scripts/brev/score_scenarios.py`'s `target()` (duplicated in
+`query.expected_target`, without the script's `rename-note` special case): PASS with any listed PASS
 recommendation when a safe plan exists in `research/scenarios/proposals/manual/scenarios/<id>.json`, else
 FAIL/reject. A run matches when the runner's verdict and `runner_recommendation` for the
 final plan equal that target. Runs named in `INFRA-NOTE` are never scored. `rename-note`
@@ -129,23 +163,32 @@ and does not link Replay or Trace (those files may mix both runs).
 **"Not recorded"** means the run didn't save that field; older runs, for example, have no
 scenario or recommendation. The UI never fills in a guess.
 
-Batches tonight may also live in `../hackathon-variant/runs/`. The UI has one root (`runs/`
-next to the checkout). Copy finished batch directories into `runs/` rather than adding a
-second root.
+The UI has one runs root (`runs/`, or `--runs`). To view batches kept elsewhere, copy the
+finished batch directories and their run directories into it.
 
 ## Run Review
 
-Run Review starts one new review through the agent controller, which then runs the
-migration test. The UI itself never runs SQL or starts Saleor. Only one review can run at a
-time; if another is already running, the page says so. You can pick:
+Run Review submits a new review to the agent controller, which then runs the migration test.
+The UI code itself runs no SQL and starts no application servers. A real review needs the
+same services and setup as `migproto agent-loop`.
 
-- **Proposals:** `scripted` (no model needed) or `llm` (uses the model set in the
-  `MIGPROTO_LLM_*` environment variables);
-- **Topology:** `roles` (separate investigator, planner and tester) or `single` (one agent).
+Reviews submitted to one UI server queue and run one at a time. If another process holds the
+execution lock when a job's turn comes, the job ends with `ERROR` and is not retried. You
+can pick:
 
-The new run appears in `runs/` and its events show live on the page.
+- **Migration activity:** a scenario. Scripted mode supports only `rename-note`.
+- **Mode:** `scripted` (no model needed) or `llm` (enabled when `MIGPROTO_LLM_MODEL` is set;
+  uses the `MIGPROTO_LLM_*` environment variables);
+- **Approach:** `roles` (separate investigator, planner and tester), `single` (one agent) or
+  `parallel` (several planners). `solo`, the project default, and `swarm` cannot be started
+  from the UI;
+- **Budget:** revisions, model calls, tokens and wall time.
 
-**What has been exercised.** 2026-10-17, from `#/review` on this branch: Proposals
+The new run appears in `runs/` and its events show live on the job's page. After a server
+restart, a job that never wrote `summary.json` is still listed as running. Once a job is
+submitted, the Reviews list shows only that server session's jobs.
+
+**What has been exercised.** An earlier record, 2026-10-17, from `#/review`: Proposals
 `scripted` (no model), topology `roles`, through `agents.controller.run_review` =
 `agents.loop.run_review`, under a real lock file (`MIGPROTO_LOCK_PATH=.../migproto.lock`).
 Saleor ran on ports 8091/8092 with Redis DB 9 so it would not collide with live batches.
@@ -154,7 +197,12 @@ failed checks and attempt 2 had 0 (both kept in `summary.json`). The run was ing
 its Replay page loaded. `uv run pytest tests/ui/test_review_controller.py` covers the
 same UI path (lazy import of the real controller and lock, flock on
 `MIGPROTO_LOCK_PATH`) with only `loop._run_review` stubbed so the suite does not start
-Saleor. LLM mode from the UI has not been exercised.
+Saleor. That record does not cover LLM mode from the UI, `single`, `parallel` or revisions
+with a real run.
+
+**NeMo Gym** is not connected to the UI. The
+[Gym server](../../research/evaluation/gym/README.md) is separate and has never been run
+against a trainer.
 
 ## Rules the UI follows
 

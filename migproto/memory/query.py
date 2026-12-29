@@ -1,12 +1,12 @@
 """Exact-scope queries over the evidence store.
 
-Rules (research/history/team/03-memory-ui.md, AGENTS.md evidence rules):
+Rules (see also the AGENTS.md evidence rules):
 - Filters match exactly. A filter left as None does not filter. NULL (unknown) scope never
   matches a concrete filter value.
 - Outcomes from different runs, attempts or scopes are returned side by side with their
   scope. They are never merged and never flagged as conflicts.
 
-Note for agent use (Owner 2): `examples/` are frozen outcomes. Evaluated agents must not
+Note for agent code: `examples/` are frozen outcomes. Evaluated agents must not
 query fixture runs (pass `source_kind="local_run"`).
 """
 
@@ -241,7 +241,7 @@ def results_panel(conn, run_id) -> dict:
         a["outcome_counts"] = outcome_counts(conn, a["attempt_id"])
     usage = [c.get("usage") or {} for c in calls]
     total = lambda key: sum(u.get(key) or 0 for u in usage) if calls else None
-    totals = meta.get("agent_totals") or {}  # Owner 2 controller summary, preferred when present
+    totals = meta.get("agent_totals") or {}  # review controller summary, preferred when present
     pick = lambda key, fallback: totals[key] if totals.get(key) is not None else fallback
     return {
         "verdict": meta.get("verdict"),
@@ -387,9 +387,9 @@ def _first(*values):
 def expected_target(scenario, expected_root=EXPECTED_VERDICTS) -> dict | None:
     """The best outcome the manual file lists for a scenario; None when there is no file.
 
-    Same rule as target() in scripts/brev/score_scenarios.py (not on this branch yet;
-    deduplicate once it is): PASS with any listed PASS recommendation when a safe plan exists,
-    else FAIL/reject.
+    Duplicates the manual-file rule of target() in scripts/brev/score_scenarios.py: PASS with
+    any listed PASS recommendation when a safe plan exists, else FAIL/reject. Unlike that
+    script, there is no special case for rename-note here.
     """
     if not isinstance(scenario, str) or not _SCENARIO_ID.fullmatch(scenario):
         return None

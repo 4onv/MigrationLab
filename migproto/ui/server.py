@@ -1,10 +1,13 @@
 """Stdlib HTTP server for the "Replay Recorded Run" UI.
 
-Replay is read-only: static files plus JSON from the evidence store. "Run Review" starts a
-review only through Owner 2's controller (see review.py) and is disabled, with the reason,
-when the controller or Harsha's execution lock is unavailable. Evidence chat may make one
-budgeted call through the existing model client after releasing the store lock. Nothing here
-executes SQL against application databases or starts application servers.
+Replay pages serve static files and JSON from the evidence store and run directories. By
+default the server can also start a review through the agent controller (see review.py),
+which writes a run directory, and record a human decision as review-decision.json. Run
+Review is disabled, with the reason, when the controller or the execution lock cannot be
+loaded; `read_only` disables both actions. Unless `offline_chat` is set, evidence chat may
+call a configured model (one request plus one retry) after releasing the store lock. This
+module executes no SQL against application databases and starts no application servers;
+a review does both through the controller and runner.
 """
 
 import json
@@ -370,7 +373,8 @@ def serve(host="127.0.0.1", port=8765, db=None, runs_root=None, read_only=False,
     """`runs_root` (default runs/) is read for runs to ingest and for brev-batch-* records.
 
     `read_only` (public hosting): no ReviewManager, so nothing can start a review or record a
-    decision; replay pages and evidence chat only."""
+    decision; replay pages and evidence chat only. Chat may still call a configured model
+    unless `offline_chat` is also set."""
     runs_root = Path(runs_root) if runs_root is not None else store.ROOT / "runs"
     with ExitStack() as cleanup:
         conn = store.connect(db)

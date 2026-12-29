@@ -1,4 +1,4 @@
-// Replay Recorded Run: read-only, hash-routed pages over /api/*. No execution paths.
+// MigrationLab UI: hash-routed pages over /api/*. The regular UI can start reviews; replay is read-only.
 "use strict";
 
 const $ = (sel, root = document) => root.querySelector(sel);

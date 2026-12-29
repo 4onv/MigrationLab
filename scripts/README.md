@@ -7,7 +7,7 @@ Run these from the repository root. For installation and the supported local com
 | `evaluation/` | Judges, scorers and comparisons of recorded runs |
 | `export/` | Exporters and the shared safety code they all use |
 | `release/` | Release and publication checks |
-| `research/snapshots/demo/` | Builds the demo video |
+| `demo/` | Builds the [demo video](../docs/demo/README.md) from `examples/`. The frozen October 2026 runs in `research/snapshots/demo/` are a separate record |
 | `arc/`, `brev/` | Model serving and batches |
 
 Loose files here are the two launchers and two one-off tools: [count model parameters](count_params.py) and [regenerate the Saleor patches](make_scenario_patches.py).

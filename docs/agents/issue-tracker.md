@@ -2,6 +2,8 @@
 
 Issues and specs for this repo live as markdown files in `.scratch/`.
 
+Git ignores `.scratch/`, so these are private local drafts that contributors cannot see. Public issues are on [GitHub](https://github.com/harsha711/MigrationLab/issues).
+
 ## Conventions
 
 - One feature per directory: `.scratch/<feature-slug>/`

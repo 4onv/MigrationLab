@@ -1,1 +1,4 @@
-"""Review UI: read-only replay of recorded runs over the evidence store."""
+"""Review UI over the evidence store.
+
+The regular UI shows recorded runs and can start reviews. Replay is read-only.
+"""

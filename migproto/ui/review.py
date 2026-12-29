@@ -1,10 +1,14 @@
-"""Run Review: start one live review through Owner 2's controller, never the runner directly.
+"""Run Review: run live reviews through the agent controller, never the runner directly.
 
-The UI does not execute SQL or start servers. It calls
-`migproto.agents.controller.run_review` (Owner 2), which calls the runner (Harsha), under
-Harsha's execution lock (`migproto.core.lock`), and records the run exactly like `cli._run` does.
-Both modules live on other branches until they merge, so they are imported lazily and the
-feature reports itself unavailable (with the reason) when either is missing.
+This module executes no SQL and starts no application servers. A worker thread takes the
+execution lock (`migproto.core.lock`), calls `migproto.agents.controller.run_review`, which
+runs plans through the runner, and records the verdict by the same rule as `cli._run`.
+Submitted reviews queue and run one at a time. The controller and lock are loaded by name
+when needed, and the feature reports itself unavailable (with the reason) if either cannot
+be imported.
+
+This module writes `request.json`, the run's records and, for a human decision,
+`review-decision.json` under the runs root.
 
 Live progress is read by tailing `runs/<run_id>/events.jsonl`, which the run log appends to
 as each event is written.
@@ -55,7 +59,7 @@ class ReviewManager:
         self._queue: queue.Queue = queue.Queue()
         self._worker: threading.Thread | None = None
 
-    # ---- dependency discovery (lazy, cross-owner) ----
+    # ---- dependency discovery (lazy) ----
 
     def _load(self):
         controller = self._controller
@@ -86,9 +90,10 @@ class ReviewManager:
         return {**self.available(), "current": self.current}
 
     def jobs(self) -> list[dict]:
-        """UI jobs plus persisted requests, oldest first.
+        """This server session's jobs or, before any is submitted, requests found on disk.
 
-        A restart must not hide a finished job's human decision or feedback lineage.
+        Oldest first. The disk fallback keeps feedback lineage visible after a restart; a
+        request without a summary.json is listed as running. Saved decisions are not loaded.
         """
         with self._guard:
             jobs = {run_id: deepcopy(job) for run_id, job in self._jobs.items()}

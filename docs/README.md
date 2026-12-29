@@ -81,15 +81,16 @@ core/             settings, run log, lock
 
 | Folder | Covers |
 |---|---|
-| `tests/core/`, `tests/definitions/`, `tests/apps/` | The packages of the same name |
-| `tests/runner/` | Plan execution, verdicts, strict checks and triggers |
+| `tests/core/`, `tests/definitions/`, `tests/apps/` | The packages of the same name. Plan validation is in `definitions/` |
+| `tests/databases/postgresql/` | PostgreSQL code, including the SQL guard |
+| `tests/runner/` | Plan execution, backend adapters, verdicts, strict checks and triggers |
 | `tests/dry_run/` | Dry run, its optional probes and failure context |
 | `tests/agents/` | The review loop, with `client/`, `prompts/`, `topologies/` and `repair/` as in the package |
 | `tests/memory/`, `tests/ui/` | Evidence store and replay, and the review UI. Both use `tests/memory/fixtures/` |
 | `tests/evaluation/` | Scoring, batches, rescoring and trace exports |
-| `tests/release/` | Quickstart, backend adapters, safe exports and publication checks |
+| `tests/release/` | Quickstart, safe exports and publication checks |
 | `tests/gym/` | NeMo Gym server and task isolation |
 
-Folders follow `migproto/`. If a test reuses a helper from a test module in another folder, that folder must be in `pythonpath` in `pyproject.toml`.
+Folders follow `migproto/`. Do not import from one test file into another. Put shared helpers in `conftest.py` or a helper module such as `tests/agents/agent_fakes.py`. A helper module used from another folder needs its own folder in `pythonpath` in `pyproject.toml`.
 
 Mark any test that needs a service or local files, so that it stays out of the CPU tier. See [test tiers](guides/tiers.md).

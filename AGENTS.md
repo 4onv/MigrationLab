@@ -1,6 +1,6 @@
 # AGENTS.md: migration reviewer (migproto)
 
-This project generates staged database migration plans, runs them against old and new Saleor versions side by side, and revises them from the recorded evidence. Harsha is the sole maintainer. Owner names and hand-offs in older docs are history.
+This project runs staged database migration plans against old and new application versions side by side. Today that means PostgreSQL and two Django apps: Saleor, where model reviews generate plans and revise them from the recorded evidence, and the small Tickets example, which only runs plans you supply. Harsha is the sole maintainer. Owner names and hand-offs in older docs are history.
 
 ## Current direction
 
