@@ -1,6 +1,6 @@
 # NeMo Gym integration: migration review
 
-Status: **implemented, not run against a NeMo Gym trainer.** No rollout collection (`gym eval run`), no `gym env start`, no RL or SFT step has been run with it. Nothing here claims bounty qualification (see `research/history/bounties.md`).
+Status: **implemented, not run against a NeMo Gym trainer.** No rollout collection (`gym eval run`), no `gym env start`, no RL or SFT step has been run with it.
 
 This directory wraps the deterministic MigrationLab runner as a NeMo Gym resources server, so a model policy can be evaluated (and later trained) on our migration-review tasks. The runner stays the only source of pass/fail.
 
@@ -33,7 +33,6 @@ research/evaluation/gym/
     configs/migproto_review.yaml   server + simple_agent + environment server config
     requirements.txt               `-e nemo-gym[dev] @ ../../` (as in NeMo Gym's own servers)
     tests/test_app.py              server tests (run in a NeMo Gym venv)
-  HANDOFF.md                       interface requests for other owners
 tests/gym/                         MigrationLab-side tests (no Docker; staged.run mocked)
 ```
 
