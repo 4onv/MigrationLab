@@ -20,6 +20,7 @@ Harsha approved these on 2026-12-28. They do not complete a row or permit a rele
 
 - Keep the Saleor-derived material, including patches, search excerpts and Gym prompts, with its existing attribution.
 - Plan v0.1.0 as source only, with dependencies, including `pglast`, installed separately. Bundled builds are deferred.
+- Retain `examples/`, `research/snapshots/dataset/` and `research/snapshots/demo/runs.tar.xz` for planned v0.1.0 with their original provenance, subject to privacy and redistribution review.
 
 The Third-party material row stays pending, including recorded data, outputs and media.
 
