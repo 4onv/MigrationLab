@@ -21,14 +21,14 @@ No service, secret, Docker or Saleor checkout is needed. Leave `UV_PROJECT_ENVIR
 
 | `--tier` | Contains | Needs | Tests |
 |---|---|---|---|
-| `unit` | Every test without a marker below | Python environment | 1,297 |
-| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` and `test_portable_replay.py` in `tests/ui/` | Same | 71 |
-| `cpu` | `unit` and `replay` | Same | 1,368 |
+| `unit` | Every test without a marker below | Python environment | 1,238 |
+| `replay` | `test_adapter.py` and `test_replay_examples.py` in `tests/memory/`, `test_ui.py` and `test_portable_replay.py` in `tests/ui/` | Same | 62 |
+| `cpu` | `unit` and `replay` | Same | 1,300 |
 | `integration` | Tests marked `postgres`, `seed`, `saleor` or `tickets` | All four, on a trusted local machine | 207 |
 | `local` | Tests marked `local_artifacts` | Saved Phase 5 runs that are not in git. One test also needs Saleor | 5 |
-| `all` (default) | Everything | Everything above | 1,580 |
+| `all` (default) | Everything | Everything above | 1,512 |
 
-Counts are from 2026-12-28. Every run prints its own.
+Counts are from 2026-12-29. Every run prints its own.
 
 ## Rules
 
@@ -53,4 +53,4 @@ uv pip install --python examples/apps/tickets/.venv/bin/python -r examples/apps/
 
 - [CI](https://github.com/harsha711/MigrationLab/actions/workflows/cpu.yml) runs the CPU tier only. It uses no database, so run the integration tier yourself before changing the runner.
 - Real database runs have been checked only on Linux.
-- CI does not run the UI's JavaScript.
+- The UI's pages are not opened in a browser. Where Node.js is installed, two tests run parts of its JavaScript.

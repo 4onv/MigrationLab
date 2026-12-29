@@ -12,7 +12,7 @@
 | Find a first task for any hardware | [Contributing guide](guides/contributing.md) |
 | See how a failed plan was repaired | [Walkthrough](guides/walkthrough.md) |
 | Understand how the parts fit together | [Architecture](architecture.md) |
-| Use the review UI | [UI guide](guides/ui.md) |
+| Browse recorded runs | [UI guide](guides/ui.md) |
 | Read or change a run record | [Contracts](contracts/README.md) |
 | Understand the second judge | [Saleor's own tests](../research/evaluation/saleor-judge/README.md) |
 | Quote a result | [Design trials](../research/decisions/swarm.md), [latest pilot](../research/decisions/phase5-solo-pilot.md), [first Qwen pilots](../research/results/results-qwen-pilots.md) |
@@ -40,7 +40,7 @@ Imports point down this list. A package may use anything below it, except where 
 
 ```text
 cli.py            commands; loads what each one needs
-ui/               review pages. Uses memory/; starts reviews through agents/controller.py
+ui/               read-only pages over recorded runs. Uses memory/
 memory/           evidence store and queries. Never runs anything
 agents/           loop.py runs a review
   repair/           fixes for part of a plan, and the failure lookup
@@ -56,7 +56,7 @@ databases/        base.py is the interface; postgresql/ is the only vendor. New 
 core/             settings, run log, lock
 ```
 
-- `ui/` and `memory/` import only each other and `definitions/`. The UI loads `agents/` and `core/` by name, when a review or chat needs them.
+- `ui/` and `memory/` import only each other and `definitions/`.
 - `evals.py` scores saved reviews and imports nothing. Agents never see it.
 - No package cycles remain. Inside `runner/`, `strict.py` loads `strict_merge.py` and `strict_move.py` only when called, because both import it.
 
@@ -83,7 +83,7 @@ core/             settings, run log, lock
 | `tests/runner/` | Plan execution, backend adapters, verdicts, strict checks and triggers |
 | `tests/dry_run/` | Dry run, its optional probes and failure context |
 | `tests/agents/` | The review loop, with `client/`, `prompts/`, `topologies/` and `repair/` as in the package |
-| `tests/memory/`, `tests/ui/` | Evidence store and replay, and the review UI. Both use `tests/memory/fixtures/` |
+| `tests/memory/`, `tests/ui/` | Evidence store and replay, and the UI. Both use `tests/memory/fixtures/` |
 | `tests/evaluation/` | Scoring, batches, rescoring and trace exports |
 | `tests/release/` | Quickstart, safe exports and publication checks |
 | `tests/gym/` | NeMo Gym server and task isolation |

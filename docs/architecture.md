@@ -54,7 +54,7 @@ local machine.
 | Runner | Executes a plan and decides the verdict | [Runner API](../migproto/runner_api.py), [staged execution](../migproto/runner/staged.py) |
 | Second judge | Runs Saleor's own tests on the plan's database, after the review | `migproto/apps/saleor/saleor_tests.py`, `scripts/evaluation/saleor_judge.py` |
 | Run record | Every event, check, plan and failed attempt | `migproto/core/runlog.py` |
-| Evidence and UI | Search and replay of finished runs; the UI can also start reviews | `migproto/memory/`, `migproto/ui/` |
+| Evidence and UI | Read-only pages over finished runs | `migproto/memory/`, `migproto/ui/` |
 | Model serving | Starts Qwen on a Slurm cluster and runs batches of reviews | `scripts/arc/` |
 
 Imports between these packages go one way: `core` ← `definitions` ← `apps` ← `runner` ← `dry_run` ←

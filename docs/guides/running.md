@@ -27,7 +27,7 @@ uv run --no-sync migproto replay
 Press Ctrl+C to stop the replay. Then run the portable tests in the same window. In a new window, repeat the first two lines before running either command.
 
 ```powershell
-uv run --no-sync pytest -q --tier cpu tests/core/test_lock.py tests/apps/test_setup_env.py tests/apps/test_ticket_app.py tests/memory/test_controller_records.py tests/ui/test_portable_replay.py tests/ui/test_review_controller.py tests/agents/client/test_compatible_transport.py
+uv run --no-sync pytest -q --tier cpu tests/core/test_lock.py tests/apps/test_setup_env.py tests/apps/test_ticket_app.py tests/memory/test_controller_records.py tests/ui/test_portable_replay.py tests/agents/client/test_compatible_transport.py
 ```
 
 Tests of the Bash launcher and POSIX signals are outside this subset. Use WSL2 for Tickets and Saleor.
@@ -46,7 +46,7 @@ After `uv sync --locked`, this serves the bundled examples at http://127.0.0.1:8
 env -u UV_PROJECT_ENVIRONMENT uv run --no-sync migproto replay   # --port N picks another port
 ```
 
-Replay is read-only. It loads only the committed examples into a temporary store, and it never calls a live model, even when model settings are in your environment. The older Bash launcher, `bash scripts/replay_examples.sh`, stays as a POSIX reference. To browse your own runs or start reviews, use [`migproto ui`](#results-of-a-run).
+Replay is read-only. It loads only the committed examples into a temporary store, and it never calls a model. The older Bash launcher, `bash scripts/replay_examples.sh`, stays as a POSIX reference. To browse your own runs, use [`migproto ui`](#results-of-a-run).
 
 ## Before you start
 
@@ -149,7 +149,7 @@ Each command writes `runs/<timestamp>-<command>/`, which Git ignores. It holds `
 | 1 | `FAIL` or `INCOMPLETE` |
 | 2 | `ERROR`, or another run holds the lock |
 
-`uv run migproto ui` shows your own runs next to the examples at http://127.0.0.1:8765/. It can start reviews and keeps its evidence store in `data/`. See the [UI guide](ui.md).
+`uv run migproto ui` shows your own runs next to the examples at http://127.0.0.1:8765/. It is read-only and keeps its evidence store in `data/`. See the [UI guide](ui.md).
 
 ## Tests
 
@@ -162,11 +162,11 @@ The full CPU tier is for Linux, macOS and WSL2. Native Windows has a [portable s
 
 ## Browse the recorded reviews
 
-`research/snapshots/demo/runs.tar.xz` holds 227 Nemotron reviews and 28 batch records from October 2026, without model transcripts, trace links or server logs. To browse them on your own machine, with starting reviews disabled:
+`research/snapshots/demo/runs.tar.xz` holds 227 Nemotron reviews and 28 batch records from October 2026, without model transcripts, trace links or server logs. To browse the reviews on your own machine (the UI does not show batch records):
 
 ```bash
 tar xJf research/snapshots/demo/runs.tar.xz -C research/snapshots/demo
-uv run migproto ui --read-only --runs research/snapshots/demo/runs --db /tmp/migrationlab.sqlite
+uv run migproto ui --runs research/snapshots/demo/runs --db /tmp/migrationlab.sqlite
 ```
 
 The project has no hosted copy.

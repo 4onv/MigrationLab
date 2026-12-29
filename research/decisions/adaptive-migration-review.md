@@ -4,7 +4,7 @@ Status: accepted research direction. Experiments are proposed.
 
 ## Implementation tracker
 
-Last reviewed 2026-12-28 at `c90c245`. See the [verification record](#verification-record) and the [portability verification](#portability-verification-2026-12-28).
+Last reviewed 2026-12-29. See the [verification record](#verification-record) and the [portability verification](#portability-verification-2026-12-28).
 
 "Mocked" means scripted model replies. "Local DB" means a real disposable PostgreSQL. "Live" means recorded reviews with a served model. The experiment flags named in the table are off by default. Other `MIGPROTO_` settings have their own defaults.
 
@@ -45,6 +45,8 @@ No model, cluster or live mode was used. The script and its hash-only result are
 Between 2026-12-27 and 2026-12-28 the code was reorganized, and the Tickets app, provider settings and portable replay were added. No live model run was part of that work, so no research result changed. All 1,634 tests passed on 2026-12-28, and scripted Saleor runs passed on their second attempt, by project checks only. Saleor's own tests were not run.
 
 A later review found that the CPU tests, and so CI, did not notice when the runner ignored failed checks. [Offline tests](../../tests/runner/test_check_failures.py) now cover the verdict and the data checks. They do not replace the integration tier, which uses a real database.
+
+On 2026-12-29 the UI became a read-only viewer of recorded runs. Its review form, chat, batch and approach pages were removed with their tests. The runner, agents and scoring scripts did not change, and all 1,300 CPU tests passed. The integration tier was not rerun.
 
 The Phase 9 offline check reached the expected first retry in all eight cells several times, each time for older code. Repeat it before Phase 9 resumes. The [full record at `c90c245`](https://github.com/harsha711/MigrationLab/blob/c90c245/research/decisions/adaptive-migration-review.md#release-preparation-note-2026-12-27) has each run and code digest.
 

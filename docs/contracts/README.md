@@ -76,7 +76,7 @@ The run directory is the evidence. The [SQLite store](../../migproto/memory/stor
 
 ## 1. Review request
 
-Parsed by [`prompts/request.py`](../../migproto/agents/prompts/request.py), from the default for a scenario, a `--request` JSON file or the UI. Saved as `agents/review-request.json`.
+Parsed by [`prompts/request.py`](../../migproto/agents/prompts/request.py), from the default for a scenario or a `--request` JSON file. Saved as `agents/review-request.json`.
 
 ```json
 {

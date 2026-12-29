@@ -112,8 +112,7 @@ def cmd_all(args) -> int:
 
 def cmd_ui(args) -> int:
     from .ui import server
-    server.serve(host=args.host, port=args.port, db=args.db, runs_root=args.runs,
-                 read_only=args.read_only)
+    server.serve(host=args.host, port=args.port, db=args.db, runs_root=args.runs)
     return 0
 
 
@@ -172,16 +171,14 @@ def main(argv=None) -> int:
     al = sub.add_parser("all", help="setup, baseline, unsafe, scripted agent loop")
     al.add_argument("--rebuild-seed", action="store_true")
     al.add_argument("--skip-pytest", action="store_true")
-    u = sub.add_parser("ui", help="review UI over examples/ and runs/; can start reviews unless --read-only")
+    u = sub.add_parser("ui", help="show recorded runs from examples/ and runs/ (read-only)")
     u.add_argument("--host", default="127.0.0.1",
                    help="bind address (default 127.0.0.1, for local use)")
     u.add_argument("--port", type=int, default=8765)
-    u.add_argument("--read-only", action="store_true",
-                   help="disable starting reviews and recording decisions; chat can still call a configured model")
     u.add_argument("--db", default=None, help="evidence store path (default data/memory.sqlite)")
     u.add_argument("--runs", default=None, help="run directories to ingest (default runs/)")
     r = sub.add_parser("replay", allow_abbrev=False,
-                       help="read-only: serve only recorded examples on loopback with facts-only chat")
+                       help="show only the committed examples, on loopback, from a temporary store")
     r.add_argument("--port", type=_replay_port, action="append",
                    help="loopback port from 1 to 65535 (default 8765)")
     args = p.parse_args(argv)

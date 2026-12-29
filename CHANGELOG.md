@@ -20,6 +20,8 @@ A planned source-only release of a research tool. v0.1.0 has not been approved, 
 
 ### Changed
 
+- The UI is now read-only and shows runs only: a run list, and an overview, plan and compatibility checks for each run. Starting reviews, chat, batch and approach pages, guided tours and the `--read-only` option were removed. Start reviews from the command line.
+- A compatibility check is labelled by the steps that ran. A failed delete was shown as "writes → reads".
 - Dataset and demo exports require an explicit `--out` outside protected snapshots. Example exports require a new fixture name.
 - A failed Django `sqlmigrate` check is recorded and stops the run before the migration is applied.
 

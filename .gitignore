@@ -57,7 +57,6 @@ runs/
 
 # Large generated artifacts
 *.log
-!/tests/memory/fixtures/batches/*/supervisor.log
 *.tar
 *.tar.gz
 *.zip

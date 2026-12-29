@@ -57,7 +57,6 @@ jobs:
           tests/apps/test_ticket_app.py
           tests/memory/test_controller_records.py
           tests/ui/test_portable_replay.py
-          tests/ui/test_review_controller.py
           tests/agents/client/test_compatible_transport.py
 
   lint:
