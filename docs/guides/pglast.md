@@ -1,6 +1,6 @@
 # pglast and its license
 
-MigrationLab is Apache-2.0, but it needs [`pglast`](https://pypi.org/project/pglast/) 8.6 at run time, and `pglast` declares GPL-3.0-or-later. This repository contains only its own source, and `pglast` is installed separately. Harsha plans to replace it. This page is not legal advice.
+MigrationLab is Apache-2.0, but it needs [`pglast`](https://pypi.org/project/pglast/) 8.9 at run time, and `pglast` declares GPL-3.0-or-later. This repository contains only its own source, and `pglast` is installed separately. Harsha plans to replace it. This page is not legal advice.
 
 ## Ways to distribute
 
