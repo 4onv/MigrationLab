@@ -42,7 +42,7 @@ env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu
 | | Tickets | Saleor |
 |---|---|---|
 | What it is | Small Django app written for this project | Large open-source Django app, the main research target |
-| Start here | [Tickets steps](docs/guides/running.md#tickets) | `bash scripts/quickstart.sh`, after reading [what it changes](docs/release/v0.1.0/quickstart.md#what-it-changes) |
+| Start here | [Tickets steps](docs/guides/running.md#tickets) | `bash scripts/quickstart.sh`, after reading [what it changes](docs/guides/quickstart.md#what-it-changes) |
 | Prepared plans | One scenario | 16 scenarios |
 | Model-written plans and dry run | No | Yes |
 | Strict checks with background traffic | No | Rename, move-columns and merge-duplicates only |

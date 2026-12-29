@@ -4,7 +4,7 @@ Run every command from the repository root. Command blocks use a POSIX shell unl
 
 ## Platforms
 
-Linux is the verified reference. [CI](../../.github/workflows/cpu.yml) covers only CPU tests, without a database. It passed on 2026-12-28 for `dev` and `main` at `1959374` ([baseline runs](../release/v0.1.0/ci.md)); there is no hosted result for later changes. Real database runs are unverified outside Linux. [Reports from your machine](contributing.md#test-your-platform) are welcome.
+Linux is the verified reference. [CI](../../.github/workflows/cpu.yml) covers only CPU tests, without a database. Real database runs are unverified outside Linux. [Reports from your machine](contributing.md#test-your-platform) are welcome.
 
 | Platform | Scope | Automated in CI | Checked by hand |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Report a success as **"Runner PASS, no second judge"**, because this project wro
 
 ## Saleor
 
-`bash scripts/quickstart.sh` does the whole setup and runs two prepared plans: the first should fail and the revised one should pass. It has not yet been tested on a clean machine. Read [what it changes](../release/v0.1.0/quickstart.md#what-it-changes) first.
+`bash scripts/quickstart.sh` does the whole setup and runs two prepared plans: the first should fail and the revised one should pass. It has not yet been tested on a clean machine. Read [what it changes](quickstart.md#what-it-changes) first.
 
 To run the steps yourself:
 
@@ -169,4 +169,4 @@ tar xJf research/snapshots/demo/runs.tar.xz -C research/snapshots/demo
 uv run migproto ui --read-only --runs research/snapshots/demo/runs --db /tmp/migrationlab.sqlite
 ```
 
-The project has no hosted copy. Check the [publication decisions](../release/publication.md) before putting one online.
+The project has no hosted copy.

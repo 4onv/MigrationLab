@@ -73,7 +73,7 @@ On 2026-12-28, on Linux, with uncommitted `dev` changes on top of `752886a`, 138
 - The runner caught both app migrations that were modified to change the schema.
 - The other five control plans behaved as expected: the correct plan passed (Runner PASS, no second judge), and the four bad plans were rejected for their intended reasons.
 
-The [full local suite](../../research/decisions/adaptive-migration-review.md#development-verification-2026-12-28) later passed on Linux with this change included.
+The [full local suite](../../research/decisions/adaptive-migration-review.md#verification-record) later passed on Linux with this change included.
 
 ## Remaining Saleor dependencies
 
@@ -91,4 +91,4 @@ uv run --offline --no-sync pytest -q -p no:cacheprovider \
 
 Before merging, also run the full suite and `uv run migproto agent-loop --proposals scripted`, which need local services.
 
-**Phase 9.** The source digest covers `migproto/**/*.py`. The [offline recheck](../../research/decisions/adaptive-migration-review.md#release-preparation-note-2026-12-27) reached the expected first retry for all eight cells on the reviewed working tree. Repeat it on the approved revision before any live run.
+**Phase 9.** The source digest covers `migproto/**/*.py`. The [offline recheck](../../research/decisions/adaptive-migration-review.md#verification-record) reached the expected first retry for all eight cells on the reviewed working tree. Repeat it on the approved revision before any live run.

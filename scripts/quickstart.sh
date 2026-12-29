@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Model-free quickstart: the existing migproto commands, in order, stopping at the first failure.
-# Needs Linux, Docker with Compose, git, uv and libmagic. See docs/release/v0.1.0/quickstart.md.
+# Needs Linux, Docker with Compose, git, uv and libmagic. See docs/guides/quickstart.md.
 set -euo pipefail
 
 if (($#)); then

@@ -69,7 +69,8 @@ research/snapshots/demo/runs/
 /dist/
 *.egg-info/
 
-# Local issue tracker (docs/agents/issue-tracker.md); not published
+# Private drafts and notes for local coding agents; not published
+/docs/agents/
 .scratch/
 
 # Local agent, editor and service tools

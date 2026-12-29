@@ -6,7 +6,7 @@ The [Apache-2.0 license](LICENSE) covers MigrationLab's own code and, since 2026
 
 MigrationLab tests migrations against [Saleor](https://github.com/saleor/saleor), commit `0c0e2697`. `migproto setup` clones Saleor into `vendor/`, which is not committed or distributed with this project. MigrationLab is not affiliated with or endorsed by Saleor.
 
-The notice below applies to Saleor-derived material in this repository. Counts from 2026-12-28 are in the [source review](docs/release/v0.1.0/audit.md#source-and-privacy-review-2026-12-28).
+The notice below applies to Saleor-derived material in this repository.
 
 | Path | Material | Status |
 |---|---|---|
@@ -65,9 +65,9 @@ These packages are installed separately under their own terms. Their code is not
 | requests | 2.34.2 | Direct, runtime | Apache-2.0 | Listed |
 | pytest | 9.1.1 | Direct, development | MIT | Listed |
 
-The full list of 37 packages is in the [release audit](docs/release/v0.1.0/audit.md#python-dependencies). Regenerate it with `scripts/release/inventory.py`. The script does not see code bundled inside binary wheels. Distributing an environment, container image or bundled application would need the complete notices for everything inside it.
+`uv.lock` holds 37 third-party packages. List them all with `scripts/release/inventory.py`. The script does not see code bundled inside binary wheels. Distributing an environment, container image or bundled application would need the complete notices for everything inside it.
 
-MigrationLab imports `pglast`, which declares GPL-3.0-or-later. This repository contains only MigrationLab's own source and does not include `pglast`. If you distribute something that bundles the two, such as an image or installer, the GPL's terms may apply to the whole. See the [pglast notes](docs/release/v0.1.0/licensing-options.md).
+MigrationLab imports `pglast`, which declares GPL-3.0-or-later. This repository contains only MigrationLab's own source and does not include `pglast`. If you distribute something that bundles the two, such as an image or installer, the GPL's terms may apply to the whole. See the [pglast notes](docs/guides/pglast.md).
 
 ## Recorded data
 

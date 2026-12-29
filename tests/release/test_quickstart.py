@@ -11,7 +11,6 @@ from migproto import cli
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "quickstart.sh"
-PROPOSED = ROOT / "docs" / "release" / "v0.1.0" / "proposed"
 BASH = shutil.which("bash")
 
 # Logs one line per call plus its environment, then fails if the call matches fail-on.
@@ -139,14 +138,3 @@ def test_the_commands_exist_in_the_real_cli(monkeypatch):
         assert cli.main(command.split("migproto ")[1].split()) == 0
     assert [a.cmd for a in seen] == ["setup", "baseline", "agent-loop"]
     assert seen[1].skip_pytest and not seen[1].rebuild_seed and seen[2].proposals == "scripted"
-
-
-def test_the_sql_smoke_parses():
-    """Syntax only. The smoke has to run in Postgres to show anything about behavior."""
-    from pglast import parse_plpgsql, parse_sql
-
-    text = (PROPOSED / "quickstart.sql").read_text()
-    sql = "\n".join(line for line in text.splitlines() if not line.startswith("\\"))
-    assert parse_sql(sql)
-    assert parse_plpgsql(sql)
-    assert "\\set ON_ERROR_STOP on" in text

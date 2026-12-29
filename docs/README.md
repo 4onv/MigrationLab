@@ -18,7 +18,6 @@
 | Quote a result | [Design trials](../research/decisions/swarm.md), [latest pilot](../research/decisions/phase5-solo-pilot.md), [first Qwen pilots](../research/results/results-qwen-pilots.md) |
 | See the research question and what is built | [Adaptive review decision and tracker](../research/decisions/adaptive-migration-review.md) |
 | Serve the model on a Slurm cluster | [Cluster guide](guides/serving-arc.md) |
-| Prepare a release | [v0.1.0 checklist](release/v0.1.0/README.md), [open publication decisions](release/publication.md) |
 | Look up the October 2026 work | [Nemotron overview](../research/history/nemotron-overview.md) |
 
 ## Repository map
@@ -29,7 +28,7 @@ Harsha maintains the whole repository. [AGENTS.md](../AGENTS.md) holds the rules
 |---|---|
 | `migproto/` | The Python package. See [its layers](#inside-migproto) |
 | `tests/` | Tests, in folders that follow the package |
-| `docs/` | Guides, architecture, record formats and release preparation |
+| `docs/` | Guides, architecture and record formats |
 | `examples/` | [Recorded runs](../examples/README.md) (do not edit by hand), and the Tickets app in `apps/tickets/` |
 | `scripts/` | Launchers, scoring, exports, release checks and GPU batches. See the [script index](../scripts/README.md) |
 | `research/` | Scenarios, evaluation, results and history. See the [research index](../research/README.md). You can use the tool without reading it |
@@ -72,8 +71,6 @@ core/             settings, run log, lock
 | `docs/guides/` | How to do something with the current code |
 | `docs/design/` | Designs for planned product work, with their status |
 | `docs/contracts/` | Record formats |
-| `docs/agents/` | Conventions for coding agents working on this repository |
-| `docs/release/` | Release preparation, one folder per version |
 | `docs/images/`, `docs/demo/` | Images used by documents, and the demo video |
 | `research/` | Experiment decisions, results, evaluation data and finished work. The [research index](../research/README.md) says which folder |
 

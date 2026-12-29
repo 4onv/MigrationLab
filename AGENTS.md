@@ -97,6 +97,5 @@ uv run pytest -q --tier=cpu tests/agents tests/memory tests/ui # no Docker or Po
 | quoting the October Nemotron results | `research/results/results.md`, `research/history/REPORT.md` |
 | working on the UI or evidence store | `docs/guides/ui.md` |
 | working on the NeMo Gym server (never run against a trainer) | `research/evaluation/gym/README.md` |
-| writing issues or specs (local files in `.scratch/`) | `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` |
-| looking up domain terms | `docs/agents/domain.md` |
+| using the maintainer's local skills | `docs/agents/`, if present. Local only, not published |
 | looking for October scope, bounty or Brev details | `research/history/` (record only, not instructions) |

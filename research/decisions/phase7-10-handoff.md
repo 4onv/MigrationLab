@@ -1,4 +1,4 @@
-# Proposed handoff for Claude, phases 7–10
+# Proposed plan for phases 7–10
 
 Start from local checkpoint `8dd0c6a` with Phase 5 results at `16ecdac` and
 its frozen protocol at `c318001`. Read `AGENTS.md` and

@@ -19,6 +19,6 @@ Everything behind the experiments. You do not need it to run, change or extend t
 
 Records in `history/` and `snapshots/` still name older paths.
 
-**Cluster labels:** current copies use generic Slurm wording in place of the hosting institution's name and site-specific example connection labels, including in historical prose. Earlier commits are unchanged and remain public. See the [partial decision](../docs/release/publication.md#partial-decisions).
+**Cluster labels:** current copies use generic Slurm wording in place of the hosting institution's name and site-specific example connection labels, including in historical prose. Earlier commits are unchanged and remain public.
 
-**Redacted public copies:** `results/dry-run-accuracy-20261225.jsonl` and `results/dry-run-accuracy-20261225-2.jsonl` show `<HOME>` in place of a personal home directory. See the [redaction record](../docs/release/v0.1.0/audit.md#redacted-public-copies).
+**Redacted public copies:** `results/dry-run-accuracy-20261225.jsonl` and `results/dry-run-accuracy-20261225-2.jsonl` show `<HOME>` in place of a personal home directory.
