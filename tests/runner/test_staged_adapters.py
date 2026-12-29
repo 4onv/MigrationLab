@@ -223,6 +223,16 @@ def test_contract_sql_never_runs_while_the_old_app_is_up(world, run):
     assert world.trace[-1] == ("drop", RUN_DB)
 
 
+def test_a_failed_check_rejects_a_plan_that_ran_every_stage(world, run):
+    """The contract comes last, so no later gate stops the run: only the verdict can."""
+    keeps_note = sql("contract", ["ALTER TABLE account_user ALTER COLUMN note DROP NOT NULL"])
+    result, checks = run(*FULL[:-1], keeps_note)
+    assert checks["contract.old_column_removed"]["outcome"] == "fail"
+    assert result["completed_all_stages"] and result["halted"] is None
+    assert not result["ok"] and result["recommendation"] == "reject"
+    assert [c["name"] for c in result["failed_checks"]] == ["contract.old_column_removed"]
+
+
 def test_a_lost_connection_ends_the_run_and_still_drops_the_database(world, run):
     world.sql_error = db.psycopg.OperationalError("server closed the connection")
     with pytest.raises(db.psycopg.OperationalError):
