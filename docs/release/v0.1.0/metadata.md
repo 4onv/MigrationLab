@@ -33,4 +33,4 @@ Leave out `zero-downtime`, `production-ready`, `mysql` and `multi-database`. The
 
 [`docs/demo/migrationlab-demo.gif`](../../demo/migrationlab-demo.gif) is the full 3-minute demo video as a GIF, 1280 × 720 px, 5 frames per second and about 3.3 MB. The README shows it and links it to the video. Its sources are in the [demo notes](../../demo/README.md#where-the-facts-come-from).
 
-**Alt text:** Three-minute captioned demo. A renamed column breaks the old app. In a second scenario, the old app cannot delete a customer, so attempt 1 fails. The agent removes a foreign key, and attempt 2 passes.
+**Alt text:** Three-minute captioned demo. A renamed column breaks the old app. In a second scenario, the old app cannot delete a user, so attempt 1 fails. The agent removes a foreign key, and attempt 2 passes.
