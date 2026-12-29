@@ -71,7 +71,7 @@ MigrationLab imports `pglast`, which declares GPL-3.0-or-later. This repository 
 
 ## Recorded data
 
-Harsha asked on 2026-12-28 for the most suitable terms for the recorded data. The choice is the project's existing [Apache-2.0 license](LICENSE), so one license covers both the code and the data. It applies to MigrationLab's own material in:
+Harsha chose the project's existing [Apache-2.0 license](LICENSE) for the recorded data on 2026-12-28, so one license covers both the code and the data. It applies to MigrationLab's own material in:
 
 - `research/snapshots/dataset/`
 - `research/snapshots/demo/runs.tar.xz`
