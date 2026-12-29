@@ -1,6 +1,6 @@
-"""Regenerates tests/memory/fixtures/owner2-synthetic-loop (SYNTHETIC, shaped after Owner 2's loop.py).
+"""Regenerates tests/memory/fixtures/synthetic-review (synthetic controller review records).
 
-Usage: python tests/memory/fixtures/make_owner2_synthetic_loop.py tests/memory/fixtures/owner2-synthetic-loop
+Usage: python tests/memory/fixtures/make_synthetic_review.py tests/memory/fixtures/synthetic-review
 """
 import json
 import sys

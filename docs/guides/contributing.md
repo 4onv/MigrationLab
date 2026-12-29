@@ -37,7 +37,7 @@ You need [`uv`](https://docs.astral.sh/uv/). On Linux, macOS or WSL2, run these 
 
 ```bash
 env -u UV_PROJECT_ENVIRONMENT uv sync --locked   # may download packages
-env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu tests/core/test_lock.py tests/memory/test_owner2.py
+env -u UV_PROJECT_ENVIRONMENT uv run --no-sync pytest -q --tier cpu tests/core/test_lock.py tests/memory/test_controller_records.py
 ```
 
 This checks the execution lock and evidence replay from a synthetic run. The [running guide](running.md#tests) covers the full CPU tier.
@@ -57,7 +57,7 @@ The [draft starter ideas](../release/v0.1.0/starter-issues.md) list files and ac
 
 | Task | Start in | Done when |
 |---|---|---|
-| [Profile evidence ingest and queries](../release/v0.1.0/starter-issues.md#8-profile-evidence-ingest-and-queries) | [`test_owner2.py`](../../tests/memory/test_owner2.py) and the [synthetic run](../../tests/memory/fixtures/owner2-synthetic-loop) | You report repeated CPU timings and peak Python allocations for ingest and queries, with checks on the returned evidence |
+| [Profile evidence ingest and queries](../release/v0.1.0/starter-issues.md#8-profile-evidence-ingest-and-queries) | [`test_controller_records.py`](../../tests/memory/test_controller_records.py) and the [synthetic run](../../tests/memory/fixtures/synthetic-review) | You report repeated CPU timings and peak Python allocations for ingest and queries, with checks on the returned evidence |
 | [Test lock contention and handoff](../release/v0.1.0/starter-issues.md#7-test-execution-lock-contention-and-handoff) | [`test_lock.py`](../../tests/core/test_lock.py) | Every contender is refused with the holder's metadata. After the holder exits normally, one contender acquires the lock, publishes its metadata and clears it on release |
 | Test that evidence keeps its scope | [`test_interchange.py`](../../tests/memory/test_interchange.py) and [`test_store.py`](../../tests/memory/test_store.py) | Same-named checks from different runs and attempts stay separate, and missing scope stays null |
 | Improve replay accessibility | [`app.js`](../../migproto/ui/static/app.js) and starter ideas [2](../release/v0.1.0/starter-issues.md#2-label-the-run-table-for-screen-readers) and [5](../release/v0.1.0/starter-issues.md#5-manage-keyboard-focus-in-the-drawer-and-tour) | Keyboard or screen reader steps work, and you name the browser and tools used |
@@ -85,7 +85,7 @@ from time import process_time
 
 from migproto.memory import query, store
 
-fixture = Path("tests/memory/fixtures/owner2-synthetic-loop")
+fixture = Path("tests/memory/fixtures/synthetic-review")
 with TemporaryDirectory() as temp:
     work = Path(temp)
     runs = work / "runs"

@@ -81,12 +81,12 @@ The agents, dry run (`preflight.py`), strict checks, synthetic traffic, seed and
 
 ## Tests
 
-[`tests/release/test_release_adapters.py`](../../tests/release/test_release_adapters.py) replaces connections, subprocesses, servers and checks, so it needs no services. It covers the order and arguments of every backend call in a full plan, failed and irreversible migrations, a failed `sqlmigrate` in both deploy modes, the retirement gate, a lost connection, cleanup, injection and both SQL guards. Real runs are covered by [`tests/apps/test_ticket_runs.py`](../../tests/apps/test_ticket_runs.py) for tickets and by the integration tier and scripted loop for Saleor.
+[`tests/runner/test_staged_adapters.py`](../../tests/runner/test_staged_adapters.py) replaces connections, subprocesses, servers and checks, so it needs no services. It covers the order and arguments of every backend call in a full plan, failed and irreversible migrations, a failed `sqlmigrate` in both deploy modes, the retirement gate, a lost connection, cleanup, injection and both SQL guards. Real runs are covered by [`tests/apps/test_ticket_runs.py`](../../tests/apps/test_ticket_runs.py) for tickets and by the integration tier and scripted loop for Saleor.
 
 ```bash
 uv run --offline --no-sync pytest -q -p no:cacheprovider \
-  tests/release/test_release_adapters.py tests/runner/test_infrastructure_errors.py \
-  tests/core/test_guard_and_schema.py tests/definitions/test_scenarios.py tests/runner/test_runner_api.py
+  tests/runner/test_staged_adapters.py tests/runner/test_infrastructure_errors.py \
+  tests/databases/postgresql/test_guards.py tests/definitions/test_plan_validation.py tests/definitions/test_scenarios.py tests/runner/test_runner_api.py
 ```
 
 Before merging, also run the full suite and `uv run migproto agent-loop --proposals scripted`, which need local services.

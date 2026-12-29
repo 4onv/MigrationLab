@@ -27,7 +27,7 @@ uv run --no-sync migproto replay
 Press Ctrl+C to stop the replay. Then run the portable tests in the same window. In a new window, repeat the first two lines before running either command.
 
 ```powershell
-uv run --no-sync pytest -q --tier cpu tests/core/test_lock.py tests/apps/test_setup_env.py tests/apps/test_ticket_app.py tests/memory/test_owner2.py tests/ui/test_portable_replay.py tests/ui/test_review_controller.py tests/agents/client/test_compatible_transport.py
+uv run --no-sync pytest -q --tier cpu tests/core/test_lock.py tests/apps/test_setup_env.py tests/apps/test_ticket_app.py tests/memory/test_controller_records.py tests/ui/test_portable_replay.py tests/ui/test_review_controller.py tests/agents/client/test_compatible_transport.py
 ```
 
 Tests of the Bash launcher and POSIX signals are outside this subset. Use WSL2 for Tickets and Saleor.

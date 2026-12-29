@@ -103,7 +103,7 @@ Changes must not weaken these. If your change touches one of these areas, add a 
 
 | Area | Test |
 |---|---|
-| SQL guard and plan validation | `tests/core/test_guard_and_schema.py` |
+| SQL guard and plan validation | `tests/databases/postgresql/test_guards.py` and `tests/definitions/test_plan_validation.py` |
 | Single execution path and verdicts | `tests/runner/test_runner_api.py` |
 | One run at a time | `tests/core/test_lock.py` |
 | Answers hidden from agents | `tests/agents/prompts/test_prompt_isolation.py`, `tests/gym/test_task_isolation.py` |

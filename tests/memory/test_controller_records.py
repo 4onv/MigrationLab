@@ -1,7 +1,7 @@
-"""Owner 2 controller output (structured claims, lineage, request, budgets) is ingested.
+"""Review controller output (structured claims, lineage, request, budgets) is ingested.
 
-Uses tests/memory/fixtures/owner2-synthetic-loop: SYNTHETIC, generated to the shape of
-Owner 2's run_review output on feature/aavritti/small-models. Not runner output. Its
+Uses tests/memory/fixtures/synthetic-review: SYNTHETIC, generated in the shape of
+a controller's review records. Its
 directory name differs from the recorded run_id on purpose (like an exported fixture).
 """
 
@@ -13,7 +13,7 @@ import pytest
 
 from migproto.memory import store, query
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "owner2-synthetic-loop"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic-review"
 RUN = FIXTURE.name
 RECORDED = "20261017-160000-agent-loop-llm"
 

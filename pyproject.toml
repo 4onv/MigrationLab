@@ -27,6 +27,5 @@ packages = ["migproto"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Some tests reuse helpers defined in a test module of another folder.
-pythonpath = ["tests/agents", "tests/agents/client", "tests/agents/prompts", "tests/agents/repair",
-              "tests/runner", "research/evaluation/gym"]
+# Shared agent test helpers, runner test helpers used by other folders, and the Gym sources.
+pythonpath = ["tests/agents", "tests/runner", "research/evaluation/gym"]
