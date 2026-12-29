@@ -10,6 +10,7 @@ We want outside contributors to help build this. They need stable interfaces and
 
 - [x] **Choose the license** before accepting outside code: [Apache-2.0](../LICENSE).
 - [ ] **Make SQL parsing replaceable.** [`pglast`](release/v0.1.0/licensing-options.md) parses only PostgreSQL. It is also GPL-licensed, which matters to anyone distributing a build that includes it.
+- [ ] **Replace `pglast` later** with a permissively licensed alternative, after tests show parity in behavior and guards. See the [replacement scope](release/v0.1.0/licensing-options.md#replacement-scope).
 - [x] **State the goal in the README** and ask for help with it.
 
 ### Databases

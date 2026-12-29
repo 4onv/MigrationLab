@@ -47,13 +47,13 @@ These scans cannot prove that secrets or private data are absent.
 
 ### Decisions for Harsha
 
-1. **Saleor-derived material:** accept the [notices](../../../THIRD_PARTY_NOTICES.md) for the patches, search results and Gym prompts, or leave some of it out.
+1. **Saleor-derived material:** decided on 2026-12-28. Keep the patches, search excerpts and Gym prompts with their existing [attribution](../../../THIRD_PARTY_NOTICES.md).
 2. **Recorded data:** choose the terms for `examples/`, the dataset and the demo archive, and confirm which Nemotron terms apply to the published output.
 3. **Patch author headers:** keep, or regenerate with a neutral identity that still works with `git am`.
 4. **Home paths:** the Gym config now uses a placeholder. For the team note and the two evidence files, keep, leave out or publish a labeled redacted copy. Never edit the original evidence.
 5. **Addresses:** accept the dataset's sample addresses, or leave them out. The two email-like strings in the demo archive are traced and need no decision.
 6. **Images and video:** confirm the origin and permission for the footage, names and logos.
-7. **Dependencies:** accept the notices for those marked for review. Bundling `pglast` in a build is [a separate decision](licensing-options.md).
+7. **Dependencies:** partly decided on 2026-12-28. Plan a source-only v0.1.0 with dependencies, including `pglast`, installed separately. [Bundled builds](licensing-options.md) are deferred. Notices for dependencies marked for review still need acceptance.
 8. **Git history:** nothing to choose. The repository is already public and its history stays as it is. The choices above affect later commits and release files only; earlier commits keep the originals.
 9. **Release:** approve the file list and the exact commit.
 
