@@ -29,12 +29,8 @@ Leave out `zero-downtime`, `production-ready`, `mysql` and `multi-database`. The
 
 **Alt text:** MigrationLab. Two app versions. One database. What breaks? The old app's delete failed. The old and new apps sit beside one PostgreSQL database.
 
-## 20-second GIF
+## Demo GIF
 
-[`docs/images/replay-20s.gif`](../../images/replay-20s.gif) is 800 × 450 px and 111,926 bytes. The README shows it and links it to the 3-minute demo.
+[`docs/demo/migrationlab-demo.gif`](../../demo/migrationlab-demo.gif) is the full 3-minute demo video as a GIF, 1280 × 720 px, 5 frames per second and about 3.3 MB. The README shows it and links it to the video. Its sources are in the [demo notes](../../demo/README.md#where-the-facts-come-from).
 
-Its six original diagrams summarize the committed recorded example [`agent-repair-move-columns`](../../../examples/agent-repair-move-columns) and the [walkthrough](../../guides/walkthrough.md). They change at 0, 3, 7, 10, 13 and 16 seconds. None is a live capture or UI screenshot.
-
-The artwork was created with SVG, Lato, Fira Mono, headless Chrome and ffmpeg. It uses no third-party logos. The team checked the frames by eye and against the source. This record makes no claim of rights approval.
-
-**Alt text:** Diagrams of a recorded review. First, the old app cannot delete a customer. The fix removes a foreign key, so the database no longer prevents a profile row without a customer. The revised plan passes the project's checks.
+**Alt text:** Three-minute captioned demo. A renamed column breaks the old app. In a second scenario, the old app cannot delete a customer, so attempt 1 fails. The agent removes a foreign key, and attempt 2 passes.

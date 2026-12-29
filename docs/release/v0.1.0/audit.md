@@ -54,7 +54,7 @@ These scans cannot prove that secrets or private data are absent.
 **Note added 2026-12-28**
 
 - A local, redacted Gitleaks scan of `dev` over `origin/dev..90fc95d` covered 5 commits with no matches. It excludes later edits, including uncommitted files.
-- [`replay-20s.gif`](../../images/replay-20s.gif) and [`social.png`](../../images/social.png) are original SVG diagram artwork, rendered with Chrome and ffmpeg. They reference [`examples/agent-repair-move-columns`](../../../examples/agent-repair-move-columns) and the [walkthrough](../../guides/walkthrough.md), use Lato and Fira Mono typography and contain no third-party logos.
+- [`social.png`](../../images/social.png) is original SVG diagram artwork, rendered with Chrome and ffmpeg. It references [`examples/agent-repair-move-columns`](../../../examples/agent-repair-move-columns) and the [walkthrough](../../guides/walkthrough.md), uses Lato and Fira Mono typography and contains no third-party logos. [`migrationlab-demo.gif`](../../demo/migrationlab-demo.gif) is a conversion of the demo video.
 - Rights and privacy decisions remain open.
 
 **Changed since the original audit:** Apache-2.0 and the notices file were adopted, [CI is active](ci.md), the contributor files were added, and Phase 9 is paused.

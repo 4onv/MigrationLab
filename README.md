@@ -10,11 +10,11 @@ During a rolling deploy, old and new servers use the same database. In one [reco
 
 Plans can be written by hand or by a language model. Only the runner decides pass or fail.
 
-The animated preview below summarizes a different scenario, moving two columns.
+The demo below shows that rename, then a harder change: moving two columns to a new table.
 
-[![20-second diagrams of a recorded review. First, the old app cannot delete a customer. The fix removes a foreign key, so the database no longer prevents a profile row without a customer.](docs/images/replay-20s.gif)](docs/demo/migrationlab-demo.mp4)
+[![Three-minute captioned demo. A renamed column breaks the old app. In a second scenario, the old app cannot delete a customer, so attempt 1 fails. The agent removes a foreign key, and attempt 2 passes.](docs/demo/migrationlab-demo.gif)](docs/demo/migrationlab-demo.mp4)
 
-[Watch the 3-minute demo](docs/demo/migrationlab-demo.mp4) (captions, no sound) or [read the same review step by step](docs/guides/walkthrough.md). The checks behind its result were written in this project.
+[Open it as a video](docs/demo/migrationlab-demo.mp4) to pause or skip (3 minutes, captions, no sound) or [read the same review step by step](docs/guides/walkthrough.md). The checks behind its result were written in this project.
 
 ## Try it without a GPU
 

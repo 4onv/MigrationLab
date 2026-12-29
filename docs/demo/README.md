@@ -2,7 +2,7 @@
 
 [migrationlab-demo.mp4](migrationlab-demo.mp4): a migration fails with the old and new app running,
 the agent repairs its plan from the evidence, and the repaired plan passes. The video has captions
-and no sound.
+and no sound. [migrationlab-demo.gif](migrationlab-demo.gif) is the same video as a GIF, for the README.
 
 ## Narration
 
@@ -59,6 +59,12 @@ Needs Node 22 or newer, Google Chrome and ffmpeg. Rendering takes about 40 secon
 ```bash
 uv run python scripts/demo/build_data.py                       # facts from examples/
 node scripts/demo/render.mjs docs/demo/migrationlab-demo.mp4   # video and captions
+```
+
+Then remake the GIF from the new video:
+
+```bash
+ffmpeg -y -i docs/demo/migrationlab-demo.mp4 -filter_complex "fps=5,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" docs/demo/migrationlab-demo.gif
 ```
 
 To watch it in a browser instead, open `scripts/demo/demo.html`: space pauses, arrow keys move 5 seconds.
