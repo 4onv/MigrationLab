@@ -50,7 +50,7 @@ Never expose these through prompts, tools, feedback or file access:
 
 ## Development rules
 
-- Work on `dev`. `main` holds the stable version: update it from `dev` with a merge or fast-forward, only when Harsha asks. Fix urgent problems on `dev` first where possible. Never force-push either branch.
+- For now, contributor pull requests target `main`. `dev` becomes the main branch for contributions starting with the next release ([roadmap](docs/roadmap.md#branches-and-releases)). Keep `dev` until then. Update `main` only when Harsha asks. Never force-push either branch.
 - Before adding a module, script, doc or test, check the [repository layout guide](docs/README.md). Imports between packages go one way, as shown there.
 - Extend `migproto/runner/staged.py`, `migproto/runner/checks.py` and `migproto/agents/loop.py`. Do not create competing runners or loops. Every plan runs through `runner_api.execute_plan`.
 - Mandatory verification (`checks.MANDATORY_AFTER_DEPLOY`, preservation, column agreement, retirement gate, schema validation) stays in runner code. Agents may add tests, never remove or weaken them.

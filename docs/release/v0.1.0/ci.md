@@ -6,7 +6,7 @@ Status: active since 2026-12-28, by Harsha's decision. The workflow and Dependab
 
 **Dependency pull requests, checked 2026-12-28.** PRs [#8](https://github.com/harsha711/MigrationLab/pull/8) (`actions/checkout`), [#10](https://github.com/harsha711/MigrationLab/pull/10) (`pglast`) and [#11](https://github.com/harsha711/MigrationLab/pull/11) (`pytest`) targeted `main` from base `8a52f07`, which predates the server fixes in `2dc0238` and `ab68a1b`. Their runs ([#8](https://github.com/harsha711/MigrationLab/actions/runs/52366235121), [#10](https://github.com/harsha711/MigrationLab/actions/runs/52366294917), [#11](https://github.com/harsha711/MigrationLab/actions/runs/52366312815)) show the same failure types, which are Tickets server starts and replay readiness on macOS and an interrupted stop assertion on Windows. These failures are not evidence that the updates are incompatible. Each needs a refresh against the current base and a rerun. The latest run for [#9](https://github.com/harsha711/MigrationLab/pull/9) (`langfuse`) [passed](https://github.com/harsha711/MigrationLab/actions/runs/52374920810).
 
-**Pending promotion:** `main` is the default branch. The pull request template and the Dependabot `target-branch: dev` setting exist only on `dev` until it is merged into `main`.
+**Branches:** `main` is the default branch, and pull requests and Dependabot updates target it for now. Contributions [move to `dev` starting with the next release](../../roadmap.md#branches-and-releases).
 
 | File | Purpose |
 |---|---|

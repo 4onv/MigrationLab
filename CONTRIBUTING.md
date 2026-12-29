@@ -6,7 +6,7 @@ Browse [good first issues](https://github.com/harsha711/MigrationLab/issues?q=is
 
 ## Get the code
 
-**To try the project**, clone it and stay on `main`, the stable version.
+**To try the project**, clone it and stay on `main`.
 
 ```bash
 git clone https://github.com/harsha711/MigrationLab.git
@@ -14,14 +14,14 @@ cd MigrationLab
 git switch main
 ```
 
-**To contribute**, fork the repository on GitHub, then start your branch from `dev`. Replace `YOUR-USERNAME` with your GitHub username.
+**To contribute**, fork the repository on GitHub, then start your branch from `main`. Replace `YOUR-USERNAME` with your GitHub username.
 
 ```bash
 git clone https://github.com/YOUR-USERNAME/MigrationLab.git
 cd MigrationLab
 git remote add upstream https://github.com/harsha711/MigrationLab.git
 git fetch upstream
-git switch -c my-change upstream/dev
+git switch -c my-change upstream/main
 ```
 
 ## Start on a CPU
@@ -139,7 +139,7 @@ Agents under evaluation must never see expected answers. Do not add reference pl
 
 ## Pull requests
 
-Push your branch to your fork and open the pull request against `dev` in this repository. `main` holds the stable version and is updated from `dev` by the maintainer. A pull request needs passing tests and one approval.
+Push your branch to your fork and open the pull request against `main` in this repository. A pull request needs passing tests and one approval.
 
 Fill in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). If your PR description starts blank, paste the template into it.
 

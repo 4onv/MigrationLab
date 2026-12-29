@@ -36,6 +36,10 @@ The [client interface design](design/client-interface.md) is proposed and awaiti
 
 Saleor, the strict checks, the dry run and the agents stay on PostgreSQL until this works. Changes to `migproto/**/*.py` alter the code digest of Phase 9, which is paused. Its offline check must be repeated before it resumes.
 
+## Branches and releases
+
+- [ ] **Make `dev` the main branch for contributions, starting with the next release (`v0.1.0`).** Until then, pull requests go to `main`. When switching, update the [contributing guide](../CONTRIBUTING.md), [pull request template](../.github/PULL_REQUEST_TEMPLATE.md), [Dependabot settings](../.github/dependabot.yml) and [AGENTS.md](../AGENTS.md). Also decide whether to make `dev` the default branch on GitHub, so new pull requests target it automatically.
+
 ## Alongside it: the research question
 
 Can agents use execution results to repair migrations reliably on a small inference budget? The [research tracker](../research/decisions/adaptive-migration-review.md) records what is built, what was tested and what comes next. New contributors can start with the [research hypotheses](guides/contributing.md#research-hypotheses).

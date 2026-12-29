@@ -12,7 +12,7 @@ These notes record settings, not approval. The states in the tables below are un
 | CI (section 4) | All five jobs passed on [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817) | Actions settings not recorded here |
 | Secret scanning (section 5) | Secret scanning and push protection are enabled. The GitHub API showed zero open alerts at review time | Alert delivery not confirmed |
 | Private reporting (section 6) | Enabled, checked through the GitHub API | Not tested end to end |
-| Dependabot | Vulnerability alerts and automatic security updates are disabled (GitHub API). The version-update config targeting `dev`, like the pull request template, is only on `dev` | Promotion to `main` |
+| Dependabot | Vulnerability alerts and automatic security updates are disabled (GitHub API). Version updates target `main`, the default branch | Whether to enable alerts and security updates |
 
 ## How to use it
 

@@ -1,4 +1,4 @@
-<!-- Open this against `dev`, not `main`. Keep it to one change. Do not include credentials, private data, usernames or home folder paths. -->
+<!-- Open this against `main`. Keep it to one change. Do not include credentials, private data, usernames or home folder paths. -->
 
 ## What and why
 
