@@ -60,7 +60,7 @@ These packages are installed separately under their own terms. Their code is not
 | pglast | 8.6 | Direct, runtime | GPL-3.0-or-later | Stronger terms than this project's own. See below |
 | psycopg | 3.3.6 | Direct, runtime | LGPL-3.0-only | Installed separately, not distributed here |
 | psycopg-binary | 3.3.6 | Through psycopg | LGPL-3.0-only | Installed separately, not distributed here. The libraries inside its wheel were not reviewed |
-| certifi | 2026.7.22 | Transitive | MPL-2.0 | Installed separately, not distributed here |
+| certifi | 2026.10.18 | Transitive | MPL-2.0 | Installed separately, not distributed here |
 | langfuse | 5.0.2 | Direct, runtime | MIT | Listed |
 | requests | 2.34.2 | Direct, runtime | Apache-2.0 | Listed |
 | pytest | 9.1.1 | Direct, development | MIT | Listed |
