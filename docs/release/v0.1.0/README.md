@@ -17,7 +17,7 @@ Root files are authoritative: [README](../../../README.md), [CHANGELOG](../../..
 
 | Area | Read | Pending decisions and checks |
 |---|---|---|
-| Data, rights and privacy | [Audit decisions](audit.md#decisions-for-harsha), [hygiene](hygiene.md), [licensing options](licensing-options.md), [safe exporters](#exports) | Accept the dependency notices. Data terms, media origin and privacy are decided |
+| Data, rights and privacy | [Audit decisions](audit.md#decisions-for-harsha), [hygiene](hygiene.md), [licensing options](licensing-options.md), [safe exporters](#exports) | None. Revisit the dependency notices when `pglast` is replaced |
 | Release files | [Proposed exclusions](hygiene.md#proposed-exclusions), [ignore rules](hygiene.md#what-changes-in-gitignore) | Exclusions are done. Approve the file list, inspect source and wheel manifests in a clean checkout |
 | Contributor files | [Contributing](../../../CONTRIBUTING.md), [security](../../../SECURITY.md), [code of conduct](../../../CODE_OF_CONDUCT.md), [starter issues](starter-issues.md), issue forms for [bugs](../../../.github/ISSUE_TEMPLATE/bug.yml), [scenarios](../../../.github/ISSUE_TEMPLATE/scenario.yml) and [adapters](../../../.github/ISSUE_TEMPLATE/adapter.yml) | Text approved. Test private vulnerability reporting end to end |
 | CI and settings | [CI](ci.md), [hardening checklist](hardening.md), [test tiers](../../guides/tiers.md) | Bypass and Dependabot are decided. Record that a failing check blocks a merge. Exact [dependency pins](ci.md#adopting-the-exact-pins) are optional |

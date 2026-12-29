@@ -82,7 +82,7 @@ Images, video and private local branches were not covered by these scans. A clea
 4. **Home paths:** decided on 2026-12-28 for the team note and the two evidence files. Publish [redacted copies](#redacted-public-copies) and keep the originals privately. The Gym config uses a placeholder.
 5. **Addresses and run records:** decided on 2026-12-28. Keep all 245 sample addresses in `research/snapshots/dataset/seed/account_user.jsonl` unchanged, 200 under `.test` and 45 at `example.com`. Also keep generic hardware details, Slurm job IDs, timestamps and sanitized run records.
 6. **Images and video:** answered on 2026-12-28. Harsha is the sole creator of the demo video, GIF, social preview and diagrams, and reported no third-party assets. Claude Skills helped make the older diagrams, screenshots and charts.
-7. **Dependencies:** partly decided on 2026-12-28. Plan a source-only v0.1.0 with dependencies, including `pglast`, installed separately. [Bundled builds](licensing-options.md) are deferred. Notices for dependencies marked for review still need acceptance.
+7. **Dependencies:** partly decided on 2026-12-28. Plan a source-only v0.1.0 with dependencies, including `pglast`, installed separately. [Bundled builds](licensing-options.md) are deferred. Harsha accepted the dependency notices as written, for now, and plans to replace `pglast`.
 8. **Git history:** nothing to choose. The repository is already public and its history stays as it is. The choices above affect later commits and release files only; earlier commits keep the originals.
 9. **Release:** launch first as a research preview without a version tag. Still approve the exact commit, and any tag or announcement.
 
