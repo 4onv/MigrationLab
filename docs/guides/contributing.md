@@ -53,17 +53,12 @@ Linux is the verified reference. CI passes the full CPU tier on macOS and a port
 
 ## Pick a task
 
-The [open issues](https://github.com/harsha711/MigrationLab/issues) list files and acceptance criteria. These ideas have no issue yet:
+The [open issues](https://github.com/harsha711/MigrationLab/issues) list files and acceptance criteria. New here? Start with a [good first issue](https://github.com/harsha711/MigrationLab/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). These ideas have no issue yet:
 
 | Task | Start in | Done when |
 |---|---|---|
 | [Profile evidence ingest and queries](#profile-evidence-ingest-and-queries) | [`test_controller_records.py`](../../tests/memory/test_controller_records.py) and the [synthetic run](../../tests/memory/fixtures/synthetic-review) | You report repeated CPU timings and peak Python allocations for ingest and queries, with checks on the returned evidence |
-| Test lock contention and handoff | [`test_lock.py`](../../tests/core/test_lock.py) | Every contender is refused with the holder's metadata. After the holder exits normally, one contender acquires the lock, publishes its metadata and clears it on release |
 | Test that evidence keeps its scope | [`test_interchange.py`](../../tests/memory/test_interchange.py) and [`test_store.py`](../../tests/memory/test_store.py) | Same-named checks from different runs and attempts stay separate, and missing scope stays null |
-| Improve replay accessibility | [`app.js`](../../migproto/ui/static/app.js) | Keyboard or screen reader steps work, and you name the browser and tools used |
-| Test provider errors with mocked HTTP | [`test_compatible_transport.py`](../../tests/agents/client/test_compatible_transport.py) | A new case, such as a timeout or malformed body, checks retries, token reservations and key redaction with no external call |
-
-For lock tests, point `MIGPROTO_LOCK_PATH` at one temporary file and synchronize the contenders with a barrier or events. Use bounded waits and clean up child processes on failure.
 
 ### Profile evidence ingest and queries
 
