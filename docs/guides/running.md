@@ -4,7 +4,7 @@ Run every command from the repository root. Command blocks use a POSIX shell unl
 
 ## Platforms
 
-Linux is the verified reference. [CI](../../.github/workflows/cpu.yml) covers only CPU tests, without a database. It passed on 2026-12-28 for [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817). Real database runs are unverified outside Linux. [Reports from your machine](contributing.md#test-your-platform) are welcome.
+Linux is the verified reference. [CI](../../.github/workflows/cpu.yml) covers only CPU tests, without a database. It passed on 2026-12-28 for `dev` and `main` at `1959374` ([baseline runs](../release/v0.1.0/ci.md)); there is no hosted result for later changes. Real database runs are unverified outside Linux. [Reports from your machine](contributing.md#test-your-platform) are welcome.
 
 | Platform | Scope | Automated in CI | Checked by hand |
 |---|---|---|---|

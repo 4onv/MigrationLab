@@ -9,7 +9,7 @@ uv sync --locked                       # the only step that needs the network
 uv run --no-sync pytest -q --tier cpu
 ```
 
-After changing the tier rules below, also run their checker. It simulates missing prerequisites and complements the CPU tests. The CI workflow now runs it on Ubuntu after them, but the recorded hosted runs predate that step:
+After changing the tier rules below, also run their checker. It simulates missing prerequisites and complements the CPU tests. The CI workflow runs it on Ubuntu after them, and it passed there in the [2026-12-28 baseline runs](../release/v0.1.0/ci.md), which do not cover later changes:
 
 ```bash
 uv run --no-sync python scripts/release/check_tiers.py

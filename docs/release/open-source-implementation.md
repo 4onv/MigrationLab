@@ -2,7 +2,9 @@
 
 Status: proposed, 2026-12-27. Audited baseline: `b1747e9`, plus uncommitted local work. Nothing here is built unless it is listed under [What exists](#what-exists-today). This plan does not approve commits, publication, GPU time or spending, and it changes no experiment.
 
-**Handoff.** Reading this file is not a request to build anything. When the maintainer asks for implementation, start with [Package 1](#package-1-replay-launcher), follow the [prompt](#prompt-for-the-first-pr), report, and stop there.
+**Note, 2026-12-28.** This is the original plan, kept as a record. Parts of it have since been built, so do not rerun its [first-PR prompt](#prompt-for-the-first-pr) or read "today" below as current. For current state, see the [README](../../README.md), the [roadmap](../roadmap.md) and [v0.1.0 preparation](v0.1.0/README.md). Pull requests target `main` until the next release.
+
+**Handoff.** Reading this file is not a request to build anything.
 
 ## Goal
 

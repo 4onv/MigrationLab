@@ -1,8 +1,8 @@
 # v0.1.0 CPU CI and dependency pins
 
-Status: active since 2026-12-28, by Harsha's decision. The workflow and Dependabot files are in `.github/`. The dependency pins are still a draft.
+Status: active since 2026-12-28, by Harsha's decision. The workflow and Dependabot files are in `.github/`. Exact dependency pins are optional and not adopted.
 
-**Verified runs, 2026-12-28:** [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817) passed on Ubuntu, both macOS architectures, Windows (portable subset) and lint. They do not cover WSL2 or any real database. They predate the tier checker step, which has not yet run on GitHub.
+**Baseline runs, 2026-12-28:** [`main`](https://github.com/harsha711/MigrationLab/actions/runs/52450942268) and [`dev`](https://github.com/harsha711/MigrationLab/actions/runs/52450533804), both at `1959374`, passed the baseline CPU checks on Ubuntu (including the tier rules), both macOS architectures, Windows (portable subset) and lint. They do not cover WSL2 or any real database. No hosted results exist for the current local changes.
 
 **Dependency pull requests, checked 2026-12-28.** PRs [#8](https://github.com/harsha711/MigrationLab/pull/8) (`actions/checkout`), [#10](https://github.com/harsha711/MigrationLab/pull/10) (`pglast`) and [#11](https://github.com/harsha711/MigrationLab/pull/11) (`pytest`) targeted `main` from base `8a52f07`, which predates the server fixes in `2dc0238` and `ab68a1b`. Their runs ([#8](https://github.com/harsha711/MigrationLab/actions/runs/52366235121), [#10](https://github.com/harsha711/MigrationLab/actions/runs/52366294917), [#11](https://github.com/harsha711/MigrationLab/actions/runs/52366312815)) show the same failure types, which are Tickets server starts and replay readiness on macOS and an interrupted stop assertion on Windows. These failures are not evidence that the updates are incompatible. Each needs a refresh against the current base and a rerun. The latest run for [#9](https://github.com/harsha711/MigrationLab/pull/9) (`langfuse`) [passed](https://github.com/harsha711/MigrationLab/actions/runs/52374920810).
 
@@ -12,7 +12,6 @@ Status: active since 2026-12-28, by Harsha's decision. The workflow and Dependab
 |---|---|
 | [cpu.yml](../../../.github/workflows/cpu.yml) | CPU test matrix and Linux lint on every pull request and every push to `main` or `dev` |
 | [dependabot.yml](../../../.github/dependabot.yml) | Weekly update pull requests for uv packages and GitHub Actions |
-| [pyproject.toml.txt](proposed/pyproject.toml.txt) | Direct dependencies pinned to the versions in `uv.lock` |
 
 ## What the workflow does
 
@@ -32,7 +31,7 @@ The `--tier` option and prerequisite checks come from [tests/conftest.py](../../
 | `local` | Marked `local_artifacts`: files that are not in Git | No |
 
 - `cpu` means `unit` plus `replay`.
-- **Any skip or xfail fails the run.** Tests declare what they need with a marker. The [tier checker](../../../scripts/release/check_tiers.py) runs on Ubuntu only, after the full CPU tier. Its last recorded local run passed all 18 cases, including unexpected skips and simulated missing prerequisites.
+- **Any skip or xfail fails the run.** Tests declare what they need with a marker. The [tier checker](../../../scripts/release/check_tiers.py) runs on Ubuntu only, after the full CPU tier. Its last recorded local run passed all 18 cases, including unexpected skips and simulated missing prerequisites. It also passed on GitHub in the baseline runs above.
 - The full CPU command follows [tiers.md](../../guides/tiers.md) and names `tests` explicitly. The Windows command lists each selected module.
 
 The jobs pin the same checkout commit. [actions/checkout commit](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd)
@@ -42,7 +41,7 @@ The jobs pin the same checkout commit. [actions/checkout commit](https://github.
 As of 2026-12-28:
 
 1. **Done:** the CPU tier passed in a clean Linux `git archive` of `752886a` with an offline locked sync: 1,352 tests (1,281 unit, 71 replay).
-2. **Done:** the pinned uv 0.9.26 and Ruff 0.14.0 ran on GitHub-hosted runners in the runs above.
+2. **Done:** the pinned uv 0.9.26 and Ruff 0.14.0 ran on GitHub-hosted runners on 2026-12-28, for [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817).
 3. **Done:** `cpu.yml` and `dependabot.yml` are in the root `.github/`.
 4. **Not recorded:** a test pull request showing that deliberate CPU and lint failures block a merge. The five checks are already required. See the [hardening checklist](hardening.md#3-protected-main).
 
@@ -52,10 +51,12 @@ This is optional. `uv.lock` already fixes the versions CI installs. Exact pins a
 
 `uv.lock` records the version ranges from `pyproject.toml`, so changing one without the other makes `uv sync --locked` fail. Regenerate the lock in a scratch directory first. This needs network access.
 
+Copy the root [`pyproject.toml`](../../../pyproject.toml) and `uv.lock` into a scratch directory, and set each direct dependency there to `==` its version in `uv.lock`:
+
 ```bash
 scratch="$(mktemp -d)"
-cp docs/release/v0.1.0/proposed/pyproject.toml.txt "$scratch/pyproject.toml"
-cp uv.lock "$scratch/uv.lock"
+cp pyproject.toml uv.lock "$scratch/"
+# Edit the direct dependency versions in "$scratch/pyproject.toml" before continuing.
 env -u UV_PROJECT_ENVIRONMENT uv lock --project "$scratch"
 env -u UV_PROJECT_ENVIRONMENT uv lock --check --project "$scratch"
 diff -u uv.lock "$scratch/uv.lock"
@@ -63,9 +64,8 @@ diff -u uv.lock "$scratch/uv.lock"
 
 The diff should change only the `specifier` values under `migproto`. If a package version or hash changes, stop and review it. Then:
 
-1. Check the draft against the current root `pyproject.toml`, in case that has changed.
-2. In a clean clone, copy in both scratch files and drop the draft comment. Run `uv sync --locked` and the CPU tier there.
-3. Commit both files together.
+1. In a clean clone, copy in both scratch files. Run `uv sync --locked` and the CPU tier there.
+2. Commit both files together.
 
 `hatchling`, the build backend, is not in `uv.lock`, so it has no locked version to copy and stays unpinned.
 

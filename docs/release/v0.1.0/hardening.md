@@ -9,7 +9,7 @@ These notes record settings, not approval. The states in the tables below are un
 | Area | Observed | Still open |
 |---|---|---|
 | Branches (section 3) | `main` is the default. Rulesets protect `main` and `dev`, with one approval and five required checks. Administrators can bypass the review and test rule | Whether to accept that bypass. No recorded test that a failing check blocks a merge |
-| CI (section 4) | All five jobs passed on [`dev` at `752886a`](https://github.com/harsha711/MigrationLab/actions/runs/52391107492) and [`main` at `ccbb9a3`](https://github.com/harsha711/MigrationLab/actions/runs/52374494817) | Actions settings not recorded here |
+| CI (section 4) | All five jobs passed on `dev` and `main` at `1959374` ([baseline runs](ci.md)). No hosted result for later changes | Actions settings not recorded here |
 | Secret scanning (section 5) | Secret scanning and push protection are enabled. The GitHub API showed zero open alerts at review time | Alert delivery not confirmed |
 | Private reporting (section 6) | Enabled, checked through the GitHub API | Not tested end to end |
 | Dependabot | Vulnerability alerts and automatic security updates are disabled (GitHub API). Version updates target `main`, the default branch | Whether to enable alerts and security updates |
@@ -52,7 +52,7 @@ See [about protected branches](https://docs.github.com/en/repositories/configuri
 |---|---|---|
 | Require a pull request before merging | Pending | |
 | Require an approving review. **Authors cannot approve their own pull request**, so a sole maintainer needs a second reviewer or a documented bypass. Choose one; do not describe a bypassed review as reviewed | Pending | |
-| Require status checks. This needs a CPU CI workflow first, and none exists in the audited baseline. Select a check only after it has run successfully | Pending | |
+| Require status checks from the [CPU workflow](ci.md). Select a check only after it has run successfully | Pending | |
 | Block force pushes and branch deletion | Pending | |
 | Decide whether administrators can bypass the rules, and record the choice | Pending | |
 | Test with a throwaway pull request that a failing check blocks the merge | Pending | |

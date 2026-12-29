@@ -89,7 +89,6 @@ uv run --no-sync pytest -q tests/ui/test_ui.py
 
 - Checks relative Markdown links in the root `README.md`, `examples/` and `docs/`, using only the standard library and no network.
 - Ignores external URLs, code blocks and HTML comments. Checks that the target file exists; heading anchors are out of scope.
-- Skips `docs/release/v0.1.0/proposed/`, whose links are written for the repository root.
 - A failure names the source file, line and target.
 - Fixes change only the link. If the right target is unclear, ask in the issue. Do not alter recorded results.
 
@@ -179,7 +178,7 @@ uv run --no-sync pytest -q tests/ui/test_ui.py
 - Tracing behaves as before when the extra is installed.
 - The lock update changes no unrelated package version. Regenerating it needs network access.
 
-**Coordinate first.** The [draft dependency pins](ci.md#adopting-the-exact-pins) change the same two files.
+**Coordinate first.** Adopting the optional [exact dependency pins](ci.md#adopting-the-exact-pins), not adopted so far, would change the same two files.
 
 **Tests.** Simulate a missing package and confirm that a review continues. In a separate environment without development packages, confirm that `import migproto.cli` works and `import langfuse` fails.
 
@@ -213,7 +212,7 @@ uv run --no-sync pytest -q --tier=cpu tests/core/test_lock.py
 
 `help wanted`
 
-Add an opt-in CPU benchmark to measure the cost of ingesting completed runs into SQLite and reading their evidence. Use `tests/memory/fixtures/owner2-synthetic-loop` as the workload and `tests/memory/test_owner2.py` as a guide to its expected results.
+Add an opt-in CPU benchmark to measure the cost of ingesting completed runs into SQLite and reading their evidence. Use `tests/memory/fixtures/synthetic-review` as the workload and `tests/memory/test_controller_records.py` as a guide to its expected results.
 
 **Acceptance**
 
@@ -223,5 +222,5 @@ Add an opt-in CPU benchmark to measure the cost of ingesting completed runs into
 - Check run and attempt counts, verdicts, scoped observation IDs, and both resolved and unresolved claim links. Scope the work to the benchmark and its instructions. Preserve the fixture, evidence semantics and query behavior.
 
 ```bash
-uv run --no-sync pytest -q --tier=cpu tests/memory/test_owner2.py
+uv run --no-sync pytest -q --tier=cpu tests/memory/test_controller_records.py
 ```

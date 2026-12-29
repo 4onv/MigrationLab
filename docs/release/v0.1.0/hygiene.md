@@ -2,28 +2,19 @@
 
 Status: proposal from 2026-12-27, updated 2026-12-28 for `dev` at `752886a`. The license and notices are now at the root. The exclusions below still await Harsha's decision. Home-path redaction in three research files was approved on 2026-12-28. Counts and scan scope are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28), and its [decision list](audit.md#decisions-for-harsha) is the current one. See also the [hardening checklist](hardening.md).
 
-## Drafts
+## Root files
 
-| Draft | Before moving it to the root |
-|---|---|
-| [LICENSE](../../../LICENSE) | Done on 2026-12-28: Apache-2.0 for original code |
-| [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md) | At the root since 2026-12-28. Its "Open" items still need resolving |
-| [gitignore.txt](proposed/gitignore.txt) | Merge by hand, because the root file has uncommitted edits |
-
-The draft uses a `.txt` extension so Git ignores it as configuration. Review and merge its rules into the root `.gitignore` when adopted.
+- [LICENSE](../../../LICENSE): Apache-2.0 for original code, since 2026-12-28.
+- [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md): at the root since 2026-12-28. Its "Open" items still need resolving.
+- [`.gitignore`](../../../.gitignore): the authoritative ignore rules.
 
 ## What changes in `.gitignore`
 
-Every current rule is kept. These are the differences:
+The root ignore rules retain the existing protections at any depth, including the exception for `.env.example`. The approved additions cover credential files such as `.envrc`, `.netrc`, `.pgpass`, key files and credential JSON, as well as SQLite journals and related transient files.
 
-| Change | Reason |
-|---|---|
-| `vendor/`, `runs/`, `pgdata/`, `.scratch/`, `migproto.lock` and `research/snapshots/demo/runs/` are anchored to the root | A folder with the same name deeper in the tree is no longer hidden by accident |
-| Secret, cache and virtual environment rules still match at any depth | Anchoring them would weaken protection |
-| Exception for `tests/memory/fixtures/batches/*/supervisor.log` | Two tracked fixtures match `*.log`. Without the exception, Git would silently ignore new or re-added ones |
-| Added credential files, SQLite journal files, `/data/`, build output and agent or editor folders | These are local files that should not be published |
+The root `/data/`, `/build/` and `/dist/` directories are ignored, along with `*.egg-info/` and local tool directories such as `/.agents/`, `/.aws/`, `/.codex/`, `/.agent-logs/`, `/.superpowers/` and `/.github/modernize/`. The exception for `tests/memory/fixtures/batches/*/supervisor.log` keeps those test fixtures visible.
 
-`.csv`, `.jsonl`, `.sql` and `.tar.xz` are deliberately not ignored. The three synthetic Olist CSV fixtures, `examples/`, `research/snapshots/dataset/` and `research/snapshots/demo/runs.tar.xz` stay visible. Real Olist downloads belong in `/data/`, because a CSV saved elsewhere would show up as untracked.
+`.csv`, `.jsonl`, `.sql` and `.tar.xz` should stay unignored. The three synthetic Olist CSV fixtures, `examples/`, `research/snapshots/dataset/` and `research/snapshots/demo/runs.tar.xz` stay visible. Real Olist downloads belong in `/data/`, because a CSV saved elsewhere would show up as untracked.
 
 Ignore rules do not untrack files, clean Git history or filter every kind of archive. They are not a substitute for reviewing the release file list.
 
@@ -40,10 +31,7 @@ Ignore rules do not untrack files, clean Git history or filter every kind of arc
 | `.env`, `.claude/`, `.agent-logs/`, `.superpowers/`, `.scratch/`, `.github/modernize/` | Exclude | None. `.env` was not opened. `.claude/settings.json` only enables two plugins |
 | `runs/`, `research/snapshots/demo/runs/`, `vendor/`, `data/`, caches | Exclude | None |
 
-References to update if the internal documents are excluded:
-
-- **Documents:** `research/history/REPORT.md:173`, `docs/contracts/README.md:3,121`, `research/results/results-scenarios.md:53`, `research/results/model-validation.md:298`, `research/results/serving.md:20`, `research/evaluation/gym/README.md:3,36`
-- **Code and tests:** `migproto/memory/adapter.py:183`, `migproto/memory/query.py:3`, `scripts/brev/serve_lightning.sh:63`, `tests/memory/test_v1.py:1`, `tests/memory/fixtures/v1-synthetic-staged/summary.json:2`
+Current references to the team notes remain in [the scenario results](../../../research/results/results-scenarios.md), `migproto/memory/adapter.py`, `migproto/memory/query.py` and `tests/memory/test_v1.py`. Review those references if the notes are excluded.
 
 Phase 9 is paused, so `migproto/**/*.py` can be edited. Check whether a test depends on the fixture text before changing it.
 
@@ -66,7 +54,7 @@ Results, scores and decision records stay as they are, including negative findin
 
 1. Record Harsha's decision on each row above.
 2. Prepare the release in a separate clone, leaving this checkout unchanged. List the approved files by name and never use `git add -A`.
-3. List tracked files that the new rules would ignore: `git ls-files -ci --exclude-standard`. Explain or fix every result.
+3. List tracked files that the ignore rules match: `git ls-files -ci --exclude-standard`. Explain or fix every result.
 4. Check links and run the CPU tests in the clone.
 5. Scan the files, the unpacked demo archive and the full Git history for secrets.
 6. Build the source archive and wheel, then compare their contents with the approved list.
@@ -78,4 +66,4 @@ Excluding a file from a new commit does not remove it from earlier commits. If t
 
 This describes the 2026-12-27 review. The later archive and secret scans are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28).
 
-It used file listings and text searches, without running Git, tests or a secret scanner. It did not open the demo archive, images, video, `.env` or Git history. The new ignore rules were checked by reading them against file listings, not by running Git.
+It used file listings and text searches, without running Git, tests or a secret scanner. It did not open the demo archive, images, video, `.env` or Git history. The proposed ignore rules were checked by reading them against file listings, not by running Git.
