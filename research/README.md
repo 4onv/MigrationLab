@@ -18,3 +18,5 @@ Everything behind the experiments. You do not need it to run, change or extend t
 **Hidden from evaluated agents:** all of `scenarios/`, `evaluation/evals/` and the second judge's results. Never put them in prompts, tools or feedback. [AGENTS.md](../AGENTS.md#hidden-from-evaluated-agents) has the full list.
 
 Records in `history/` and `snapshots/` still name older paths.
+
+**Redacted public copies:** `history/team/04-gym.md`, `results/dry-run-accuracy-20261225.jsonl` and `results/dry-run-accuracy-20261225-2.jsonl` show `<HOME>` in place of a personal home directory. See the [redaction record](../docs/release/v0.1.0/audit.md#redacted-public-copies).

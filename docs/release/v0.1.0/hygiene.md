@@ -1,6 +1,6 @@
 # v0.1.0 repository hygiene
 
-Status: proposal from 2026-12-27, updated 2026-12-28 for `dev` at `752886a`. The license and notices are now at the root. The exclusions and redactions below still await Harsha's decision. Counts and scan scope are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28), and its [decision list](audit.md#decisions-for-harsha) is the current one. See also the [hardening checklist](hardening.md).
+Status: proposal from 2026-12-27, updated 2026-12-28 for `dev` at `752886a`. The license and notices are now at the root. The exclusions below still await Harsha's decision. Home-path redaction in three research files was approved on 2026-12-28. Counts and scan scope are in the [2026-12-28 review](audit.md#source-and-privacy-review-2026-12-28), and its [decision list](audit.md#decisions-for-harsha) is the current one. See also the [hardening checklist](hardening.md).
 
 ## Drafts
 
@@ -51,9 +51,9 @@ Phase 9 is paused, so `migproto/**/*.py` can be edited. Check whether a test dep
 
 | Item | Finding | Proposal |
 |---|---|---|
-| Home paths in configuration and notes | `research/evaluation/gym/resources_server/migproto_review/configs/migproto_review.yaml:9`, `research/history/team/04-gym.md:10` | Use a placeholder in the YAML. The second file is proposed for exclusion |
-| Home paths in evidence | Seven lines each in `research/results/dry-run-accuracy-20261225.jsonl` and `research/results/dry-run-accuracy-20261225-2.jsonl` | Leave out, or publish a labeled redacted copy. Never edit the originals |
-| Author details | All 35 patch files have an author header | Harsha decides. A regenerated patch must still work with `git am` |
+| Home paths in configuration and notes | `research/evaluation/gym/resources_server/migproto_review/configs/migproto_review.yaml`, `research/history/team/04-gym.md` | The YAML uses a placeholder. The note is a [redacted public copy](audit.md#redacted-public-copies), and its exclusion is still only proposed |
+| Home paths in evidence | Seven rows each in `research/results/dry-run-accuracy-20261225.jsonl` and `research/results/dry-run-accuracy-20261225-2.jsonl` | Approved on 2026-12-28. [Redacted public copies](audit.md#redacted-public-copies), originals kept privately |
+| Author details | All 35 patch headers use a single neutral `migproto` local identity | No regeneration has been decided |
 | Email-like text | Outside `research/scenarios/patches/` and `research/snapshots/dataset/`: `research/evaluation/saleor-judge/known-plans.jsonl` (2 lines), `research/evaluation/gym/tasks/migration_review.jsonl` (3), and single lines in `AGENTS.md`, `research/history/superpowers/plans/2026-12-25-swarm-specialists.md` and `migproto/core/config.py` | Confirm each is a test value. They were counted, not classified |
 | Sample users | `research/snapshots/dataset/`, including `seed/account_user.jsonl`: 245 sample addresses, 200 under `.test` and 45 at `example.com` | Harsha decides whether to accept them as sample data |
 | Cluster details | `docs/guides/serving-arc.md`, `scripts/arc/`, `research/decisions/` | Check for account names, hostnames and private endpoints. Not reviewed line by line |

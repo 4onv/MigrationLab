@@ -21,7 +21,21 @@ This covers `752886a` only. It records counts, not approval. Private values are 
 
 The demo archive (227) and the dataset (226) are separate snapshots. They share 224 run IDs, with 2 only in the dataset and 3 only in the archive. Why they differ was not established.
 
-After `752886a`, the Gym config was changed to use a placeholder path. The home paths in the other three files, and in earlier commits, remain.
+After `752886a`, the Gym config was changed to use a placeholder path.
+
+### Redacted public copies
+
+Harsha approved this redaction on 2026-12-28 for the three other files. The public copies keep the same paths and replace only the personal home directory with `<HOME>`.
+
+| Redacted public copy | Replacements |
+|---|---|
+| [`04-gym.md`](../../../research/history/team/04-gym.md) | 1 |
+| [`dry-run-accuracy-20261225.jsonl`](../../../research/results/dry-run-accuracy-20261225.jsonl) | 11, in 7 of 108 rows (`first_error`) |
+| [`dry-run-accuracy-20261225-2.jsonl`](../../../research/results/dry-run-accuracy-20261225-2.jsonl) | 11, in 7 of 108 rows (`first_error`) |
+
+The original bytes are preserved privately. Git history is public and unchanged, so earlier commits still hold the home paths.
+
+All 35 patch headers use a single neutral `migproto` local identity.
 
 **Follow-up on `752886a`**
 
@@ -49,8 +63,8 @@ These scans cannot prove that secrets or private data are absent.
 
 1. **Saleor-derived material:** decided on 2026-12-28. Keep the patches, search excerpts and Gym prompts with their existing [attribution](../../../THIRD_PARTY_NOTICES.md).
 2. **Recorded data:** decided on 2026-12-28. Retain `examples/`, the dataset and the demo archive for planned v0.1.0 with their original provenance, subject to privacy and redistribution review. Still choose their terms and confirm which Nemotron terms apply to the published output.
-3. **Patch author headers:** keep, or regenerate with a neutral identity that still works with `git am`.
-4. **Home paths:** the Gym config now uses a placeholder. For the team note and the two evidence files, keep, leave out or publish a labeled redacted copy. Never edit the original evidence.
+3. **Patch author headers:** all 35 already use a single neutral `migproto` local identity. No regeneration has been decided.
+4. **Home paths:** decided on 2026-12-28 for the team note and the two evidence files. Publish [redacted copies](#redacted-public-copies) and keep the originals privately. The Gym config uses a placeholder.
 5. **Addresses:** accept the dataset's sample addresses, or leave them out. The two email-like strings in the demo archive are traced and need no decision.
 6. **Images and video:** confirm the origin and permission for the footage, names and logos. On 2026-12-28 Harsha reported creating the older architecture diagrams, UI screenshots and historical performance visualizations using Claude Skills. This records provenance only and does not cover the demo video or the newer GIF and card.
 7. **Dependencies:** partly decided on 2026-12-28. Plan a source-only v0.1.0 with dependencies, including `pglast`, installed separately. [Bundled builds](licensing-options.md) are deferred. Notices for dependencies marked for review still need acceptance.

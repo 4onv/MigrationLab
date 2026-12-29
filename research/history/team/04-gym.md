@@ -7,7 +7,7 @@ merges into `brev/lightning-serving`. Deadline: **11:00 on 2026-10-18**.
 
 | | |
 |---|---|
-| Worktree | `/home/harsha/Documents/hackathon-gym` |
+| Worktree | `<HOME>/Documents/hackathon-gym` |
 | Branch | `feat/nemo-gym` (PR #5 into `brev/lightning-serving`) |
 | Read first | `AGENTS.md` (evidence and development rules), `gym/README.md` (design, commands, what is verified), `gym/HANDOFF.md` (open interface requests) |
 | Do not commit | `vendor` (a symlink to the main checkout's Saleor builds) and `migproto.lock`. Neither is git-ignored (`vendor/` in `.gitignore` does not match a symlink), so stage files by name and never use `git add -A` or `git commit -a` |
