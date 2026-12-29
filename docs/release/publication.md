@@ -39,7 +39,7 @@ Harsha decides every row. Past contributors must confirm the rights to their own
 - **Third-party material.** One thing is left: accept the [dependency notices](../../THIRD_PARTY_NOTICES.md#python-dependencies) as written. Saleor material, recorded data, images and video are decided. Dependencies are installed separately and are not distributed here.
 - **Privacy.** Decided on 2026-12-28, after the [final scan](v0.1.0/audit.md#final-privacy-and-secret-scan-2026-12-28). The Git history is already public, so earlier commits keep what was later removed. Never redact original evidence in place.
 - **Contributor files.** Approved as written on 2026-12-28. GitHub's private vulnerability reporting is enabled, but no report has been tested end to end.
-- **Release.** Name the full commit hash, link its fresh-clone test result and explicitly approve publishing it, in the [required form](#approving-the-release-row). No release commit has been nominated. [Development evidence](../guides/tiers.md#evidence) includes CPU checks of `0bf6b39`, and replay, Tickets and Saleor checks from separate `90fc95d` clones. The scope required for release is still pending.
+- **Release.** Name the full commit hash, link its fresh-clone test result and explicitly approve publishing it, in the [required form](#approving-the-release-row). No commit has been approved. `aef1aa5` passed the [fresh-clone CPU and replay check](../guides/tiers.md#release-candidate-clone-check-2026-12-28) and is the proposed one. [Development evidence](../guides/tiers.md#evidence) includes CPU checks of `0bf6b39`, and replay, Tickets and Saleor checks from separate `90fc95d` clones. The scope required for release is still pending.
 
 ## Completing a row
 

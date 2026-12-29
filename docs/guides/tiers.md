@@ -108,6 +108,17 @@ The simulation replaces `psycopg.connect` and the Saleor paths in child processe
 
 **Skip reasons:** none. The old skips for Postgres, the seed, Saleor worktrees and saved runs are now markers.
 
+### Release candidate clone check, 2026-12-28
+
+A fresh local clone of `aef1aa5` on Linux, after `uv sync --locked`:
+
+- **CPU tier.** 1,422 passed with zero skips, run as four parallel groups with `pytest -q -p no:cacheprovider --tier=cpu`: 403 in `tests/agents`; 389 in `tests/release`, `tests/evaluation` and `tests/gym`; 256 in `tests/ui` and `tests/memory`; 374 in the other folders.
+- **Tier rules and lint.** 18 of 18 tier checks and Ruff 0.14.0 passed.
+- **Replay.** `migproto replay` started, loaded the five recorded examples and served its page.
+- **Not run in this clone.** Integration and local tests, a Saleor or Tickets migration, and Saleor's own tests. Integration (207) and local (5) tests passed at `1123382` in the working checkout. Since then only documents, comments and docstrings have changed.
+
+Fresh-clone result: PASS for commit `aef1aa5f804226ddf94e0f9445781d73d26e1c6b`
+
 ## Not verified
 
 - **No release commit has been nominated or approved.** The clone results cover `fdb7526`, `90fc95d` and `0bf6b39` within the limits above, so test the approved commit.
